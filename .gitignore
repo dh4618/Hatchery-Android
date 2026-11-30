@@ -1,0 +1,11 @@
+.gradle/
+build/
+/local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
+# Firebase's settings file for this app. It names your Firebase project; keep it out of the
+# repository and put your own copy in app/ (see the README).
+google-services.json
