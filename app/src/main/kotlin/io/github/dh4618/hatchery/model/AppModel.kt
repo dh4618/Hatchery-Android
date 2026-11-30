@@ -14,6 +14,7 @@ import androidx.core.content.edit
 import io.github.dh4618.hatchery.core.Backup
 import io.github.dh4618.hatchery.core.DateKey
 import io.github.dh4618.hatchery.core.Dates
+import io.github.dh4618.hatchery.core.EmailSignIn
 import io.github.dh4618.hatchery.core.Game
 import io.github.dh4618.hatchery.core.Goal
 import io.github.dh4618.hatchery.core.GoalFilter
@@ -115,6 +116,8 @@ class AppModel(
     var accountBusy by mutableStateOf(false)
     /** Why the last sign-in, sign-out or deletion did not go through. */
     var accountError: String? by mutableStateOf(null)
+    /** Something to say about the account that is not a failure: a link has been emailed. */
+    var accountNotice: String? by mutableStateOf(null)
     /** Signed in, and the phone's records are waiting for the account to load before they
      *  join it. */
     var joining by mutableStateOf(false)
@@ -220,6 +223,12 @@ class AppModel(
         keepChoices = true
         theme?.let { themeChoice = it }
         language?.let { languageChoice = it }
+    }
+
+    /** For the demo's screenshots: the account section as it looks signed out, with no account
+     *  behind it, so its buttons do nothing. */
+    fun showSignedOut() {
+        account = AccountState.SignedOut
     }
 
     private inline fun perform(work: () -> Unit) {
@@ -477,21 +486,51 @@ class AppModel(
     fun signInWithGoogle(activity: Activity) = signIn { it.signInWithGoogle(activity) }
     fun signInWithApple(activity: Activity) = signIn { it.signInWithApple(activity) }
 
-    private fun signIn(work: suspend (Accounts) -> Unit) {
+    fun signInWithEmail(email: String, password: String) =
+        signIn { it.signInWithEmail(EmailSignIn.normalized(email), password) }
+
+    fun createAccount(email: String, password: String) {
+        val address = EmailSignIn.normalized(email)
+        signIn(done = { accountNotice = lang.t("email.verifySent", mapOf("email" to address)) }) { it.createAccount(address, password) }
+    }
+
+    /** The reset link goes to the address in the field; with nothing usable there, it says so
+     *  rather than sending nowhere. */
+    fun resetPassword(email: String) {
+        val address = EmailSignIn.normalized(email)
+        if (!EmailSignIn.looksLikeEmail(address)) {
+            accountNotice = null
+            accountError = lang.t("email.resetNeedsEmail")
+            return
+        }
+        signIn(done = { accountNotice = lang.t("email.resetSent", mapOf("email" to address)) }) { it.sendPasswordReset(address) }
+    }
+
+    private fun signIn(done: () -> Unit = {}, work: suspend (Accounts) -> Unit) {
         val accounts = accounts ?: return
         accountError = null
+        accountNotice = null
         accountBusy = true
         scope.launch {
             try {
                 work(accounts)
+                done()
             } catch (e: Exception) {
-                accountError = when {
-                    Accounts.isCancellation(e) -> null
-                    Accounts.isNoGoogleAccount(e) -> lang.t("account.noGoogleAccount")
-                    else -> lang.t("account.failed", mapOf("detail" to (e.message ?: e.toString())))
-                }
+                report(e)
             }
             accountBusy = false
+        }
+    }
+
+    /** A failed account action, in words: an email sign-in's own reasons, the closed sheet as
+     *  nothing, and anything else as it came. */
+    private fun report(e: Exception) {
+        val key = Accounts.emailProblemKey(e)
+        accountError = when {
+            Accounts.isCancellation(e) -> null
+            Accounts.isNoGoogleAccount(e) -> lang.t("account.noGoogleAccount")
+            key != null -> lang.t(key, mapOf("min" to "${EmailSignIn.MIN_PASSWORD}"))
+            else -> lang.t("account.failed", mapOf("detail" to (e.message ?: e.toString())))
         }
     }
 
@@ -508,20 +547,27 @@ class AppModel(
     }
 
     /** The account and everything in it, on every device. Asks first, then has the person
-     *  sign in once more, as deleting an account requires. */
-    fun deleteAccount(activity: Activity) = ask(lang.t("account.deleteConfirm"), label = lang.t("account.delete")) {
-        val accounts = accounts ?: return@ask
-        val cloud = cloud ?: return@ask
-        accountError = null
-        accountBusy = true
-        scope.launch {
-            try {
-                accounts.deleteAccount(activity) { cloud.deleteEverything() }
-            } catch (e: Exception) {
-                if (!Accounts.isCancellation(e)) accountError = lang.t("account.failed", mapOf("detail" to (e.message ?: e.toString())))
+     *  sign in once more, as deleting an account requires. With a `password` — an account
+     *  with only an email and a password — the screen that asked for it was the asking. */
+    fun deleteAccount(activity: Activity, password: String? = null) {
+        val run = {
+            val accounts = accounts
+            val cloud = cloud
+            if (accounts != null && cloud != null) {
+                accountError = null
+                accountNotice = null
+                accountBusy = true
+                scope.launch {
+                    try {
+                        accounts.deleteAccount(activity, password) { cloud.deleteEverything() }
+                    } catch (e: Exception) {
+                        report(e)
+                    }
+                    accountBusy = false
+                }
             }
-            accountBusy = false
         }
+        if (password != null) run() else ask(lang.t("account.deleteConfirm"), label = lang.t("account.delete")) { run() }
     }
 
     // ---- stars in flight ----

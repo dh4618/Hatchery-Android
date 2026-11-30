@@ -2,6 +2,8 @@ package io.github.dh4618.hatchery
 
 import android.app.Application
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -34,11 +36,13 @@ class Screenshots {
     private val wednesday = LocalDate.of(2026, 11, 18).atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun shoot(name: String, options: Demo.Options) {
+    private fun shoot(name: String, options: Demo.Options, before: () -> Unit = {}) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val model = AppModel(app, LocalStore(null), accounts = null, clock = { wednesday })
         Demo.prepare(model, options)
         compose.setContent { HatcheryRoot(model) }
+        compose.waitForIdle()
+        before()
         compose.waitForIdle()
         captureScreenRoboImage("../docs/screenshots/$name.png")
     }
@@ -53,4 +57,7 @@ class Screenshots {
     @Test fun progress() = shoot("progress", Demo.Options(tab = "progress"))
     @Test fun settings() = shoot("settings", Demo.Options(settings = true))
     @Test fun goal() = shoot("goal", Demo.Options(goal = "g-fitness"))
+    @Test fun account() = shoot("account", Demo.Options(settings = true, signedOut = true)) {
+        compose.onNodeWithText("Forgotten your password?").performScrollTo()
+    }
 }

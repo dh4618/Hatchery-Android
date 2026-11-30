@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -43,8 +44,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -119,7 +122,8 @@ private fun BarButton(text: String, onClick: () -> Unit, enabled: Boolean = true
 }
 
 /** A text field drawn as the app's inputs: on the page colour, with a hairline. The text
- *  lives in `state`, which the caller keeps and reads. */
+ *  lives in `state`, which the caller keeps and reads. `email` gives it an email keyboard
+ *  with no capitals or corrections. */
 @Composable
 fun InputBox(
     state: TextFieldState,
@@ -128,11 +132,12 @@ fun InputBox(
     singleLine: Boolean = true,
     minHeight: Int = 0,
     mono: Boolean = false,
+    email: Boolean = false,
     onDone: (() -> Unit)? = null,
 ) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
     val style = (if (mono) p.mono(12) else p.ui(16)).copy(color = p.inkColor)
+    val plain = mono || email
     BasicTextField(
         state,
         modifier.fillMaxWidth().semantics { contentDescription = placeholder },
@@ -140,21 +145,43 @@ fun InputBox(
         lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(),
         cursorBrush = SolidColor(p.accentColor),
         keyboardOptions = KeyboardOptions(
-            capitalization = if (mono) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
-            autoCorrectEnabled = !mono,
+            capitalization = if (plain) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
+            autoCorrectEnabled = !plain,
+            keyboardType = if (email) KeyboardType.Email else KeyboardType.Text,
             imeAction = if (singleLine) ImeAction.Done else ImeAction.Default,
         ),
         onKeyboardAction = if (onDone == null) null else KeyboardActionHandler { onDone() },
-        decorator = { inner ->
-            Box(
-                Modifier.clip(shape).background(p.bgColor).border(1.dp, p.lineColor, shape)
-                    .heightIn(min = minHeight.dp).padding(horizontal = 12.dp, vertical = 11.dp),
-            ) {
-                if (state.text.isEmpty()) Text(placeholder, style = style.copy(color = p.mutedColor.copy(alpha = 0.7f)))
-                inner()
-            }
-        },
+        decorator = { inner -> InputFrame(state, placeholder, style, minHeight, inner) },
     )
+}
+
+/** A password: drawn as the other inputs, showing each character only as it is typed. */
+@Composable
+fun PasswordBox(state: TextFieldState, placeholder: String, modifier: Modifier = Modifier, onDone: (() -> Unit)? = null) {
+    val p = LocalPalette.current
+    val style = p.ui(16).copy(color = p.inkColor)
+    BasicSecureTextField(
+        state,
+        modifier.fillMaxWidth().semantics { contentDescription = placeholder },
+        textStyle = style,
+        cursorBrush = SolidColor(p.accentColor),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        onKeyboardAction = if (onDone == null) null else KeyboardActionHandler { onDone() },
+        decorator = { inner -> InputFrame(state, placeholder, style, 0, inner) },
+    )
+}
+
+@Composable
+private fun InputFrame(state: TextFieldState, placeholder: String, style: TextStyle, minHeight: Int, inner: @Composable () -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.clip(shape).background(p.bgColor).border(1.dp, p.lineColor, shape)
+            .heightIn(min = minHeight.dp).padding(horizontal = 12.dp, vertical = 11.dp),
+    ) {
+        if (state.text.isEmpty()) Text(placeholder, style = style.copy(color = p.mutedColor.copy(alpha = 0.7f)))
+        inner()
+    }
 }
 
 /** A switch with its words, a row wide. */
