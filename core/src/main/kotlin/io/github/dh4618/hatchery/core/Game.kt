@@ -1,0 +1,333 @@
+package io.github.dh4618.hatchery.core
+
+// The hatchery's rules. No views, no storage, no randomness it doesn't own.
+//
+// The game reads the task log and never writes to it. Completing a task is the only thing
+// that earns anything, and nothing here can tick a task on your behalf.
+//
+// Each action returns the new game, or null when it is not allowed — and the button is off
+// for exactly the reasons it refuses.
+
+enum class Stage(val raw: String) {
+    EGG("egg"), KID("kid"), YOUNG("young"), ADULT("adult");
+
+    companion object {
+        fun of(raw: Any?): Stage? = entries.firstOrNull { it.raw == raw }
+    }
+}
+
+/** An egg or a creature: the same thing at different stages. `species` is null until the egg
+ *  is opened. */
+data class Entry(val id: String, val species: String? = null, val progress: Int = 0) {
+    fun toJson(): JsonObject = mapOf("id" to id, "species" to species, "progress" to progress)
+
+    companion object {
+        fun read(v: Any?): Entry? {
+            val o = asObject(v) ?: return null
+            return Entry(o.string("id") ?: "", o.nonEmptyString("species"), o.int("progress") ?: 0)
+        }
+    }
+}
+
+/** The picture pinned as the app's icon. */
+data class Icon(val species: String, val stage: Stage) {
+    fun toJson(): JsonObject = mapOf("species" to species, "stage" to stage.raw)
+
+    companion object {
+        fun read(v: Any?): Icon? {
+            val o = asObject(v) ?: return null
+            val species = o.string("species") ?: return null
+            val stage = Stage.of(o["stage"]) ?: return null
+            return Icon(species, stage)
+        }
+    }
+}
+
+data class NextStage(
+    val into: Stage,
+    val from: Int,
+    val to: Int,
+    /** How far through this step, and how long the step is. */
+    val done: Int,
+    val need: Int,
+)
+
+/** What furnishes the room: the item in each slot, and every accessory owned. */
+data class Furnishing(
+    val slots: Map<String, String>,
+    /** In catalogue order, not the order bought, so depth does not reshuffle. */
+    val accessories: List<String>,
+)
+
+/** One row of the collection: what you own, with its stage worked out. */
+data class Owned(val id: String, val species: String?, val progress: Int, val isCreature: Boolean, val stage: Stage)
+
+/** One species in the album, with every stage you have collected a picture of. */
+data class AlbumRow(val species: String, val stages: List<Stage>)
+
+/** Someone in the room. Opened eggs sit in the nest; hatched creatures walk. */
+data class Resident(
+    val id: String,
+    val species: String,
+    val stage: Stage,
+    val walks: Boolean,
+    val isActive: Boolean,
+    /** From the id, so a resident keeps its spot and its gait between redraws. */
+    val seed: UInt,
+)
+
+data class Stars(val earned: Int, val spent: Int, val balance: Int)
+
+data class Game(
+    /** The completed-task count when the hatchery first ran. Stars are earned above it, which
+     *  is how "start from zero now" works with no backfill. */
+    val baseline: Int? = null,
+    val spent: Int = 0,
+    val eggs: List<Entry> = emptyList(),
+    val creatures: List<Entry> = emptyList(),
+    /** The one on show, and the one food goes to. */
+    val activeId: String? = null,
+    val icon: Icon? = null,
+    /** Bought items. Free ones are everyone's and never listed. */
+    val owned: List<String> = emptyList(),
+    /** The item in each slot, when it is not the default. */
+    val room: Map<String, String> = emptyMap(),
+    /** Only in saves written while growth still came from completing tasks; its presence is
+     *  how `migrated` tells an old save from a new one. */
+    val activeFrom: Int? = null,
+) {
+    /** Written in the shape it is read in, so a save round-trips exactly. */
+    fun toJson(): JsonObject = buildMap {
+        put("baseline", baseline)
+        put("spent", spent)
+        put("eggs", eggs.map { it.toJson() })
+        put("creatures", creatures.map { it.toJson() })
+        put("activeId", activeId)
+        put("icon", icon?.toJson())
+        put("owned", owned)
+        put("room", room)
+        activeFrom?.let { put("activeFrom", it) }
+    }
+
+    // ---- stars ----
+
+    /** Derived, never banked: anything recomputable from the log is not state. Until the
+     *  baseline is set there is nothing to earn above. */
+    fun stars(total: Int): Stars {
+        val earned = maxOf(0, total - (baseline ?: total))
+        return Stars(earned, spent, maxOf(0, earned - spent))
+    }
+
+    val activeEntry: Entry?
+        get() {
+            val id = activeId ?: return null
+            return creatures.firstOrNull { it.id == id } ?: eggs.firstOrNull { it.id == id }
+        }
+
+    /** How many spaces are left on the egg shelf. */
+    val eggsLeft: Int get() = maxOf(0, MAX_EGGS - eggs.size)
+
+    // ---- actions ----
+
+    fun buyingEgg(total: Int, id: String): Game? {
+        if (eggs.size >= MAX_EGGS || stars(total).balance < EGG_PRICE) return null
+        return copy(spent = spent + EGG_PRICE, eggs = eggs + Entry(id))
+    }
+
+    /** Rolled once and written down: `pick` is the roll, and the species is stored, never
+     *  re-derived. */
+    fun openingEgg(id: String, pick: Int): Game? {
+        val i = eggs.indexOfFirst { it.id == id }
+        if (i < 0 || eggs[i].species != null) return null
+        val species = Sprites.speciesIds[Math.abs(pick) % Sprites.speciesIds.size]
+        return copy(eggs = eggs.mapIndexed { j, e -> if (j == i) e.copy(species = species) else e })
+    }
+
+    /** Put one on show. Anything you own that has a species can be; an unopened egg cannot,
+     *  because there is nothing to show yet. */
+    fun selecting(id: String): Game? {
+        val target = eggs.firstOrNull { it.id == id } ?: creatures.firstOrNull { it.id == id }
+        if (target?.species == null) return null
+        return copy(activeId = id)
+    }
+
+    /** Feed the one on show (or `id`): one star, one step of growth. The only way anything
+     *  grows. */
+    fun feeding(total: Int, id: String? = null): Game? {
+        val target = id?.takeIf { it.isNotEmpty() } ?: activeId ?: return null
+        val entry = creatures.firstOrNull { it.id == target } ?: eggs.firstOrNull { it.id == target }
+        if (entry?.species == null || isFullyGrown(entry.progress) || stars(total).balance < FEED_COST) return null
+        val grow = { e: Entry -> if (e.id == target) e.copy(progress = e.progress + 1) else e }
+        return copy(spent = spent + FEED_COST, eggs = eggs.map(grow), creatures = creatures.map(grow)).settled()
+    }
+
+    /** An egg that reaches its first threshold becomes a creature, keeping its id and so its
+     *  place on show. Unchanged when there is nothing to do. */
+    fun settled(): Game {
+        val hatches = { e: Entry -> e.species != null && e.progress >= stageAt[1] }
+        val hatched = eggs.filter(hatches)
+        if (hatched.isEmpty()) return this
+        return copy(eggs = eggs.filterNot(hatches), creatures = creatures + hatched)
+    }
+
+    /** One-time, for saves written while growth came from completing tasks: what the old
+     *  rules had accrued is banked as progress. Unchanged for every other save. */
+    fun migrated(total: Int): Game {
+        val from = activeFrom ?: return this
+        val gained = if (activeId != null) maxOf(0, total - from) else 0
+        val grow = { e: Entry -> if (e.id == activeId) e.copy(progress = e.progress + gained) else e }
+        return copy(eggs = eggs.map(grow), creatures = creatures.map(grow), activeFrom = null).settled()
+    }
+
+    // ---- what you own ----
+
+    /** Everything, most advanced first; ties keep creatures before eggs, each in the order
+     *  you got them. */
+    val collection: List<Owned>
+        get() {
+            val rows = creatures.map { Owned(it.id, it.species, it.progress, true, Stage.EGG) } +
+                eggs.map { Owned(it.id, it.species, it.progress, false, Stage.EGG) }
+            return rows
+                .map { it.copy(stage = if (it.species != null) stage(it.progress) else Stage.EGG) }
+                .stableSorted { a, b -> a.progress > b.progress }
+        }
+
+    /** Which species you can put a name to: one of them has been out of its shell. */
+    val knownSpecies: Set<String>
+        get() = collection.mapNotNull { if (it.stage != Stage.EGG) it.species else null }.toSet()
+
+    /** Every picture collected, by species in sprite order, stages in growth order. Progress
+     *  only goes up, so the stages a creature has been through are implied by where it is. */
+    val album: List<AlbumRow>
+        get() {
+            val reached = HashMap<String, Int>()
+            for (row in collection) {
+                val species = row.species ?: continue
+                reached[species] = maxOf(reached[species] ?: 0, row.stage.ordinal)
+            }
+            return Sprites.speciesIds.mapNotNull { species ->
+                reached[species]?.let { AlbumRow(species, Stage.entries.subList(0, it + 1).toList()) }
+            }
+        }
+
+    fun hasPicture(species: String, stage: Stage): Boolean =
+        album.any { it.species == species && stage in it.stages }
+
+    fun pinning(species: String, stage: Stage): Game? =
+        if (hasPicture(species, stage)) copy(icon = Icon(species, stage)) else null
+
+    fun unpinned(): Game = copy(icon = null)
+
+    fun isPinned(species: String, stage: Stage): Boolean = icon?.species == species && icon.stage == stage
+
+    /** What the app draws as its face: the pinned picture, or null for the generic egg.
+     *  Checked against the album rather than trusted. */
+    val face: Icon?
+        get() {
+            val icon = icon ?: return null
+            return if (hasPicture(icon.species, icon.stage)) icon else null
+        }
+
+    // ---- the room ----
+
+    /** Free items need no buying; everything else is in `owned` or it is not yours. */
+    fun isOwned(itemId: String): Boolean {
+        val item = Catalogue.item(itemId) ?: return false
+        return item.price == 0 || itemId in owned
+    }
+
+    /** One item per slot, plus every accessory owned. A slot never chosen — or naming
+     *  something not owned, from another slot, or no longer in the catalogue — falls back to
+     *  its free default, so the room always draws. */
+    val furnishing: Furnishing
+        get() {
+            val slots = LinkedHashMap<String, String>()
+            for (slot in Catalogue.slots) {
+                val chosen = Catalogue.item(room[slot])
+                if (chosen != null && chosen.slot == slot && isOwned(chosen.id)) {
+                    slots[slot] = chosen.id
+                } else {
+                    Catalogue.defaultItem(slot)?.let { slots[slot] = it.id }
+                }
+            }
+            return Furnishing(slots, Catalogue.accessories.filter { it.id in owned }.map { it.id })
+        }
+
+    /** Buy a piece of furniture; a slot item goes into its slot by the same act. Null when it
+     *  does not exist, is free, is already yours, or is more than you have. */
+    fun buyingItem(itemId: String, total: Int): Game? {
+        val item = Catalogue.item(itemId) ?: return null
+        if (item.price <= 0 || itemId in owned || stars(total).balance < item.price) return null
+        return copy(
+            spent = spent + item.price,
+            owned = owned + itemId,
+            room = if (item.isAccessory) room else room + (item.slot to itemId),
+        )
+    }
+
+    /** Put an owned item in its slot. Null for an accessory, something not owned, or what is
+     *  already there. */
+    fun equipping(itemId: String): Game? {
+        val item = Catalogue.item(itemId) ?: return null
+        if (item.isAccessory || !isOwned(itemId) || furnishing.slots[item.slot] == itemId) return null
+        return copy(room = room + (item.slot to itemId))
+    }
+
+    /** Who is in the room: everything opened, eggs in the nest and creatures walking.
+     *  Unopened eggs stay out — you don't know what is in them yet. */
+    val residents: List<Resident>
+        get() = collection.mapNotNull { row ->
+            val species = row.species ?: return@mapNotNull null
+            Resident(row.id, species, row.stage, row.isCreature, activeId == row.id, Seeds.fromId(row.id))
+        }
+
+    companion object {
+        // TESTING VALUE. The real price is 10 stars, so the first egg is something you work
+        // towards. Turned down so the whole loop can be walked in a handful of taps.
+        const val EGG_PRICE = 1
+        /** How many eggs you can hold at once, opened or not. Hatching frees a space. */
+        const val MAX_EGGS = 3
+        // TESTING VALUE. The real pacing is [5, 10, 15]: to hatch, to young adult, to adult.
+        val stageSteps = listOf(1, 1, 1)
+        /** Where each stage begins: a running total of the steps. */
+        val stageAt: List<Int> = stageSteps.runningFold(0) { a, b -> a + b }
+        /** What one meal costs. A star buys a step of growth. */
+        const val FEED_COST = 1
+
+        fun stage(progress: Int): Stage {
+            var i = 0
+            while (i + 1 < stageAt.size && progress >= stageAt[i + 1]) i += 1
+            return Stage.entries[i]
+        }
+
+        fun isFullyGrown(progress: Int): Boolean = progress >= stageAt.last()
+
+        /** What the next stage costs and how far along this one is; null once grown. */
+        fun nextStage(progress: Int): NextStage? {
+            for (i in 0 until stageAt.size - 1) {
+                if (progress < stageAt[i + 1]) {
+                    return NextStage(Stage.entries[i + 1], stageAt[i], stageAt[i + 1], progress - stageAt[i], stageAt[i + 1] - stageAt[i])
+                }
+            }
+            return null
+        }
+
+        /** Reading a save is normalising it: a field of the wrong shape takes its default, an
+         *  id in `owned` that is not in the catalogue is kept (art can leave a release and come
+         *  back), and a slot naming something that is not a string is dropped. */
+        fun read(v: Any?): Game? {
+            val o = asObject(v) ?: return null
+            return Game(
+                baseline = o.int("baseline"),
+                spent = o.int("spent") ?: 0,
+                eggs = o.lossy("eggs", Entry::read) ?: emptyList(),
+                creatures = o.lossy("creatures", Entry::read) ?: emptyList(),
+                activeId = o.nonEmptyString("activeId"),
+                icon = Icon.read(o["icon"]),
+                owned = o.lossy("owned") { it as? String } ?: emptyList(),
+                room = asObject(o["room"])?.let { r -> r.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap() } ?: emptyMap(),
+                activeFrom = o.int("activeFrom"),
+            )
+        }
+    }
+}

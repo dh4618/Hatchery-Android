@@ -1,0 +1,551 @@
+package io.github.dh4618.hatchery.model
+
+import android.app.Activity
+import android.content.Context
+import android.content.SharedPreferences
+import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import io.github.dh4618.hatchery.core.Backup
+import io.github.dh4618.hatchery.core.DateKey
+import io.github.dh4618.hatchery.core.Dates
+import io.github.dh4618.hatchery.core.Game
+import io.github.dh4618.hatchery.core.Goal
+import io.github.dh4618.hatchery.core.GoalFilter
+import io.github.dh4618.hatchery.core.Goals
+import io.github.dh4618.hatchery.core.Ledger
+import io.github.dh4618.hatchery.core.OneOffTask
+import io.github.dh4618.hatchery.core.Preset
+import io.github.dh4618.hatchery.core.RepeatingTask
+import io.github.dh4618.hatchery.core.Records
+import io.github.dh4618.hatchery.core.Snapshot
+import io.github.dh4618.hatchery.core.Stage
+import io.github.dh4618.hatchery.core.TaskForm
+import io.github.dh4618.hatchery.core.TaskInstance
+import io.github.dh4618.hatchery.core.of
+import io.github.dh4618.hatchery.sync.AccountUser
+import io.github.dh4618.hatchery.sync.Accounts
+import io.github.dh4618.hatchery.sync.CloudStore
+import io.github.dh4618.hatchery.ui.Lang
+import io.github.dh4618.hatchery.ui.Language
+import io.github.dh4618.hatchery.ui.Palette
+import io.github.dh4618.hatchery.ui.ThemeId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.UUID
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+enum class AppTab { DAY, PET, STORE, PROGRESS }
+
+/** The task form, open: what it was opened with, and an identity of its own so opening it
+ *  twice on the same task starts afresh. */
+data class TaskDraft(val form: TaskForm, val id: String = UUID.randomUUID().toString())
+
+enum class BackupSheet { EXPORT, RESTORE }
+
+/** "Are you sure?" — the actions ask through this, and the screen shows it. */
+class Confirmation(val message: String, val label: String, val destructive: Boolean, val action: () -> Unit)
+
+/** A star on its way from a checkbox to the counter. */
+class StarFlight(
+    val from: Offset,
+    val to: Offset,
+    val start: Long,
+    /** Whole-pixel hops, about one per 14 travelled: pixel art moved smoothly reads as an
+     *  effect laid over the game rather than part of it. */
+    val steps: Int,
+    /** How high it is thrown: a flick for a tick near the counter, a lob from the bottom. */
+    val lift: Float,
+    val id: String = UUID.randomUUID().toString(),
+) {
+    companion object {
+        const val DURATION_MS = 580L
+    }
+}
+
+/** Whether this phone is signed in to an account, as the screens show it. */
+sealed interface AccountState {
+    /** This build has no Firebase settings, so it keeps everything on the phone. */
+    data object Unavailable : AccountState
+    data object SignedOut : AccountState
+    data class SignedIn(val user: AccountUser) : AccountState
+}
+
+/** What is on screen, and every change a person can make.
+ *
+ *  The screens read the snapshot, which is rebuilt whenever the store says something changed
+ *  — a change made here, or, when signed in, one from another device. They never hold a copy.
+ *  Every change goes through here to the store, and each one reads what is saved at that
+ *  moment rather than what the screen last showed.
+ *
+ *  The store is the phone's while nobody is signed in, and the account's once someone is. The
+ *  first sign-in on a phone that has been used moves what it holds into the account, so
+ *  nothing done before signing in is lost. */
+class AppModel(
+    private val context: Context,
+    /** The phone's own store, which is the store while nobody is signed in. */
+    val local: LocalStore,
+    val accounts: Accounts?,
+    now: Long = System.currentTimeMillis(),
+) {
+    private val prefs: SharedPreferences = context.getSharedPreferences("hatchery", Context.MODE_PRIVATE)
+    private val scope: CoroutineScope = MainScope()
+
+    var store: RecordStore = local
+        private set
+    private var cloud: CloudStore? = null
+
+    /** Everything saved, as the screens read it. */
+    var snapshot: Snapshot by mutableStateOf(Snapshot.empty)
+        private set
+    var account: AccountState by mutableStateOf(if (accounts == null) AccountState.Unavailable else AccountState.SignedOut)
+        private set
+    /** Signing in, out or deleting is under way. */
+    var accountBusy by mutableStateOf(false)
+    /** Why the last sign-in, sign-out or deletion did not go through. */
+    var accountError: String? by mutableStateOf(null)
+    /** Signed in, and the phone's records are waiting for the account to load before they
+     *  join it. */
+    var joining by mutableStateOf(false)
+        private set
+
+    var today: DateKey by mutableStateOf(Dates.keyAt(now / 1000.0))
+        private set
+    var tab by mutableStateOf(AppTab.DAY)
+    var selectedDate: DateKey by mutableStateOf(today)
+    var goalFilter: GoalFilter? by mutableStateOf(null)
+    var showCalendar by mutableStateOf(false)
+    private var settingsOpen by mutableStateOf(false)
+    var showSettings: Boolean
+        get() = settingsOpen
+        // Settings opens on its list each time, with nothing half-done in it.
+        set(value) {
+            settingsOpen = value
+            if (!value) settingsPath = emptyList()
+        }
+    /** The goals open in Settings, by id; Goals.NO_GOAL_ID for "Others". */
+    var settingsPath: List<String> by mutableStateOf(emptyList())
+    var taskDraft: TaskDraft? by mutableStateOf(null)
+    var confirm: Confirmation? by mutableStateOf(null)
+    var backup: BackupSheet? by mutableStateOf(null)
+    /** Why the last change was not saved, until one is. */
+    var saveError: String? by mutableStateOf(null)
+
+    private var themeChoice by mutableStateOf(ThemeId.of(prefs.getString(THEME_KEY, null)) ?: ThemeId.fallback)
+    private var languageChoice by mutableStateOf(Language.of(prefs.getString(LANGUAGE_KEY, null)) ?: Language.fallback)
+    /** Set from the demo's launch: shown, never written down. */
+    private var keepChoices = false
+
+    var theme: ThemeId
+        get() = themeChoice
+        set(value) {
+            themeChoice = value
+            if (!keepChoices) prefs.edit().putString(THEME_KEY, value.raw).apply()
+        }
+
+    var language: Language
+        get() = languageChoice
+        set(value) {
+            languageChoice = value
+            if (!keepChoices) prefs.edit().putString(LANGUAGE_KEY, value.raw).apply()
+        }
+
+    val flights = mutableStateListOf<StarFlight>()
+    /** Where the star counter is on screen, which is where every star is aimed. */
+    var counterCenter: Offset? by mutableStateOf(null)
+    /** Bumped as each star lands, so the counter can squeeze. */
+    var landings by mutableIntStateOf(0)
+        private set
+
+    val lang: Lang get() = Lang(language)
+    val palette: Palette get() = theme.palette
+
+    init {
+        local.onChange = { storeChanged(local) }
+        refresh()
+        local.unreadable?.let { saveError = lang.t("error.saveFailedApp", mapOf("detail" to it)) }
+        accounts?.listen { user -> signedIn(user) }
+    }
+
+    /** Which device this is: a name for its copy of the hatchery in the account. Made up once,
+     *  and kept for as long as the app is installed. */
+    val deviceId: String
+        get() = prefs.getString(DEVICE_KEY, null) ?: UUID.randomUUID().toString().lowercase().also {
+            prefs.edit().putString(DEVICE_KEY, it).apply()
+        }
+
+    fun refresh() {
+        snapshot = Snapshot.of(store.records)
+    }
+
+    /** Only the store in use redraws the screens: the phone's store still changes while a
+     *  sign-in is joining it to the account, and the account's changes before then are not
+     *  yet what is shown. */
+    private fun storeChanged(changed: RecordStore) {
+        if (changed === store) refresh()
+    }
+
+    /** What is saved right now. */
+    private fun world(): World = World(Snapshot.of(store.records), today)
+
+    /** Midnight, or coming back to the app on another day. If you were looking at today, you
+     *  still are. */
+    fun refreshToday(now: Long = System.currentTimeMillis()) {
+        val key = Dates.keyAt(now / 1000.0)
+        if (key == today) return
+        if (selectedDate == today) selectedDate = key
+        today = key
+    }
+
+    /** Writes down anything the rules brought up to date on reading — an old save's growth,
+     *  folded in once. */
+    fun settle() = perform {
+        val w = world()
+        if (w.game != w.snapshot.game) saveGame(w.game)
+    }
+
+    /** For the demo: what it shows, chosen at launch and not written down. */
+    fun showOnly(theme: ThemeId?, language: Language?) {
+        keepChoices = true
+        theme?.let { themeChoice = it }
+        language?.let { languageChoice = it }
+    }
+
+    private inline fun perform(work: () -> Unit) {
+        try {
+            work()
+            saveError = null
+        } catch (e: Exception) {
+            saveError = lang.t("error.saveFailedApp", mapOf("detail" to (e.message ?: e.toString())))
+        }
+    }
+
+    private fun ask(message: String, label: String? = null, destructive: Boolean = true, action: () -> Unit) {
+        confirm = Confirmation(message, label ?: lang.t("common.delete"), destructive, action)
+    }
+
+    private fun newId(): String = UUID.randomUUID().toString().lowercase()
+    private fun nowSeconds(): Double = System.currentTimeMillis() / 1000.0
+    private fun saveGame(game: Game) = store.apply { Ledger.saveGame(it, game, deviceId, nowSeconds()) }
+
+    // ---- the task form ----
+
+    fun openAddTask(goalId: String? = null, repeats: Boolean = false, presetMode: Boolean = false, date: DateKey? = null) {
+        taskDraft = TaskDraft(TaskForm.adding(goalId, repeats, presetMode, date = date ?: selectedDate, today = today))
+    }
+
+    fun openEdit(task: TaskInstance, presetMode: Boolean = false, date: DateKey? = null) {
+        taskDraft = TaskDraft(TaskForm.editing(task, presetMode, date ?: selectedDate))
+    }
+
+    fun openEdit(repeat: RepeatingTask) {
+        taskDraft = TaskDraft(TaskForm.editing(repeat, today))
+    }
+
+    fun openEdit(preset: Preset) {
+        taskDraft = TaskDraft(TaskForm.editing(preset, today))
+    }
+
+    /** Saves what the form says. False when it is not fit to save, so the form stays open. */
+    fun save(form: TaskForm): Boolean {
+        val outcome = form.outcome(today, ::newId) ?: return false
+        var saved = false
+        perform {
+            when (outcome) {
+                is TaskForm.Outcome.Repeating -> store.apply { Ledger.saveRepeat(it, outcome.task) }
+                is TaskForm.Outcome.OfPreset -> store.apply { Ledger.savePreset(it, outcome.preset) }
+                is TaskForm.Outcome.Task -> {
+                    store.apply { Ledger.saveTask(it, outcome.task, outcome.on) }
+                    outcome.alsoPreset?.let { p -> store.apply { Ledger.savePreset(it, p) } }
+                }
+            }
+            saved = true
+        }
+        return saved
+    }
+
+    // ---- tasks ----
+
+    /** Ticks or unticks. Only a completion flies a star: unticking is a correction, and
+     *  animating an undo would celebrate the wrong thing. */
+    fun toggle(taskId: String, date: DateKey, from: Offset? = null) = perform {
+        val w = world()
+        val wasDone = w.log.isDone(date, taskId)
+        // Unticking a step of an achieved goal means it was not achieved after all. The date
+        // is a record, so it never disappears without asking.
+        if (wasDone) {
+            val task = w.log.tasksOn(date).firstOrNull { it.id == taskId }
+                ?: w.log.day(date).oneOff.firstOrNull { it.id == taskId }?.let { TaskInstance.of(it) }
+            val goal = w.goal(task?.goalId)
+            val achieved = goal?.achievedDate
+            if (goal != null && achieved != null) {
+                ask(
+                    lang.t("goal.reopenConfirm", mapOf("goal" to goal.name, "date" to lang.shortDate(achieved))),
+                    label = lang.t("goal.reopen"), destructive = false,
+                ) {
+                    perform {
+                        store.apply { Ledger.saveGoal(it, goal.copy(achievedDate = null)) }
+                        store.apply { Ledger.setDone(it, false, taskId, date, nowSeconds()) }
+                    }
+                }
+                return@perform
+            }
+        }
+        store.apply { Ledger.setDone(it, !wasDone, taskId, date, nowSeconds()) }
+        if (!wasDone && from != null) launchStar(from)
+    }
+
+    fun skip(repeatId: String, date: DateKey) = perform { store.apply { Ledger.skip(it, repeatId, date) } }
+
+    /** Ends the repeat the day before, so it is gone from the day you stopped it on and stays
+     *  in the history of every day before. */
+    fun stopRepeating(repeatId: String, date: DateKey) = perform {
+        val r = world().recurring.firstOrNull { it.id == repeatId } ?: return@perform
+        store.apply { Ledger.saveRepeat(it, r.copy(endDate = Dates.addDays(date, -1))) }
+    }
+
+    fun deleteRepeat(repeatId: String) = ask(lang.t("task.deleteRepeatingConfirm")) {
+        perform { store.apply { Ledger.deleteRepeat(it, repeatId) } }
+    }
+
+    /** From the day it is stored on, which for a carried task is not the day it is shown. */
+    fun deleteTask(taskId: String) = perform { store.apply { Ledger.deleteTask(it, taskId) } }
+
+    fun deletePreset(presetId: String) = perform { store.apply { Ledger.deletePreset(it, presetId) } }
+
+    fun togglePreset(task: OneOffTask) = perform {
+        val match = world().matchingPreset(task)
+        if (match != null) {
+            store.apply { Ledger.deletePreset(it, match.id) }
+        } else {
+            store.apply { Ledger.savePreset(it, Preset(newId(), task.name, task.time, task.goalId)) }
+        }
+    }
+
+    /** The whole workflow for a template with no schedule, so it gets one tap. */
+    fun addToToday(preset: Preset) = perform {
+        store.apply { Ledger.saveTask(it, OneOffTask(newId(), preset.name, preset.time, preset.goalId, preset.carryOver), today) }
+    }
+
+    // ---- goals ----
+
+    private fun changeGoal(id: String, change: (Goal) -> Goal) = perform {
+        val goal = world().goal(id) ?: return@perform
+        store.apply { Ledger.saveGoal(it, change(goal)) }
+    }
+
+    /** False when there is no name, so the field stays open. */
+    fun addGoal(name: String, kind: String): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return false
+        perform { store.apply { Ledger.saveGoal(it, Goal(newId(), trimmed, kind)) } }
+        return true
+    }
+
+    fun rename(goalId: String, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        changeGoal(goalId) { it.copy(name = trimmed) }
+    }
+
+    fun cycleColor(goalId: String) = perform {
+        val w = world()
+        val goal = w.goal(goalId) ?: return@perform
+        store.apply { Ledger.saveGoal(it, goal.copy(colorSlot = Goals.nextColorSlot(goal, w.goals))) }
+    }
+
+    /** The same icon again clears it, so a goal can always go back to its dot. */
+    fun setIcon(goalId: String, icon: String) = changeGoal(goalId) { it.copy(icon = if (it.icon == icon) null else icon) }
+
+    /** Dropping back to ongoing clears the achievement: there is nothing to achieve. */
+    fun setKind(goalId: String, kind: String) = changeGoal(goalId) {
+        it.copy(kind = kind, achievedDate = if (kind != "project") null else it.achievedDate)
+    }
+
+    fun achieve(goalId: String) = changeGoal(goalId) { it.copy(achievedDate = today) }
+    fun reopen(goalId: String) = changeGoal(goalId) { it.copy(achievedDate = null) }
+
+    fun deleteGoal(goalId: String) = ask(lang.t("manage.goalDeleteConfirm")) {
+        perform { store.apply { Ledger.deleteGoal(it, goalId) } }
+        // Otherwise the filter points at nothing, leaving an empty day with no pill to switch
+        // it off.
+        if (goalFilter == GoalFilter.OfGoal(goalId)) goalFilter = null
+    }
+
+    // ---- the hatchery ----
+    //
+    // Each rule returns null when it cannot — no stars, nothing to feed, already grown — and
+    // the button is off for the same reasons, so a null is simply not saved.
+
+    private fun play(move: (Game, Int) -> Game?) = perform {
+        val w = world()
+        move(w.game, w.total)?.let { saveGame(it) }
+    }
+
+    fun buyEgg() = play { game, total -> game.buyingEgg(total, newId()) }
+    fun buyItem(itemId: String) = play { game, total -> game.buyingItem(itemId, total) }
+    fun open(eggId: String) = play { game, _ -> game.openingEgg(eggId, Random.nextInt(0, 100_000)) }
+    fun select(id: String) = play { game, _ -> game.selecting(id) }
+    fun feed() = play { game, total -> game.feeding(total) }
+    fun pin(species: String, stage: Stage) = play { game, _ -> game.pinning(species, stage) }
+    fun unpin() = play { game, _ -> game.unpinned() }
+
+    // ---- backup ----
+
+    /** Everything, as the file a person keeps; the hatchery as the rules read it. */
+    fun backupText(): String? = try {
+        val w = world()
+        Backup.of(w.snapshot, nowSeconds()).copy(game = w.game).text()
+    } catch (e: Exception) {
+        saveError = lang.t("backup.exportFailed")
+        null
+    }
+
+    /** Replaces what the backup holds. False if it did not land. */
+    fun restore(backup: Backup): Boolean {
+        var done = false
+        perform {
+            store.apply { Ledger.restore(it, backup, deviceId, nowSeconds()) }
+            done = true
+        }
+        if (done) goalFilter = null
+        return done
+    }
+
+    // ---- the account ----
+
+    /** Who is signed in changed: a sign-in, a sign-out, or a relaunch restoring one. */
+    private fun signedIn(user: AccountUser?) {
+        if (user == null) {
+            cloud?.stop()
+            cloud = null
+            joining = false
+            store = local
+            account = if (accounts == null) AccountState.Unavailable else AccountState.SignedOut
+            refresh()
+            return
+        }
+        account = AccountState.SignedIn(user)
+        if (cloud?.uid != user.uid) {
+            cloud?.stop()
+            val next = CloudStore(user.uid, deviceId)
+            next.onChange = { storeChanged(next) }
+            next.onError = { message -> saveError = lang.t("error.saveFailedApp", mapOf("detail" to message)) }
+            cloud = next
+        }
+        val cloud = cloud ?: return
+        if (!local.records.isEmpty) {
+            // The account has to be read from the server first: joining against the phone's
+            // empty cache of it would add what it already has, and count the stars spent on
+            // one side only.
+            joining = true
+            cloud.afterSync { join() }
+        } else {
+            store = cloud
+            refresh()
+        }
+    }
+
+    /** Moves what the phone holds into the account, then clears the phone. Both stores keep
+     *  their own copies until the account has them, so a failure loses nothing. */
+    private fun join() {
+        val cloud = cloud ?: return
+        if (!joining) return
+        try {
+            val add = Records.joining(local.records, cloud.records, deviceId, nowSeconds())
+            cloud.apply { Ledger.add(it, add) }
+            local.clear()
+        } catch (e: Exception) {
+            accountError = e.message ?: e.toString()
+        }
+        joining = false
+        store = cloud
+        refresh()
+    }
+
+    fun signInWithGoogle(activity: Activity) = signIn { it.signInWithGoogle(activity) }
+    fun signInWithApple(activity: Activity) = signIn { it.signInWithApple(activity) }
+
+    private fun signIn(work: suspend (Accounts) -> Unit) {
+        val accounts = accounts ?: return
+        accountError = null
+        accountBusy = true
+        scope.launch {
+            try {
+                work(accounts)
+            } catch (e: Exception) {
+                if (!Accounts.isCancellation(e)) accountError = lang.t("account.failed", mapOf("detail" to (e.message ?: e.toString())))
+            }
+            accountBusy = false
+        }
+    }
+
+    /** The data stays in the account; the phone starts empty until someone signs in again. */
+    fun signOut() = ask(lang.t("account.signOutConfirm"), label = lang.t("account.signOut"), destructive = false) {
+        val accounts = accounts ?: return@ask
+        scope.launch {
+            try {
+                accounts.signOut(context)
+            } catch (e: Exception) {
+                accountError = e.message ?: e.toString()
+            }
+        }
+    }
+
+    /** The account and everything in it, on every device. Asks first, then has the person
+     *  sign in once more, as deleting an account requires. */
+    fun deleteAccount(activity: Activity) = ask(lang.t("account.deleteConfirm"), label = lang.t("account.delete")) {
+        val accounts = accounts ?: return@ask
+        val cloud = cloud ?: return@ask
+        accountError = null
+        accountBusy = true
+        scope.launch {
+            try {
+                accounts.deleteAccount(activity) { cloud.deleteEverything() }
+            } catch (e: Exception) {
+                if (!Accounts.isCancellation(e)) accountError = lang.t("account.failed", mapOf("detail" to (e.message ?: e.toString())))
+            }
+            accountBusy = false
+        }
+    }
+
+    // ---- stars in flight ----
+
+    /** Whether the phone asks for less motion: animations turned off in its settings. */
+    val reduceMotion: Boolean
+        get() = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
+    private fun launchStar(from: Offset) {
+        // The count still goes up; it just arrives without the journey.
+        val to = counterCenter ?: return
+        if (reduceMotion) return
+        val span = hypot(to.x - from.x, to.y - from.y)
+        val density = context.resources.displayMetrics.density
+        val spanDp = span / density
+        val flight = StarFlight(
+            from, to, System.currentTimeMillis(),
+            steps = (spanDp / 14).roundToInt().coerceIn(9, 26),
+            lift = minOf(130f, 36f + spanDp * 0.24f).roundToInt() * density,
+        )
+        flights.add(flight)
+        scope.launch {
+            delay(StarFlight.DURATION_MS)
+            flights.removeAll { it.id == flight.id }
+            landings += 1
+        }
+    }
+
+    companion object {
+        const val THEME_KEY = "theme"
+        const val LANGUAGE_KEY = "language"
+        const val DEVICE_KEY = "deviceId"
+    }
+}

@@ -1,0 +1,86 @@
+package io.github.dh4618.hatchery.core
+
+// Pixel art as data: a palette plus one string per row, where a character indexes the
+// palette and "." is transparent, in three frames against that one palette.
+//
+//   rows   open      · an egg: still
+//   alt    blink     · an egg: nudged a pixel one way
+//   happy  ^^ and a blush, for when you pet it · an egg: nudged the other way
+//
+// The drawings themselves are in SpriteData.kt.
+
+data class Sprite(
+    val w: Int,
+    val h: Int,
+    /** "#RRGGBB" for creatures. Furniture uses "currentColor": the colour of whatever it is
+     *  drawn in, so one star serves every theme. */
+    val palette: List<String>,
+    val rows: List<String>,
+    val alt: List<String>? = null,
+    val happy: List<String>? = null,
+) {
+    val hasAltFrame: Boolean get() = alt != null
+}
+
+data class PixelBox(val x: Int, val y: Int, val w: Int, val h: Int)
+
+data class PixelPoint(val x: Int, val y: Int)
+
+object Sprites {
+    /** The characters a row may use, each naming its index in the palette. */
+    const val ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+    /** In sprite-sheet order, which is also the album's order. */
+    val speciesIds = listOf("fox", "frog", "cat", "inky")
+
+    /** Every creature at every stage. */
+    val creatures: Map<String, Map<Stage, Sprite>> = with(SpriteData) {
+        mapOf(
+            "fox" to mapOf(Stage.EGG to foxEgg, Stage.KID to foxKid, Stage.YOUNG to foxYoung, Stage.ADULT to foxAdult),
+            "frog" to mapOf(Stage.EGG to frogEgg, Stage.KID to frogKid, Stage.YOUNG to frogYoung, Stage.ADULT to frogAdult),
+            "cat" to mapOf(Stage.EGG to catEgg, Stage.KID to catKid, Stage.YOUNG to catYoung, Stage.ADULT to catAdult),
+            "inky" to mapOf(Stage.EGG to inkyEgg, Stage.KID to inkyKid, Stage.YOUNG to inkyYoung, Stage.ADULT to inkyAdult),
+        )
+    }
+
+    /** The star that stands for a completed task. */
+    val star: Sprite get() = SpriteData.star
+    /** The same star drawn small, rather than scaled by a fraction. */
+    val starSmall: Sprite get() = SpriteData.starSmall
+    /** "+1", drawn rather than typeset, to ride with a flying star. */
+    val plusOne: Sprite get() = SpriteData.plusOne
+
+    /** The sprite for a species at a stage. An unknown species gives the mystery egg. */
+    fun sprite(species: String?, stage: Stage): Sprite {
+        val set = species?.let { creatures[it] } ?: return mysteryEgg
+        return set[stage] ?: set[Stage.EGG] ?: mysteryEgg
+    }
+
+    /** Shown before an egg is opened, and as the app's face before anything is pinned. The
+     *  plainest of the four eggs, so it reads as "unknown". */
+    val mysteryEgg: Sprite get() = SpriteData.inkyEgg
+
+    /** The drawn pixels of a frame, ignoring any transparent margin. */
+    fun contentBox(rows: List<String>, w: Int, h: Int): PixelBox {
+        var x0 = w; var y0 = h; var x1 = -1; var y1 = -1
+        rows.forEachIndexed { y, row ->
+            row.forEachIndexed { x, ch ->
+                if (ch != '.') {
+                    x0 = minOf(x0, x); x1 = maxOf(x1, x)
+                    y0 = minOf(y0, y); y1 = maxOf(y1, y)
+                }
+            }
+        }
+        if (x1 < 0) return PixelBox(0, 0, w, h)
+        return PixelBox(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+    }
+
+    /** Where a heart appears when you pet a creature: the middle of the top of what it draws,
+     *  in the sprite's own pixels. Measured on the still frame, on whole pixels — a centre
+     *  between two pixels is rounded right. */
+    fun headAnchor(sprite: Sprite): PixelPoint {
+        val box = contentBox(sprite.rows, sprite.w, sprite.h)
+        val centre = box.x.toDouble() + (box.w - 1).toDouble() / 2
+        return PixelPoint(Math.round(centre).toInt(), box.y)
+    }
+}
