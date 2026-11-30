@@ -6,6 +6,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
 }
 
 if (file("google-services.json").exists()) {
@@ -45,6 +46,18 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // The screenshots are drawn on the computer, by Robolectric, from the app's resources.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+}
+
+// `./gradlew :app:recordRoborazziDebug` writes the demo week's screens to docs/screenshots.
+roborazzi {
+    outputDir.set(rootProject.file("docs/screenshots"))
 }
 
 dependencies {
@@ -70,4 +83,14 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play)
     implementation(libs.googleid)
+
+    testImplementation(libs.junit)
+    testImplementation(kotlin("test-junit"))
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

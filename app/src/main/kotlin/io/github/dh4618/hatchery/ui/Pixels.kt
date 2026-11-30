@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -80,18 +82,22 @@ fun PixelImage(
     frame: Frame = Frame.STILL,
     /** What "currentColor" paints in; null means the theme's accent. */
     tint: Int? = null,
+    /** Below 1 drains the colour: 0.45 is the store's not-yet-yours egg. */
+    saturation: Float = 1f,
 ) {
     val palette = LocalPalette.current
     val rows = sprite.pixels(frame)
     val box = if (fit == PixelFit.CANVAS) PixelBox(0, 0, sprite.w, sprite.h) else Sprites.contentBox(rows, sprite.w, sprite.h)
     val image = PixelCache.image(sprite, frame, tint ?: palette.accent)
     val scale = size / maxOf(1, maxOf(box.w, box.h))
+    val filter = if (saturation < 1f) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) }) else null
     Canvas(modifier.size(scale * box.w, scale * box.h)) {
         drawImage(
             image,
             srcOffset = IntOffset(box.x, box.y),
             srcSize = IntSize(box.w, box.h),
             dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()),
+            colorFilter = filter,
             filterQuality = FilterQuality.None,
         )
     }
@@ -121,8 +127,9 @@ fun art(name: String): Int = when (name) {
     else -> R.drawable.room_tile_rose_pine_dawn
 }
 
-/** One base pixel of the room, in dp, for a whole-number scale. */
+/** How big one pixel of art can be drawn so that `base` of them fit in `box`: a whole number
+ *  of the screen's own pixels, at least one, so every art pixel is the same size. */
 @Composable
-fun pixelDp(px: Int): Dp = with(LocalDensity.current) { px.toDp() }
-
-val ZeroDp = 0.dp
+fun wholeScale(box: Dp, base: Int): Dp = with(LocalDensity.current) {
+    maxOf(1, (box.toPx() / base).toInt()).toDp()
+}

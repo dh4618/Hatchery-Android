@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.core.content.edit
 import io.github.dh4618.hatchery.core.Backup
 import io.github.dh4618.hatchery.core.DateKey
 import io.github.dh4618.hatchery.core.Dates
@@ -94,7 +95,9 @@ class AppModel(
     /** The phone's own store, which is the store while nobody is signed in. */
     val local: LocalStore,
     val accounts: Accounts?,
-    now: Long = System.currentTimeMillis(),
+    /** The time, in milliseconds. Screenshots hold it still, so a blink or a pet's sway never
+     *  changes a picture. */
+    val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val prefs: SharedPreferences = context.getSharedPreferences("hatchery", Context.MODE_PRIVATE)
     private val scope: CoroutineScope = MainScope()
@@ -117,7 +120,7 @@ class AppModel(
     var joining by mutableStateOf(false)
         private set
 
-    var today: DateKey by mutableStateOf(Dates.keyAt(now / 1000.0))
+    var today: DateKey by mutableStateOf(Dates.keyAt(clock() / 1000.0))
         private set
     var tab by mutableStateOf(AppTab.DAY)
     var selectedDate: DateKey by mutableStateOf(today)
@@ -148,14 +151,14 @@ class AppModel(
         get() = themeChoice
         set(value) {
             themeChoice = value
-            if (!keepChoices) prefs.edit().putString(THEME_KEY, value.raw).apply()
+            if (!keepChoices) prefs.edit { putString(THEME_KEY, value.raw) }
         }
 
     var language: Language
         get() = languageChoice
         set(value) {
             languageChoice = value
-            if (!keepChoices) prefs.edit().putString(LANGUAGE_KEY, value.raw).apply()
+            if (!keepChoices) prefs.edit { putString(LANGUAGE_KEY, value.raw) }
         }
 
     val flights = mutableStateListOf<StarFlight>()
@@ -179,7 +182,7 @@ class AppModel(
      *  and kept for as long as the app is installed. */
     val deviceId: String
         get() = prefs.getString(DEVICE_KEY, null) ?: UUID.randomUUID().toString().lowercase().also {
-            prefs.edit().putString(DEVICE_KEY, it).apply()
+            prefs.edit { putString(DEVICE_KEY, it) }
         }
 
     fun refresh() {
@@ -198,8 +201,8 @@ class AppModel(
 
     /** Midnight, or coming back to the app on another day. If you were looking at today, you
      *  still are. */
-    fun refreshToday(now: Long = System.currentTimeMillis()) {
-        val key = Dates.keyAt(now / 1000.0)
+    fun refreshToday() {
+        val key = Dates.keyAt(clock() / 1000.0)
         if (key == today) return
         if (selectedDate == today) selectedDate = key
         today = key
@@ -233,7 +236,7 @@ class AppModel(
     }
 
     private fun newId(): String = UUID.randomUUID().toString().lowercase()
-    private fun nowSeconds(): Double = System.currentTimeMillis() / 1000.0
+    private fun nowSeconds(): Double = clock() / 1000.0
     private fun saveGame(game: Game) = store.apply { Ledger.saveGame(it, game, deviceId, nowSeconds()) }
 
     // ---- the task form ----
@@ -482,7 +485,11 @@ class AppModel(
             try {
                 work(accounts)
             } catch (e: Exception) {
-                if (!Accounts.isCancellation(e)) accountError = lang.t("account.failed", mapOf("detail" to (e.message ?: e.toString())))
+                accountError = when {
+                    Accounts.isCancellation(e) -> null
+                    Accounts.isNoGoogleAccount(e) -> lang.t("account.noGoogleAccount")
+                    else -> lang.t("account.failed", mapOf("detail" to (e.message ?: e.toString())))
+                }
             }
             accountBusy = false
         }
@@ -531,7 +538,7 @@ class AppModel(
         val density = context.resources.displayMetrics.density
         val spanDp = span / density
         val flight = StarFlight(
-            from, to, System.currentTimeMillis(),
+            from, to, clock(),
             steps = (spanDp / 14).roundToInt().coerceIn(9, 26),
             lift = minOf(130f, 36f + spanDp * 0.24f).roundToInt() * density,
         )

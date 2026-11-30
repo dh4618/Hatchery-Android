@@ -32,31 +32,48 @@ import io.github.dh4618.hatchery.ui.ThemeId
  *
  *  Theme and language are shown, never written down. */
 object Demo {
+    /** What the demo opens on. */
+    data class Options(
+        val tab: String? = null,
+        val theme: String? = null,
+        val language: String? = null,
+        val settings: Boolean = false,
+        val goal: String? = null,
+        val form: String? = null,
+    )
+
     fun isOn(intent: Intent?): Boolean = BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true
 
-    fun prepare(model: AppModel, intent: Intent) {
-        seed(model.local, model.today, model.deviceId)
+    fun options(intent: Intent) = Options(
+        tab = intent.getStringExtra("tab"),
+        theme = intent.getStringExtra("theme"),
+        language = intent.getStringExtra("language"),
+        settings = intent.getBooleanExtra("settings", false),
+        goal = intent.getStringExtra("goal"),
+        form = intent.getStringExtra("form"),
+    )
+
+    fun prepare(model: AppModel, options: Options) {
+        seed(model.local, model.today, model.deviceId, model.clock() / 1000.0)
         model.refresh()
-        model.showOnly(ThemeId.of(intent.getStringExtra("theme")), Language.of(intent.getStringExtra("language")))
-        model.tab = when (intent.getStringExtra("tab")) {
+        model.showOnly(ThemeId.of(options.theme), Language.of(options.language))
+        model.tab = when (options.tab) {
             "pet" -> AppTab.PET
             "store" -> AppTab.STORE
             "progress" -> AppTab.PROGRESS
             else -> AppTab.DAY
         }
-        val goal = intent.getStringExtra("goal")
-        if (goal != null) {
+        if (options.goal != null) {
             model.showSettings = true
-            model.settingsPath = listOf(goal)
-        } else if (intent.getBooleanExtra("settings", false)) {
+            model.settingsPath = listOf(options.goal)
+        } else if (options.settings) {
             model.showSettings = true
         }
-        if (intent.getStringExtra("form") == "add") model.openAddTask(goalId = "g-home")
+        if (options.form == "add") model.openAddTask(goalId = "g-home")
     }
 
-    private fun seed(store: LocalStore, today: String, device: String) {
+    private fun seed(store: LocalStore, today: String, device: String, at: Double) {
         val day = { n: Int -> Dates.addDays(today, n) }
-        val at = System.currentTimeMillis() / 1000.0
         store.apply { Ledger.saveGoal(it, Goal("g-fitness", "Fitness", icon = "dumbbell")) }
         store.apply { Ledger.saveGoal(it, Goal("g-home", "Home", icon = "leaf")) }
         store.apply { Ledger.saveGoal(it, Goal("g-reading", "Read Middlemarch", kind = "project", icon = "book")) }

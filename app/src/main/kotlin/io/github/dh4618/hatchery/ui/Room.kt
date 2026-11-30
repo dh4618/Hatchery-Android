@@ -1,0 +1,211 @@
+package io.github.dh4618.hatchery.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import io.github.dh4618.hatchery.core.Catalogue
+import io.github.dh4618.hatchery.core.ClutchSpot
+import io.github.dh4618.hatchery.core.Item
+import io.github.dh4618.hatchery.core.Layer
+import io.github.dh4618.hatchery.core.Placement
+import io.github.dh4618.hatchery.core.Resident
+import io.github.dh4618.hatchery.core.Room
+import io.github.dh4618.hatchery.core.Seeds
+import io.github.dh4618.hatchery.core.Sprites
+import io.github.dh4618.hatchery.core.Stage
+import io.github.dh4618.hatchery.model.LocalWorld
+import kotlinx.coroutines.delay
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+// The room: the wallpaper, every piece of furniture at its own depth, and everyone you have
+// opened — eggs in the nest, creatures on the floor.
+//
+// Drawn on the 128×72 base-pixel canvas the art was made on, at a whole number of the
+// screen's own pixels per art pixel — about 3dp where the screen is wide enough for the whole
+// scene, 2dp below — and as wide as the screen, so the scene spreads rather than sitting in
+// an island. Everything placed here comes from the catalogue in the core: a new piece of
+// furniture is an entry there and an image in the drawables, not a change to this file.
+
+@Composable
+fun RoomView() {
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val target = if (maxWidth >= 384.dp) 3f else 2f
+        // One art pixel, in screen pixels: whole, so every pixel of the art is the same size.
+        val sPx = maxOf(1, (target * density.density).roundToInt())
+        val widthPx = constraints.maxWidth
+        val heightPx = Room.BASE_HEIGHT * sPx
+        Box(Modifier.fillMaxWidth().height(with(density) { heightPx.toDp() }).clipToBounds()) {
+            RoomScene(widthPx, sPx)
+        }
+    }
+}
+
+private class Spot(val centre: Double, val dx: Int = 0, val top: Int, val depth: Float)
+
+@Composable
+private fun RoomScene(widthPx: Int, sPx: Int) {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val density = LocalDensity.current
+    val now by rememberClock()
+    var petted by remember { mutableStateOf<Pair<String, Double>?>(null) }
+    LaunchedEffect(petted) {
+        val at = petted ?: return@LaunchedEffect
+        delay((PetMotion.PETTED * 1000).toLong())
+        if (petted == at) petted = null
+    }
+    val s = with(density) { sPx.toDp() }
+    val game = world.game
+    val furnishing = game.furnishing
+    val nest = Catalogue.item(furnishing.slots["nest"])
+    val carpet = Catalogue.item(furnishing.slots["carpet"])
+    val wall = Catalogue.item(furnishing.slots["wallpaper"])
+    val residents = game.residents
+    val clutch = residents.filter { it.stage == Stage.EGG }.sortedBy { it.id }
+    val spots = Placement.clutchSpots(nest, clutch.size)
+    val walkers = residents.filter { it.stage != Stage.EGG }
+    val onCarpet = walkers.any { it.isActive } && carpet != null
+    val others = walkers.filter { !it.isActive }.map { it.id }.sorted()
+    val roomW = widthPx.toDouble() / sPx
+    val fixed = if (onCarpet) carpet.at else null
+    val xs = Placement.spreadOut(others.size, Placement.playArea(nest?.at, nest?.pieces?.firstOrNull()?.w ?: 0, roomW), fixed)
+    val lanes = Placement.lanes(xs, fixed)
+    val floorSpots = others.indices.associate { others[it] to (xs[it] to if (lanes[it] == Placement.Lane.BACK) Room.BACK_LANE else Room.FRONT_LANE) }
+    val items = (Catalogue.slots.mapNotNull { furnishing.slots[it] } + furnishing.accessories).mapNotNull { Catalogue.item(it) }
+    val pieces = items.flatMap { item -> item.pieces.map { item to it } }
+        .filter { !it.second.overNested || clutch.isNotEmpty() }
+        .sortedBy { it.second.layer }
+
+    Box(Modifier.fillMaxSize()) {
+        Wallpaper(if (wall != null && !wall.themed) wall.id else model.theme.roomTile, widthPx, sPx, s)
+        for ((item, piece) in pieces) {
+            val x = ((item.at ?: 0.5) * widthPx - piece.w * sPx / 2.0).roundToInt()
+            ArtImage(piece.art, piece.w, piece.h, s, Modifier.zIndex(piece.layer.toFloat()).offset { IntOffset(x, piece.y * sPx) })
+        }
+        val shadow = carpet?.shadow
+        if (onCarpet && shadow != null) {
+            val x = ((carpet.at ?: 0.5) * widthPx - shadow.w * sPx / 2.0).roundToInt()
+            ArtImage(shadow.art, shadow.w, shadow.h, s, Modifier.zIndex(Layer.FLOOR.toFloat()).offset { IntOffset(x, shadow.y * sPx) })
+        }
+        // Siblings of the furniture, so one table of depths orders the lot: an egg goes under
+        // the nest's near rim, and every pet stands in front of the furniture.
+        for (who in residents) {
+            val place = spot(who, clutch, spots, nest, if (onCarpet) carpet else null, floorSpots)
+            val half = Room.SPRITE * sPx / 2
+            val walks = who.stage != Stage.EGG && !who.isActive && !model.reduceMotion
+            val (wx, wy) = if (walks) wander(who.seed, sPx, now) else 0 to 0
+            val x = (place.centre * widthPx).roundToInt() - half + place.dx * sPx + wx
+            val y = place.top * sPx + wy
+            ResidentView(
+                who, s, now, petted?.takeIf { it.first == who.id }?.second,
+                Modifier.zIndex(place.depth).offset { IntOffset(x, y) },
+            ) { petted = who.id to model.clock() / 1000.0 }
+        }
+        if (residents.isEmpty()) {
+            Box(Modifier.fillMaxSize().zIndex(100f).background(p.scrim), contentAlignment = Alignment.Center) {
+                Text(
+                    lang.t("game.habitatEmpty"), Modifier.padding(horizontal = 24.dp),
+                    style = p.ui(13).copy(textAlign = TextAlign.Center),
+                )
+            }
+        }
+    }
+}
+
+/** Where someone is, and how far forward. Eggs are in the nest, at their place in the
+ *  clutch, under its near rim; the one on show stands on the carpet; everyone else is spread
+ *  over the floor at alternating depths. On the floor, whoever stands further down the room
+ *  is nearer, so they overlap the ones behind. */
+private fun spot(who: Resident, clutch: List<Resident>, spots: List<ClutchSpot>, nest: Item?, carpet: Item?, floor: Map<String, Pair<Double, Int>>): Spot {
+    if (who.stage == Stage.EGG && nest != null) {
+        val seat = clutch.indexOfFirst { it.id == who.id }.coerceAtLeast(0)
+        val spot = spots.getOrNull(seat)
+        return Spot(nest.at ?: 0.25, spot?.dx ?: 0, (nest.seatY ?: 37) + (spot?.dy ?: 0), (Layer.NESTED + seat).toFloat())
+    }
+    val place = floor[who.id]
+    val (top, centre) = when {
+        who.isActive && carpet != null -> (carpet.seatY ?: Room.FRONT_LANE) to (carpet.at ?: 0.5)
+        place != null -> place.second to place.first
+        else -> Room.FRONT_LANE to 0.5
+    }
+    // The furniture's front layer sits under every pet; the stack above it is by depth.
+    return Spot(centre, 0, top, (Layer.PETS + maxOf(0, top - Room.BACK_LANE)).toFloat())
+}
+
+@Composable
+private fun ResidentView(who: Resident, s: Dp, now: Double, pettedAt: Double?, modifier: Modifier, pet: () -> Unit) {
+    val world = LocalWorld.current
+    val lang = LocalLang.current
+    val sprite = Sprites.sprite(who.species, who.stage)
+    val box = Sprites.contentBox(sprite.rows, sprite.w, sprite.h)
+    val name = world.creatureName(who.species, lang)
+    Box(modifier.size(s * sprite.w, s * sprite.h)) {
+        PetSprite(sprite, s * sprite.w, who.seed, who.stage == Stage.EGG, now, pettedAt = pettedAt)
+        // What a tap lands on: the pixels it draws, not the empty corners of its canvas — in
+        // the nest the eggs' boxes overlap almost completely.
+        Box(
+            Modifier.offset(s * box.x, s * box.y).size(s * box.w, s * box.h)
+                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = pet)
+                .semantics { contentDescription = lang.t("game.petAria", mapOf("name" to name)) },
+        )
+    }
+}
+
+/** A gentle sway rather than a stroll: far enough to read as alive, short enough that a pet
+ *  does not walk into its neighbour or off the edge of the room. Six held steps between each
+ *  of the four marks. In screen pixels. */
+private fun wander(seed: UInt, sPx: Int, t: Double): Pair<Int, Int> {
+    val duration = 7 + PetMotion.seconds(seed, 3, 81u)
+    val delay = PetMotion.seconds(seed, 4, 150u)
+    val sway = (Room.WALK_SWAY_MAX - Room.WALK_SWAY_MIN + 1).toUInt()
+    val drift = (Room.WALK_SWAY_MIN + (Seeds.at(seed, 5) % sway).toInt()) / 100.0 * Room.SPRITE * sPx
+    val marks = listOf(0.0 to 0.0, drift to -2.0 * sPx, drift * 0.4 to 1.0 * sPx, drift * -0.7 to -1.0 * sPx, 0.0 to 0.0)
+    val p = PetMotion.phase(t, duration, delay) * 4
+    val i = minOf(3, p.toInt())
+    val step = floor((p - i) * 6) / 6
+    val (ax, ay) = marks[i]
+    val (bx, by) = marks[i + 1]
+    return (ax + (bx - ax) * step).roundToInt() to (ay + (by - ay) * step).roundToInt()
+}
+
+/** The wall: one tile, repeated across the room's width. */
+@Composable
+private fun Wallpaper(name: String, widthPx: Int, sPx: Int, s: Dp) {
+    val tile = Room.TILE_WIDTH * sPx
+    Row {
+        repeat(ceil(widthPx.toDouble() / tile).toInt()) { ArtImage(name, Room.TILE_WIDTH, Room.BASE_HEIGHT, s) }
+    }
+}

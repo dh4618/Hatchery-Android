@@ -62,7 +62,7 @@ object GoalIcons {
 
 /** A goal's mark: its icon if it has one, else a dot in its colour. */
 @Composable
-fun GoalMark(icon: String?, color: Color, size: Dp = 15.dp, dot: Dp = 8.dp, modifier: Modifier = Modifier) {
+fun GoalMark(icon: String?, color: Color, modifier: Modifier = Modifier, size: Dp = 15.dp, dot: Dp = 8.dp) {
     val vector = GoalIcons.vector(icon)
     if (vector != null) {
         Icon(vector, contentDescription = null, tint = color, modifier = modifier.size(size))

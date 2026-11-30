@@ -19,7 +19,7 @@ class HatcheryApplication : Application() {
         val local = LocalStore(if (demo) null else File(filesDir, "records.json"))
         val accounts = if (demo) null else Accounts.start(this)
         AppModel(this, local, accounts).also { made ->
-            if (demo && intent != null) Demo.prepare(made, intent)
+            if (demo && intent != null) Demo.prepare(made, Demo.options(intent))
             model = made
         }
     }

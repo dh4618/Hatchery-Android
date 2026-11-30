@@ -1,0 +1,13 @@
+rules_version = '2';
+
+// Each account reads and writes its own records, under users/{its uid}, and nothing else.
+// The same rules as the iOS app's: one Firebase project serves both apps.
+// Paste this into the Firebase console (Firestore Database → Rules) and publish it, or
+// deploy it with the Firebase CLI. Without it, a new database refuses every read and write.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

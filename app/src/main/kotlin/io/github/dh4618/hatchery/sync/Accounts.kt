@@ -7,6 +7,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
@@ -127,6 +128,10 @@ class Accounts private constructor(private val context: Context) {
             val name = user.email ?: user.providerData.firstNotNullOfOrNull { it.email } ?: user.displayName ?: ""
             return AccountUser(user.uid, name, user.providerData.map { it.providerId }.filter { it != "firebase" })
         }
+
+        /** The phone has no Google account to offer: something to say plainly, not as an
+         *  error code. */
+        fun isNoGoogleAccount(e: Exception): Boolean = e is NoCredentialException
 
         /** The person closed the sign-in sheet: not something to report as a failure. */
         fun isCancellation(e: Exception): Boolean =
