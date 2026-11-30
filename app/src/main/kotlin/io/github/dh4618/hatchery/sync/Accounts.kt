@@ -11,9 +11,14 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.AuthCredential
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.OAuthProvider
@@ -30,8 +35,8 @@ data class AccountUser(
 
 class AccountException(message: String) : Exception(message)
 
-/** Signing in, out, and deleting the account — Firebase Auth, with Google and Apple as the
- *  ways in, the same accounts the iOS app signs in to. Nothing here holds the person's
+/** Signing in, out, and deleting the account — Firebase Auth, with Google, Apple and an email
+ *  address and password as the ways in, the same accounts the iOS app signs in to. Nothing here holds the person's
  *  password: Google and Apple check who they are, and Firebase only ever sees a token saying
  *  so.
  *
@@ -90,6 +95,29 @@ class Accounts private constructor(private val context: Context) {
         if (pending != null) pending.await() else auth.startActivityForSignInWithProvider(activity, appleProvider()).await()
     }
 
+    // ---- email and password ----
+
+    suspend fun signInWithEmail(email: String, password: String) {
+        auth.signInWithEmailAndPassword(email, password).await()
+    }
+
+    /** A new account, signed in to at once. Firebase then emails a link to confirm the address
+     *  is theirs: an address nobody has confirmed can be taken over by a Google sign-in for it,
+     *  so the link is worth sending, but not worth failing the sign-up over. */
+    suspend fun createAccount(email: String, password: String) {
+        val made = auth.createUserWithEmailAndPassword(email, password).await()
+        try {
+            made.user?.sendEmailVerification()?.await()
+        } catch (e: Exception) {
+            // The account is made; the link can be sent again by resetting the password.
+        }
+    }
+
+    /** Firebase emails a link to a page of its own where a new password is chosen. */
+    suspend fun sendPasswordReset(email: String) {
+        auth.sendPasswordResetEmail(email).await()
+    }
+
     // ---- out, and gone ----
 
     suspend fun signOut(context: Context) {
@@ -102,15 +130,19 @@ class Accounts private constructor(private val context: Context) {
     }
 
     /** Deletes the account and everything in it. The person signs in once more first: an
-     *  account can only be deleted soon after signing in. `deleteData` runs in between, while
-     *  the account can still reach its own records. */
-    suspend fun deleteAccount(activity: Activity, deleteData: suspend () -> Unit) {
+     *  account can only be deleted soon after signing in. An account with only an email and a
+     *  password does that with `password`, which the screen asks for. `deleteData` runs in
+     *  between, while the account can still reach its own records. */
+    suspend fun deleteAccount(activity: Activity, password: String?, deleteData: suspend () -> Unit) {
         val user = auth.currentUser ?: return
         val providers = user.providerData.map { it.providerId }
+        val email = user.email
         if ("apple.com" in providers) {
             user.startActivityForReauthenticateWithProvider(activity, appleProvider()).await()
         } else if ("google.com" in providers) {
             user.reauthenticate(googleCredential(activity)).await()
+        } else if ("password" in providers && password != null && email != null) {
+            user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
         }
         deleteData()
         auth.currentUser?.delete()?.await()
@@ -132,6 +164,26 @@ class Accounts private constructor(private val context: Context) {
         /** The phone has no Google account to offer: something to say plainly, not as an
          *  error code. */
         fun isNoGoogleAccount(e: Exception): Boolean = e is NoCredentialException
+
+        /** What went wrong with an email sign-in, as the key of the words for it; null for
+         *  anything else, which is reported as it comes. */
+        fun emailProblemKey(e: Exception): String? = when (e) {
+            is FirebaseTooManyRequestsException -> "email.tooManyTries"
+            is FirebaseNetworkException -> "email.network"
+            is FirebaseAuthWeakPasswordException -> "email.tooShort"
+            is FirebaseAuthUserCollisionException -> "email.inUse"
+            is FirebaseAuthException -> when (e.errorCode) {
+                "ERROR_INVALID_EMAIL" -> "email.invalid"
+                "ERROR_WRONG_PASSWORD", "ERROR_USER_NOT_FOUND", "ERROR_INVALID_CREDENTIAL", "ERROR_INVALID_LOGIN_CREDENTIALS" -> "email.badCredentials"
+                else -> null
+            }
+            else -> null
+        }
+
+        /** Only an email and a password: deleting the account asks for the password, as
+         *  there is no Google or Apple sheet to confirm who it is. */
+        fun needsPasswordToDelete(user: AccountUser): Boolean =
+            "password" in user.providers && "google.com" !in user.providers && "apple.com" !in user.providers
 
         /** The person closed the sign-in sheet: not something to report as a failure. */
         fun isCancellation(e: Exception): Boolean =

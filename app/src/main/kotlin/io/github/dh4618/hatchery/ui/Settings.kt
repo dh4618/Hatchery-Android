@@ -36,8 +36,10 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.InsertEmoticon
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,11 +63,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.dh4618.hatchery.core.EmailSignIn
 import io.github.dh4618.hatchery.core.Goal
 import io.github.dh4618.hatchery.core.Goals
 import io.github.dh4618.hatchery.model.AccountState
 import io.github.dh4618.hatchery.model.BackupSheet
 import io.github.dh4618.hatchery.model.LocalWorld
+import io.github.dh4618.hatchery.sync.Accounts
 
 /** Settings, behind the header gear: the goals, then language, appearance, backup and the
  *  account. Opening a goal goes to that goal's page; back comes back. */
@@ -404,6 +408,7 @@ private fun AccountSection() {
     val lang = LocalLang.current
     val activity = LocalActivity.current
     val enabled = !model.accountBusy
+    var askPassword by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (val account = model.account) {
             AccountState.Unavailable -> Hint(lang.t("account.unavailable"))
@@ -413,6 +418,7 @@ private fun AccountSection() {
                     SignInButton(lang.t("account.google"), enabled) { activity?.let(model::signInWithGoogle) }
                 }
                 SignInButton(lang.t("account.apple"), enabled) { activity?.let(model::signInWithApple) }
+                EmailForm(enabled)
             }
             is AccountState.SignedIn -> {
                 val name = account.user.name
@@ -423,7 +429,14 @@ private fun AccountSection() {
                 if (model.joining) Hint(lang.t("account.joining"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuietButton(lang.t("account.signOut"), { model.signOut() }, Modifier.weight(1f), enabled = enabled, icon = Icons.AutoMirrored.Outlined.Logout)
-                    QuietButton(lang.t("account.delete"), { activity?.let(model::deleteAccount) }, Modifier.weight(1f), danger = true, enabled = enabled, icon = Icons.Outlined.Delete)
+                    QuietButton(
+                        lang.t("account.delete"),
+                        {
+                            if (Accounts.needsPasswordToDelete(account.user)) askPassword = true
+                            else activity?.let { model.deleteAccount(it) }
+                        },
+                        Modifier.weight(1f), danger = true, enabled = enabled, icon = Icons.Outlined.Delete,
+                    )
                 }
             }
         }
@@ -434,7 +447,80 @@ private fun AccountSection() {
             }
         }
         model.accountError?.let { Text(it, style = p.ui(12).copy(color = p.dangerColor)) }
+        model.accountNotice?.let { Text(it, style = p.ui(12).copy(color = p.mutedColor)) }
     }
+    if (askPassword) {
+        PasswordToDelete({ askPassword = false }) { password ->
+            askPassword = false
+            activity?.let { model.deleteAccount(it, password) }
+        }
+    }
+}
+
+/** Signing in with an email address and a password, or making an account with them. The
+ *  buttons are off until what is typed could be sent; the account service has the last word,
+ *  and its answer shows under the form. */
+@Composable
+private fun EmailForm(enabled: Boolean) {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val email = rememberTextFieldState()
+    val password = rememberTextFieldState()
+    val address = email.text.toString()
+    val secret = password.text.toString()
+    val toSignIn = EmailSignIn.problem(address, secret, creating = false)
+    val toCreate = EmailSignIn.problem(address, secret, creating = true)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f).height(1.dp).background(p.lineColor))
+            SectionLabel(lang.t("email.or"))
+            Box(Modifier.weight(1f).height(1.dp).background(p.lineColor))
+        }
+        InputBox(email, lang.t("email.placeholder"), email = true)
+        PasswordBox(password, lang.t("email.passwordPlaceholder"), onDone = {
+            if (enabled && toSignIn == null) model.signInWithEmail(address, secret)
+        })
+        if (toCreate == EmailSignIn.Problem.SHORT_PASSWORD) Hint(lang.t("email.tooShort", mapOf("min" to "${EmailSignIn.MIN_PASSWORD}")))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledButton(lang.t("email.signIn"), { model.signInWithEmail(address, secret) }, Modifier.weight(1f), enabled = enabled && toSignIn == null)
+            QuietButton(lang.t("email.create"), { model.createAccount(address, secret) }, Modifier.weight(1f), accentText = true, enabled = enabled && toCreate == null)
+        }
+        Text(
+            lang.t("email.forgot"),
+            Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = enabled, role = Role.Button) { model.resetPassword(address) }
+                .padding(vertical = 4.dp),
+            style = p.ui(12, FontWeight.Medium).copy(color = p.accentColor),
+        )
+    }
+}
+
+/** Deleting an account that has only an email and a password: the password is how it is
+ *  confirmed, and asking for it is the "are you sure". */
+@Composable
+private fun PasswordToDelete(dismiss: () -> Unit, delete: (String) -> Unit) {
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val password = rememberTextFieldState()
+    val ready = password.text.isNotEmpty()
+    AlertDialog(
+        onDismissRequest = dismiss,
+        containerColor = p.surfaceColor,
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(lang.t("email.deletePassword"), style = p.ui(15))
+                PasswordBox(password, lang.t("email.passwordPlaceholder"), onDone = { if (ready) delete(password.text.toString()) })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { delete(password.text.toString()) }, enabled = ready) {
+                Text(lang.t("account.delete"), style = p.ui(14, FontWeight.SemiBold).copy(color = if (ready) p.dangerColor else p.mutedColor))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = dismiss) { Text(lang.t("common.cancel"), style = p.ui(14).copy(color = p.mutedColor)) }
+        },
+    )
 }
 
 /** A sign-in button: the ink colour, filled, so it reads on every theme. */

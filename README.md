@@ -4,14 +4,14 @@ Hatchery is a daily task app where the day's work turns into stars, stars into e
 eggs into pets. This is the Android app: native Kotlin and Jetpack Compose, with the same
 screens, the same rules and the same accounts as the iOS app
 ([dh4618/Hatchery-iOS](https://github.com/dh4618/Hatchery-iOS)). Sign in on an Android phone
-and an iPhone with the same Google or Apple account, and both show the same tasks and the
-same pets.
+and an iPhone with the same Google or Apple account, or the same email address, and both
+show the same tasks and the same pets.
 
 | | What | State |
 |---|---|---|
-| 1 | The rules, ported from the iOS app, held to the same parity fixtures | **done** — `core/`, 99 tests |
+| 1 | The rules, ported from the iOS app, held to the same parity fixtures | **done** — `core/`, 101 tests |
 | 2 | Every screen: the day, the task form, goals, Settings, Progress, the store, the pet room, themes and Chinese | **done** — `app/` |
-| 3 | Accounts and sync: Google or Apple, the same Firestore data as the iOS app | **done** in code — needs the Android app added to your Firebase project, below |
+| 3 | Accounts and sync: Google, Apple or email, the same Firestore data as the iOS app | **done** in code — needs the Android app added to your Firebase project, below |
 | 4 | Google Play: signing key, store listing, privacy details | next |
 
 ## What's in the app
@@ -29,7 +29,9 @@ Everything the iOS app has:
   achieved ones folded away; a goal's page with its kind, its repeats, its presets with
   one-tap *add to today*, and its whole history. Then language, the four colour themes,
   backup (export as text or a file, restore from either), and the account: sign in with
-  Google or Apple to sync, sign out, or delete the account.
+  Google, Apple, or an email address and password to sync — or make an account with your
+  email, or have a reset link emailed if you've forgotten the password — sign out, or delete
+  the account.
 - **Progress** — the streak, then a week or a month per goal: repeats scored against their
   schedule with a dot per due day, on-demand tasks counted.
 - **Store** — your stars, the mystery egg, and furniture.
@@ -125,7 +127,7 @@ See `model/Demo.kt`.
 ### Tests and screenshots
 
 ```
-./gradlew :core:test                  the rules: 99 tests, parity with the iOS app
+./gradlew :core:test                  the rules: 101 tests, parity with the iOS app
 ./gradlew :app:testDebugUnitTest      the app model, and the screens drawn
 ./gradlew :app:verifyRoborazziDebug   the same, and each screen compared with docs/screenshots
 ./gradlew :app:recordRoborazziDebug   the screens drawn afresh into docs/screenshots
@@ -186,8 +188,12 @@ rules and Google sign-in are already done; the Android app only needs adding to 
 3. **The settings file.** Download `google-services.json` from the same page and put it in
    `app/`. It is in `.gitignore`: keep your own copy safe, since a fresh clone won't have
    it. Download it again whenever you add a fingerprint.
-4. **Sign-in methods.** **Authentication → Sign-in method**: **Google** should already be
-   on. The app shows *Sign in with Google* once the settings file has Google's web client
+4. **Sign-in methods.** **Authentication → Sign-in method**: **Google** and
+   **Email/Password** should already be on — just *Email/Password*, not *Email link
+   (passwordless sign-in)*, which neither app uses. Leave **Anonymous** off: neither app
+   signs in anonymously, and with it on anyone could make throwaway accounts on your
+   project. The emails Firebase sends — confirming a new address, resetting a password — are
+   in **Authentication → Templates**, where you can set the sender's name and the language. The app shows *Sign in with Google* once the settings file has Google's web client
    in it, which it does when Google is on; without your key's fingerprint, Google turns the
    sign-in down with an error.
 5. **Database.** If it isn't there yet: **Firestore Database → Create database**, in
