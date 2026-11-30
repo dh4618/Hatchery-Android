@@ -526,9 +526,17 @@ class AppModel(
 
     // ---- stars in flight ----
 
-    /** Whether the phone asks for less motion: animations turned off in its settings. */
-    val reduceMotion: Boolean
-        get() = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    /** Whether the phone asks for less motion: animations turned off in its settings. Read
+     *  when the app comes to the front, not on every frame the room draws. */
+    var reduceMotion by mutableStateOf(readReduceMotion())
+        private set
+
+    fun refreshSettings() {
+        reduceMotion = readReduceMotion()
+    }
+
+    private fun readReduceMotion(): Boolean =
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
     private fun launchStar(from: Offset) {
         // The count still goes up; it just arrives without the journey.
