@@ -1,0 +1,141 @@
+package io.github.dh4618.hatchery.sync
+
+import android.app.Activity
+import android.content.Context
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.AuthCredential
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
+import kotlinx.coroutines.tasks.await
+
+/** Who is signed in, as plain values the rest of the app can hold. */
+data class AccountUser(
+    val uid: String,
+    /** What to call the account on screen: its email, else its name. */
+    val name: String,
+    /** "apple.com", "google.com". */
+    val providers: List<String>,
+)
+
+class AccountException(message: String) : Exception(message)
+
+/** Signing in, out, and deleting the account — Firebase Auth, with Google and Apple as the
+ *  ways in, the same accounts the iOS app signs in to. Nothing here holds the person's
+ *  password: Google and Apple check who they are, and Firebase only ever sees a token saying
+ *  so.
+ *
+ *  The app only has accounts when it was built with its Firebase settings file,
+ *  google-services.json. Without one, `start` returns null and the app is the same app,
+ *  keeping everything on the phone. */
+class Accounts private constructor(private val context: Context) {
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+
+    /** Hears who is signed in now, and every change after: signing in, signing out, a
+     *  relaunch restoring the session. */
+    fun listen(changed: (AccountUser?) -> Unit) {
+        auth.addAuthStateListener { a -> changed(a.currentUser?.let(::describe)) }
+    }
+
+    // ---- Google ----
+
+    /** The web client id the Firebase settings file carries, which Google's sign-in needs to
+     *  hand back a token Firebase accepts. Absent when the project has no Google sign-in. */
+    private val googleClientId: String?
+        get() {
+            @Suppress("DiscouragedApi")
+            val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+            return if (id == 0) null else context.getString(id)
+        }
+
+    val googleReady: Boolean get() = googleClientId != null
+
+    suspend fun signInWithGoogle(activity: Activity) {
+        auth.signInWithCredential(googleCredential(activity)).await()
+    }
+
+    private suspend fun googleCredential(activity: Activity): AuthCredential {
+        val clientId = googleClientId ?: throw AccountException("Google sign-in isn't set up in this build.")
+        val option = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(clientId)
+            .build()
+        val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+        val credential = CredentialManager.create(activity).getCredential(activity, request).credential
+        if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+            return GoogleAuthProvider.getCredential(GoogleIdTokenCredential.createFrom(credential.data).idToken, null)
+        }
+        throw AccountException("The sign-in didn't come back with what it needed.")
+    }
+
+    // ---- Apple ----
+
+    private fun appleProvider(): OAuthProvider =
+        OAuthProvider.newBuilder("apple.com").setScopes(listOf("email", "name")).build()
+
+    /** Sign in with Apple, in a browser tab Firebase opens: Apple has no sign-in of its own on
+     *  Android. Needs the Apple provider turned on in the Firebase project (see the README). */
+    suspend fun signInWithApple(activity: Activity) {
+        val pending = auth.pendingAuthResult
+        if (pending != null) pending.await() else auth.startActivityForSignInWithProvider(activity, appleProvider()).await()
+    }
+
+    // ---- out, and gone ----
+
+    suspend fun signOut(context: Context) {
+        auth.signOut()
+        try {
+            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+        } catch (e: Exception) {
+            // Forgetting which Google account was chosen is a courtesy; signing out has worked.
+        }
+    }
+
+    /** Deletes the account and everything in it. The person signs in once more first: an
+     *  account can only be deleted soon after signing in. `deleteData` runs in between, while
+     *  the account can still reach its own records. */
+    suspend fun deleteAccount(activity: Activity, deleteData: suspend () -> Unit) {
+        val user = auth.currentUser ?: return
+        val providers = user.providerData.map { it.providerId }
+        if ("apple.com" in providers) {
+            user.startActivityForReauthenticateWithProvider(activity, appleProvider()).await()
+        } else if ("google.com" in providers) {
+            user.reauthenticate(googleCredential(activity)).await()
+        }
+        deleteData()
+        auth.currentUser?.delete()?.await()
+        signOut(activity)
+    }
+
+    companion object {
+        /** Null when this build has no Firebase settings. */
+        fun start(context: Context): Accounts? {
+            val app = FirebaseApp.getApps(context).firstOrNull() ?: FirebaseApp.initializeApp(context)
+            return if (app == null) null else Accounts(context.applicationContext)
+        }
+
+        fun describe(user: FirebaseUser): AccountUser {
+            val name = user.email ?: user.providerData.firstNotNullOfOrNull { it.email } ?: user.displayName ?: ""
+            return AccountUser(user.uid, name, user.providerData.map { it.providerId }.filter { it != "firebase" })
+        }
+
+        /** The phone has no Google account to offer: something to say plainly, not as an
+         *  error code. */
+        fun isNoGoogleAccount(e: Exception): Boolean = e is NoCredentialException
+
+        /** The person closed the sign-in sheet: not something to report as a failure. */
+        fun isCancellation(e: Exception): Boolean =
+            e is GetCredentialCancellationException ||
+                (e is FirebaseAuthException && e.errorCode == "ERROR_WEB_CONTEXT_CANCELED")
+    }
+}

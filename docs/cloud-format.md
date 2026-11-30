@@ -1,0 +1,51 @@
+# The account's data in Firestore
+
+What the iOS and Android apps both write, so that one account reads the same on every
+device. Here the shapes are in `core/src/main/kotlin/io/github/dh4618/hatchery/core/Documents.kt`
+and `Ledger.kt`, tested in `SyncTests.kt` and `LedgerTests.kt`; in the iOS app they are
+`Documents.swift` and its `SyncTests.swift`. This page says the same in words, and is
+kept the same in both repositories: a change to the format is made to both apps together.
+
+Everything for one account is under `users/{uid}`, where `uid` is the Firebase Auth user
+id. `firestore.rules` lets an account read and write that and nothing else.
+
+Every value is plain JSON: strings, numbers, booleans, null, arrays and maps — no
+Firestore timestamps or references. Times are seconds since 1970 as numbers. Dates are
+`"YYYY-MM-DD"` strings, the local calendar day the person was living.
+
+## Collections
+
+| Collection | Document id | Fields |
+|---|---|---|
+| `goals` | the goal's id | `id`, `name`, `kind` (`"project"` or absent for ongoing), `achievedDate`, `colorSlot`, `icon`, **`position`** |
+| `repeats` | the repeat's id | `id`, `name`, `time` (`"HH:mm"`), `goalId`, `freq` (`"weekly"`, `"monthly"`, or absent for weekly), `days` (weekdays, 0 = Sunday), `monthDays`, `createdDate`, `endDate`, **`position`** |
+| `presets` | the preset's id | `id`, `name`, `time`, `goalId`, `carryOver`, **`position`** |
+| `tasks` | the task's id | `id`, `name`, `time`, `goalId`, `carryOver`, **`date`** (the day it is stored on), **`position`** (its order on that day) |
+| `ticks` | `{date}_{taskId}` | `date`, `taskId`, `done`, `at` |
+| `skips` | `{date}_{repeatId}` | `date`, `repeatId` |
+| `games` | the device's id | the hatchery — `baseline`, `spent`, `eggs`, `creatures`, `activeId`, `icon`, `owned`, `room` — and `at` |
+
+Empty optional fields are left out of goals, repeats, presets and tasks; the hatchery
+writes them as null. Readers must be forgiving: a field of the wrong
+type is treated as absent, and a document that isn't a record is skipped — never fail the
+rest because of one.
+
+## Rules that matter for a second app
+
+- **Order.** Lists sort by `position`, then by id. A new item goes after the largest
+  position in its list (for tasks: on its day).
+- **Ticks** say the latest word on whether a task was done on a day; unticking writes
+  `done: false` rather than deleting. Stars count ticks with `done: true`.
+- **Deleting a task** deletes its document and its tick on the day it is stored on.
+- **The hatchery** is one document per device. A device writes only its own, built on the
+  merge of all of them; readers merge every copy with `Game.merging`: every egg and
+  creature at its furthest progress, the most spent, the earliest baseline, everything
+  owned, and the choices (which pet is on show, the pinned icon, the room) from the copy
+  with the latest `at`.
+- **First sign-in on a used device.** Its records are added to the account only where the
+  account has none with that id or key, and its hatchery is combined with the account's by
+  `Game.combining` (both sides' spending counted) and saved as that device's copy — see
+  `Records.joining`. Wait until every collection has been read from the server, not just
+  the local cache, before working this out.
+- **Restoring a backup** replaces whole collections, and for the hatchery deletes every
+  device's copy and writes one.

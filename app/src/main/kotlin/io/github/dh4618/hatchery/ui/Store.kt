@@ -1,0 +1,120 @@
+package io.github.dh4618.hatchery.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.dh4618.hatchery.core.Catalogue
+import io.github.dh4618.hatchery.core.Game
+import io.github.dh4618.hatchery.core.Item
+import io.github.dh4618.hatchery.core.Room
+import io.github.dh4618.hatchery.core.Sprites
+import io.github.dh4618.hatchery.model.LocalWorld
+
+/** What stars are for. The balance is shown large at the top: this is the page where the
+ *  number is the point, and the header's copy is a glance.
+ *
+ *  Furniture rows come from the catalogue in the core, so a new item appears here, priced and
+ *  named, without this file changing. */
+@Composable
+fun StorePage() {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val balance = world.balance
+    val spaces = world.game.eggsLeft
+    TabScaffold {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 2.dp, bottom = 30.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PixelImage(Sprites.star, 18.dp)
+                Text("$balance", style = p.display(26).copy(color = p.accentColor))
+                Text(lang.t("game.starsLabel"), style = p.ui(12).copy(color = p.mutedColor))
+            }
+            Hint(lang.t("game.starsHint"), Modifier.padding(top = 4.dp))
+
+            FieldLabel(lang.t("game.store"), Modifier.padding(top = 20.dp, bottom = 6.dp))
+            Row(Modifier.fillMaxWidth().card(p), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(56.dp).alpha(0.75f), contentAlignment = Alignment.Center) {
+                    PixelImage(Sprites.mysteryEgg, 56.dp, saturation = 0.45f)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(lang.t("game.mysteryEgg"), style = p.ui(15, FontWeight.SemiBold))
+                    // The cap, in the open: a limit you only meet when the button stops
+                    // working feels like a fault.
+                    Text(lang.t("game.eggSpaces", mapOf("n" to "$spaces", "max" to "${Game.MAX_EGGS}")), style = p.ui(12).copy(color = p.mutedColor))
+                }
+                FilledButton({ model.buyEgg() }, enabled = spaces > 0 && balance >= Game.EGG_PRICE) {
+                    StarPrice(Game.EGG_PRICE, p.onAccentColor, tint = p.onAccent)
+                }
+            }
+            // Two reasons the button can be off, and they want different words. Full comes
+            // first: stars will not help.
+            if (spaces == 0) {
+                Hint(lang.t("game.eggsFull", mapOf("max" to "${Game.MAX_EGGS}")), Modifier.padding(top = 6.dp))
+            } else if (balance < Game.EGG_PRICE) {
+                Hint(lang.t("game.needMore", Game.EGG_PRICE - balance), Modifier.padding(top = 6.dp))
+            }
+            Hint(lang.t("game.storeHint"), Modifier.padding(top = 14.dp))
+
+            if (Catalogue.forSale.isNotEmpty()) {
+                FieldLabel(lang.t("game.furniture"), Modifier.padding(top = 20.dp, bottom = 6.dp))
+                Hint(lang.t("game.furnitureHint"), Modifier.padding(bottom = 10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (item in Catalogue.forSale) ItemRow(item, balance)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemRow(item: Item, balance: Int) {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    Row(Modifier.fillMaxWidth().card(p), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(56.dp).clipToBounds(), contentAlignment = Alignment.Center) { Thumb(item) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(lang.t("item.${item.id}"), style = p.ui(15, FontWeight.SemiBold))
+            Text(lang.t("slot.${item.slot}"), style = p.ui(12).copy(color = p.mutedColor))
+        }
+        // Bought once, and no selling it back, so an owned row is a label rather than a dead
+        // button.
+        if (world.game.isOwned(item.id)) {
+            Text(lang.t("game.owned"), style = p.ui(12, FontWeight.SemiBold).copy(color = p.mutedColor))
+        } else {
+            FilledButton({ model.buyItem(item.id) }, enabled = balance >= item.price) {
+                StarPrice(item.price, p.onAccentColor, tint = p.onAccent)
+            }
+        }
+    }
+}
+
+/** The art at the largest whole scale that fits the box. A wallpaper is its tile; any other
+ *  item is its first piece. */
+@Composable
+private fun Thumb(item: Item) {
+    val model = LocalModel.current
+    if (item.slot == "wallpaper") {
+        ArtImage(model.theme.roomTile, Room.TILE_WIDTH, Room.BASE_HEIGHT, wholeScale(56.dp, Room.BASE_HEIGHT))
+    } else {
+        val piece = item.pieces.firstOrNull() ?: return
+        ArtImage(piece.art, piece.w, piece.h, wholeScale(56.dp, maxOf(piece.w, piece.h)))
+    }
+}

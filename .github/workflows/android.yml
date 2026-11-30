@@ -1,0 +1,71 @@
+# On every push and pull request: the rules' tests, the app's tests, the screenshots checked
+# against the ones in docs/screenshots, lint, and the app built — debug, and release as R8
+# shrinks it.
+#
+# The screenshots are drawn on the runner by Robolectric, not on a phone, with the clock held
+# at the same Wednesday, so they come out the same every time and a change to how a screen
+# looks fails here until the pictures are updated on purpose. To update them: run this
+# workflow from the Actions tab with "record screenshots" ticked, or on a computer run
+# `./gradlew :app:recordRoborazziDebug` and commit docs/screenshots.
+#
+# Nothing is signed here: a release for Google Play is signed with your own key, which never
+# leaves your computer.
+
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      record_screenshots:
+        description: Draw the screenshots afresh and commit them to docs/screenshots on this branch
+        type: boolean
+        default: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - name: The Android platform the app compiles against
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+      - name: The rules
+        run: ./gradlew :core:test
+      - name: The app's tests, and the screenshots as they should be
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.record_screenshots) }}
+        run: ./gradlew :app:verifyRoborazziDebug
+      - name: The app's tests, drawing the screenshots afresh
+        if: github.event_name == 'workflow_dispatch' && inputs.record_screenshots
+        run: ./gradlew :app:recordRoborazziDebug
+      - name: Lint, and the app built
+        run: ./gradlew :app:lintDebug :app:assembleDebug :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: |
+            */build/reports
+            app/build/outputs/roborazzi
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hatchery-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+      # Only when asked for, from the Actions tab: the pictures the README shows.
+      - name: Commit the screenshots
+        if: github.event_name == 'workflow_dispatch' && inputs.record_screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git commit -m "Screenshots of the demo week" || exit 0
+          git push origin "HEAD:${GITHUB_REF_NAME}"

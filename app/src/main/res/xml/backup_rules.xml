@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own backup keeps the records file and the preferences, so a new phone set up
+     from a backup starts where the old one was. -->
+<full-backup-content>
+    <include domain="file" path="records.json" />
+    <include domain="sharedpref" path="." />
+</full-backup-content>

@@ -1,0 +1,305 @@
+package io.github.dh4618.hatchery.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.dh4618.hatchery.core.Game
+import io.github.dh4618.hatchery.core.Seeds
+import io.github.dh4618.hatchery.core.Sprites
+import io.github.dh4618.hatchery.core.Stage
+import io.github.dh4618.hatchery.model.LocalWorld
+import kotlinx.coroutines.delay
+
+/** A stage change, shown for two seconds: the thing the stars were for. */
+private data class Tada(val species: String, val stage: Stage, val at: Double)
+
+/** Where completed tasks turn into something: the room, the one you are feeding, what you
+ *  own, and every picture collected. It only ever reads the task log; nothing in here can
+ *  tick a task, which keeps the report and the streak honest while this sits on top. */
+@Composable
+fun PetPage() {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val lang = LocalLang.current
+    var tada by remember { mutableStateOf<Tada?>(null) }
+    // Watches every entry's stage, not only the one on show, so it does not quietly depend
+    // on feeding growing only that one.
+    val stages = world.game.collection.associate { it.id to it.stage }
+    var before by remember { mutableStateOf(stages) }
+    LaunchedEffect(stages) {
+        val changed = stages.entries.firstOrNull { (id, stage) -> before[id] != null && before[id] != stage }
+        before = stages
+        val species = changed?.let { c -> world.game.collection.firstOrNull { it.id == c.key }?.species } ?: return@LaunchedEffect
+        val shown = Tada(species, changed.value, model.clock() / 1000.0)
+        tada = shown
+        delay(2200)
+        if (tada == shown) tada = null
+    }
+    Box(Modifier.fillMaxSize()) {
+        TabScaffold {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
+                RoomView()
+                Column(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp)) {
+                    FieldLabel(lang.t("game.raising"), Modifier.padding(top = 2.dp, bottom = 6.dp))
+                    FeedingCard()
+                    FieldLabel(lang.t("game.collection"), Modifier.padding(top = 20.dp, bottom = 6.dp))
+                    CollectionGrid()
+                    FieldLabel(lang.t("game.album"), Modifier.padding(top = 20.dp, bottom = 6.dp))
+                    AlbumList()
+                }
+            }
+        }
+        tada?.let { TadaView(it) { tada = null } }
+    }
+}
+
+@Composable
+private fun FeedingCard() {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val game = world.game
+    val active = game.activeEntry
+    val species = active?.species
+    if (active == null || species == null) {
+        EmptyNote(lang.t("game.nothingRaising"))
+        return
+    }
+    val stage = Game.stage(active.progress)
+    val step = Game.nextStage(active.progress)
+    val balance = world.balance
+    val canFeed = step != null && balance >= Game.FEED_COST
+    val now by rememberClock()
+    val name = world.creatureName(species, lang)
+    Row(Modifier.fillMaxWidth().card(p), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        PetSprite(Sprites.sprite(species, stage), 96.dp, Seeds.fromId(active.id), stage == Stage.EGG, now, modifier = Modifier.semantics { contentDescription = name })
+        Column(Modifier.weight(1f)) {
+            Text(name, style = p.ui(15, FontWeight.SemiBold))
+            Text(lang.t("stage.${stage.raw}"), Modifier.padding(top = 1.dp), style = p.ui(12).copy(color = p.accentColor))
+            if (step != null) {
+                Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(p.lineColor)) {
+                    Box(Modifier.fillMaxWidth(step.done.toFloat() / maxOf(1, step.need)).height(6.dp).clip(CircleShape).background(p.accentColor))
+                }
+                Text(
+                    lang.t("game.toNext", mapOf("done" to "${step.done}", "need" to "${step.need}", "stage" to lang.t("stage.${step.into.raw}"))),
+                    Modifier.padding(top = 5.dp), style = p.ui(12).copy(color = p.mutedColor),
+                )
+                // An egg is not fed, it is hatched: same star, same step, the right verb.
+                FilledButton({ model.feed() }, Modifier.padding(top = 10.dp).fillMaxWidth(), enabled = canFeed) {
+                    FilledText(lang.t(if (stage == Stage.EGG) "game.hatch" else "game.feed"), 12)
+                    StarPrice(Game.FEED_COST, p.onAccentColor, tint = p.onAccent)
+                }
+                if (!canFeed) Text(lang.t("game.needMore", Game.FEED_COST - balance), Modifier.padding(top = 5.dp), style = p.ui(12).copy(color = p.mutedColor))
+            } else {
+                Text(lang.t("game.fullyGrown"), Modifier.padding(top = 5.dp), style = p.ui(12).copy(color = p.mutedColor))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollectionGrid() {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val game = world.game
+    val rows = game.collection
+    if (rows.isEmpty()) EmptyNote(lang.t("game.collectionEmpty")) else Hint(lang.t("game.collectionHint"), Modifier.padding(bottom = 8.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (line in rows.chunked(3)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (row in line) {
+                    val species = row.species
+                    val shape = RoundedCornerShape(18.dp)
+                    if (species != null) {
+                        // The card is the button: tapping a pet puts it on show.
+                        val on = game.activeId == row.id
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 110.dp).clip(shape).background(p.surfaceColor)
+                                .border(if (on) 2.dp else 1.dp, if (on) p.accentColor else p.lineColor, shape)
+                                .clickable(role = Role.RadioButton) { model.select(row.id) }
+                                .semantics {
+                                    selected = on
+                                    contentDescription = "${world.creatureName(species, lang)} · ${lang.t("stage.${row.stage.raw}")}"
+                                }
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            PixelImage(Sprites.sprite(species, row.stage), 72.dp, fit = PixelFit.CANVAS)
+                            if (Game.isFullyGrown(row.progress)) Text(lang.t("game.fullyGrown"), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
+                        }
+                    } else {
+                        // Holds the Open button, so it is a plain card: a button inside a button
+                        // is not a thing.
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 110.dp).clip(shape).background(p.surfaceColor).border(1.dp, p.lineColor, shape)
+                                .semantics(mergeDescendants = false) { contentDescription = lang.t("game.unopened") }
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            PixelImage(Sprites.mysteryEgg, 72.dp, fit = PixelFit.CANVAS)
+                            QuietButton(lang.t("game.open"), { model.open(row.id) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.AutoAwesome)
+                        }
+                    }
+                }
+                repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumList() {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val game = world.game
+    val album = game.album
+    if (album.isEmpty()) {
+        EmptyNote(lang.t("game.albumEmpty"))
+        return
+    }
+    // Says which of the two modes the icon is in, so "nothing is ringed" reads as "the plain
+    // egg" rather than as nothing having been set.
+    Hint(lang.t(if (game.icon != null) "game.pinHint" else "game.following"))
+    for (row in album) {
+        Column(Modifier.fillMaxWidth().hairline(p).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(world.creatureName(row.species, lang), style = p.ui(12, FontWeight.SemiBold).copy(color = p.mutedColor))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (stage in row.stages) {
+                    val pinned = game.isPinned(row.species, stage)
+                    val shape = RoundedCornerShape(8.dp)
+                    // Tapping the pinned picture again clears it, or the plain egg would be
+                    // unreachable once anything was pinned.
+                    Box(
+                        Modifier.clip(shape).background(p.surfaceColor).border(if (pinned) 2.dp else 1.dp, if (pinned) p.accentColor else p.lineColor, shape)
+                            .clickable { if (pinned) model.unpin() else model.pin(row.species, stage) }
+                            .semantics {
+                                selected = pinned
+                                contentDescription = "${world.creatureName(row.species, lang)} · ${lang.t("stage.${stage.raw}")}"
+                            }
+                            .padding(6.dp),
+                    ) {
+                        PixelImage(Sprites.sprite(row.species, stage), 48.dp, fit = PixelFit.CANVAS)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A stage change, over the page for two seconds: the thing the stars were for. Hatching
+ *  shows both the animal and its name here, for the first time. */
+@Composable
+private fun TadaView(tada: Tada, close: () -> Unit) {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val now by rememberClock()
+    val e = if (model.reduceMotion) 10.0 else now - tada.at
+    val name = world.creatureName(tada.species, lang)
+    val stageName = lang.t("stage.${tada.stage.raw}")
+    Column(
+        Modifier.fillMaxSize().background(p.bgColor.copy(alpha = 0.76f))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = close)
+            .semantics(mergeDescendants = true) {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = "${lang.t("game.tada")} $name · $stageName"
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.size(120.dp).scale(pop(e)), contentAlignment = Alignment.Center) {
+            val spark = spark(e)
+            for (i in 0 until 8) {
+                Box(Modifier.size(120.dp).rotate(i * 45f), contentAlignment = Alignment.Center) {
+                    Box(Modifier.offset(y = spark.first.dp).size(6.dp).scale(spark.second).alpha(spark.third).background(p.accentColor))
+                }
+            }
+            PixelImage(Sprites.sprite(tada.species, tada.stage), 96.dp)
+        }
+        val (wordScale, wordAlpha) = word(e)
+        Text(lang.t("game.tada"), Modifier.padding(top = 12.dp).scale(wordScale).alpha(wordAlpha), style = p.display(30).copy(color = p.accentColor))
+        Text(name, Modifier.padding(top = 2.dp), style = p.ui(16, FontWeight.SemiBold))
+        Text(stageName, Modifier.padding(top = 1.dp), style = p.ui(13).copy(color = p.mutedColor))
+    }
+}
+
+// Held frames, as the iOS app's: each value holds until the next mark.
+
+private fun pop(e: Double): Float {
+    val q = e / 0.55
+    return when {
+        q < 0.22 -> 0.4f
+        q < 0.45 -> 1.18f
+        q < 0.70 -> 0.94f
+        else -> 1f
+    }
+}
+
+private fun word(e: Double): Pair<Float, Float> {
+    val q = e / 0.5
+    return when {
+        q < 0.34 -> 0.6f to 0f
+        q < 0.62 -> 1.12f to 1f
+        else -> 1f to 1f
+    }
+}
+
+/** Rise, size and opacity of the eight sparks. */
+private fun spark(e: Double): Triple<Float, Float, Float> {
+    val q = e / 0.7
+    return when {
+        q < 0.14 -> Triple(-20f, 1f, 0f)
+        q < 0.42 -> Triple(-52f, 1f, 1f)
+        q < 0.70 -> Triple(-80f, 1f, 1f)
+        q < 1 -> Triple(-98f, 0.5f, 1f)
+        else -> Triple(-110f, 0.5f, 0f)
+    }
+}

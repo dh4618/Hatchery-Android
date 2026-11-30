@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only what shows before Compose draws: the app paints everything else itself, in the
+         theme the person chose. -->
+    <style name="Theme.Hatchery" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/icon_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

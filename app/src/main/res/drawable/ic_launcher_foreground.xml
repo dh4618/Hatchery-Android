@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from the mystery egg's pixels in SpriteData.kt, in the proportions of the iOS
+     app's icon: the egg on a soft circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#F2E9E1" android:pathData="M54,25.2a28.8,28.8 0 1,0 0.01,0z" />
+    <group android:translateX="21.938" android:translateY="32.625" android:scaleX="2.6719" android:scaleY="2.6719">
+        <path android:fillColor="#2B1E22" android:pathData="M10,0h1v1h-1zM11,0h1v1h-1zM12,0h1v1h-1zM13,0h1v1h-1zM9,1h1v1h-1zM14,1h1v1h-1zM8,2h1v1h-1zM15,2h1v1h-1zM15,3h1v1h-1zM7,4h1v1h-1zM13,4h1v1h-1zM14,4h1v1h-1zM16,4h1v1h-1zM7,5h1v1h-1zM13,5h1v1h-1zM16,5h1v1h-1zM6,6h1v1h-1zM17,6h1v1h-1zM6,7h1v1h-1zM9,7h1v1h-1zM17,7h1v1h-1zM6,8h1v1h-1zM15,8h1v1h-1zM17,8h1v1h-1zM6,9h1v1h-1zM17,9h1v1h-1zM6,10h1v1h-1zM10,10h1v1h-1zM11,10h1v1h-1zM17,10h1v1h-1zM6,11h1v1h-1zM10,11h1v1h-1zM17,11h1v1h-1zM7,12h1v1h-1zM14,12h1v1h-1zM16,12h1v1h-1zM7,13h1v1h-1zM16,13h1v1h-1zM8,14h1v1h-1zM9,14h1v1h-1zM14,14h1v1h-1zM15,14h1v1h-1zM10,15h1v1h-1zM11,15h1v1h-1zM12,15h1v1h-1zM13,15h1v1h-1z" />
+        <path android:fillColor="#FBF4E6" android:pathData="M10,1h1v1h-1zM11,1h1v1h-1zM12,1h1v1h-1zM10,2h1v1h-1zM11,2h1v1h-1zM12,2h1v1h-1zM13,2h1v1h-1zM9,3h1v1h-1zM10,3h1v1h-1zM11,3h1v1h-1zM12,3h1v1h-1zM13,3h1v1h-1zM9,4h1v1h-1zM10,4h1v1h-1zM11,4h1v1h-1zM12,4h1v1h-1zM8,5h1v1h-1zM9,5h1v1h-1zM10,5h1v1h-1zM11,5h1v1h-1zM12,5h1v1h-1zM14,5h1v1h-1zM7,6h1v1h-1zM8,6h1v1h-1zM9,6h1v1h-1zM10,6h1v1h-1zM11,6h1v1h-1zM12,6h1v1h-1zM13,6h1v1h-1zM14,6h1v1h-1zM15,6h1v1h-1zM7,7h1v1h-1zM8,7h1v1h-1zM10,7h1v1h-1zM11,7h1v1h-1zM12,7h1v1h-1zM13,7h1v1h-1zM14,7h1v1h-1zM15,7h1v1h-1zM7,8h1v1h-1zM8,8h1v1h-1zM9,8h1v1h-1zM10,8h1v1h-1zM11,8h1v1h-1zM12,8h1v1h-1zM13,8h1v1h-1zM14,8h1v1h-1zM7,9h1v1h-1zM8,9h1v1h-1zM9,9h1v1h-1zM10,9h1v1h-1zM11,9h1v1h-1zM12,9h1v1h-1zM13,9h1v1h-1zM14,9h1v1h-1zM15,9h1v1h-1zM7,10h1v1h-1zM8,10h1v1h-1zM9,10h1v1h-1zM12,10h1v1h-1zM13,10h1v1h-1zM14,10h1v1h-1zM15,10h1v1h-1zM7,11h1v1h-1zM8,11h1v1h-1zM9,11h1v1h-1zM11,11h1v1h-1zM12,11h1v1h-1zM13,11h1v1h-1zM14,11h1v1h-1zM15,11h1v1h-1z" />
+        <path android:fillColor="#E8D9C2" android:pathData="M13,1h1v1h-1zM14,2h1v1h-1zM14,3h1v1h-1zM15,4h1v1h-1zM15,5h1v1h-1zM16,6h1v1h-1zM16,7h1v1h-1zM16,8h1v1h-1zM16,9h1v1h-1zM16,10h1v1h-1zM16,11h1v1h-1zM8,12h1v1h-1zM9,12h1v1h-1zM10,12h1v1h-1zM11,12h1v1h-1zM12,12h1v1h-1zM13,12h1v1h-1zM15,12h1v1h-1zM8,13h1v1h-1zM9,13h1v1h-1zM10,13h1v1h-1zM11,13h1v1h-1zM12,13h1v1h-1zM13,13h1v1h-1zM14,13h1v1h-1zM15,13h1v1h-1zM10,14h1v1h-1zM11,14h1v1h-1zM12,14h1v1h-1zM13,14h1v1h-1z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M9,2h1v1h-1zM8,3h1v1h-1zM8,4h1v1h-1z" />
+    </group>
+</vector>

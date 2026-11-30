@@ -1,0 +1,238 @@
+package io.github.dh4618.hatchery.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.fail
+
+// The port gives the prototype's answers — and so the iOS app's. Every case in fixtures/ was
+// run through the prototype's own rules; each test here runs the same case through the
+// Kotlin port and requires the same result. A failure names the case, so it can be found in
+// the fixture.
+//
+// The fixtures are a snapshot, not a live link. When the app changes a rule on purpose, the
+// cases that rule decides will fail here — on both platforms — and that is the moment to
+// update them on purpose too.
+
+class ParityTests {
+    @Test
+    fun seedsBitForBit() {
+        for (c in Fixture.list("seeds")) {
+            val id = c.string("id")!!
+            val seed = c.long("seed").toUInt()
+            assertEquals(seed, Seeds.fromId(id), "seed of $id")
+            val ks = listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 40)
+            assertEquals(norm(c["at"]), norm(ks.map { Seeds.at(seed, it) }), "seedAt of $id")
+        }
+    }
+
+    @Test
+    fun dateArithmetic() {
+        val f = asObject(Fixture.load("dates"))!!
+        for (c in f.objects("cases")) {
+            val key = c.string("key")!!
+            assertEquals(c.long("weekday").toInt(), Dates.weekday(key), "weekday of $key")
+            assertEquals(c.long("daysInMonth").toInt(), Dates.daysInMonth(key), "days in month of $key")
+            assertEquals(c.string("startOfWeek"), Dates.startOfWeek(key), "week of $key")
+            for (s in c["shifted"] as List<*>) {
+                val (days, expected) = s as List<*>
+                assertEquals(expected, Dates.addDays(key, (days as Number).toInt()), "$key + $days")
+            }
+        }
+        for (r in f.objects("ranges")) {
+            assertEquals(r.strings("range"), Dates.range(r.string("start")!!, r.string("end")!!), "${r["start"]}…${r["end"]}")
+        }
+    }
+
+    @Test
+    fun whenARepeatingTaskFalls() {
+        for (c in Fixture.list("schedule")) {
+            val r = RepeatingTask.read(c["repeat"])!!
+            val from = c.string("from")!!
+            val expected = c.string("hits")!!
+            val hits = (expected.indices).joinToString("") { if (r.repeatsOn(Dates.addDays(from, it))) "1" else "0" }
+            assertEquals(expected, hits, "repeat ${r.id} from $from")
+        }
+    }
+
+    private fun taskShape(t: TaskInstance): JsonObject {
+        val r = t.repeating
+        return mapOf(
+            "id" to t.id, "name" to t.name, "time" to t.time, "goalId" to t.goalId,
+            "isRecurring" to t.isRecurring, "carryOver" to t.carryOver, "carriedFrom" to t.carriedFrom,
+            "days" to r?.let { it.days ?: Schedule.allDays },
+            "freq" to r?.let { if (it.isMonthly) "monthly" else "weekly" },
+            "monthDays" to r?.monthDaysOrFirst,
+            "createdDate" to r?.createdDate,
+            "endDate" to r?.endDate,
+        )
+    }
+
+    private fun streakShape(s: Streak) = mapOf("current" to s.current, "longest" to s.longest, "includesToday" to s.includesToday)
+
+    private fun reportSection(s: Report.Section) = mapOf(
+        "goalId" to s.goal?.id, "done" to s.done, "due" to s.due,
+        "repeats" to s.repeats.map { mapOf("id" to it.id, "name" to it.name, "time" to it.time, "dots" to it.dots, "done" to it.done, "due" to it.due) },
+        "oneOffs" to s.oneOffs.map { mapOf("key" to it.key, "name" to it.name, "count" to it.count) },
+    )
+
+    @Test
+    fun theTaskLogTheDayPageGoalsAndTheReport() {
+        Fixture.list("tasks").forEachIndexed { n, c ->
+            val today = c.string("today")!!
+            val goals = c.lossy("goals", Goal::read)!!
+            val recurring = c.lossy("recurring", RepeatingTask::read)!!
+            val presets = c.lossy("presets", Preset::read)!!
+            val days = Day.readLog(c["days"])
+            val log = TaskLog(days, recurring, today)
+            assertEquals(norm(c["doneOn"]), norm(log.doneOn), "case $n: done on")
+            assertEquals(c.long("total").toInt(), log.completedTotal, "case $n: total")
+            assertEquals(norm(c["streak"]), norm(streakShape(Streak.of(days, today))), "case $n: streak")
+
+            for ((id, expected) in c.obj("homeDay")) {
+                val e = (expected as List<*>).map { it as String }
+                assertEquals(e, listOf(e[0], log.homeDay(id, planned = e[0]), log.homeDay(id)), "case $n: home of $id")
+            }
+            for ((date, expected) in c.obj("tasksOn")) {
+                assertEquals(norm(expected), norm(log.tasksOn(date).map(::taskShape)), "case $n: tasks on $date")
+            }
+            for ((goalId, expected) in c.obj("stepsComplete")) {
+                assertEquals(expected, log.stepsComplete(goalId), "case $n: steps of $goalId")
+            }
+            val known = goals.map { it.id }.toSet()
+            for ((goalId, expected) in c.obj("history")) {
+                val belongs: (OneOffTask) -> Boolean =
+                    if (goalId == Goals.NO_GOAL_ID) { t -> t.goalId == null || t.goalId !in known } else { t -> t.goalId == goalId }
+                val rows = log.history(belongs).map { mapOf("id" to it.task.id, "date" to it.date, "sourceDate" to it.sourceDate, "completed" to it.completed) }
+                assertEquals(norm(expected), norm(rows), "case $n: history of $goalId")
+            }
+
+            for (v in c.objects("views")) {
+                val date = v.string("date")!!
+                val f = v.string("filter")
+                val filter: GoalFilter? = f?.let { if (it == Goals.NO_GOAL_ID) GoalFilter.NoGoal else GoalFilter.OfGoal(it) }
+                val view = DayView(log.tasksOn(date), log.day(date).completed, goals, filter)
+                val label = "case $n: view of $date / ${f ?: "all"}"
+                assertEquals(v.strings("tasks"), view.tasks.map { it.id }, label)
+                val sections = view.sections.map { s ->
+                    val key = when (val k = s.kind) {
+                        DayView.SectionKind.Timed -> "__timed__"
+                        is DayView.SectionKind.OfGoal -> k.goal.id
+                        DayView.SectionKind.Others -> Goals.NO_GOAL_ID
+                    }
+                    mapOf("key" to key, "ids" to s.tasks.map { it.id })
+                }
+                assertEquals(norm(v["sections"]), norm(sections), "$label: sections")
+                assertEquals(v.long("done").toInt(), view.done, "$label: done")
+                assertEquals(norm(v["perGoal"]), norm(view.perGoal.mapValues { mapOf("done" to it.value.done, "total" to it.value.total) }), "$label: pills")
+            }
+
+            val colors = (goals + listOf(Goal("not-in-list", ""), null)).map { Goals.colorIndex(it, goals) }
+            assertEquals(norm(c["colors"]), norm(colors), "case $n: colours")
+
+            val r = c.obj("report")
+            val report = Report(r.strings("range"), log, goals, presets)
+            assertEquals(norm(r["sections"]), norm(report.sections.map(::reportSection)), "case $n: report")
+            assertEquals(norm(r["others"]), norm(report.others?.let(::reportSection)), "case $n: report's others")
+            assertEquals(norm(r["percents"]), norm(report.sections.map { Report.percent(it.done, it.due) }), "case $n: percents")
+        }
+    }
+
+    @Test
+    fun streaksOverLongRunsAndGaps() {
+        Fixture.list("streak").forEachIndexed { n, c ->
+            val s = Streak.of(Day.readLog(c["days"]), c.string("today")!!)
+            assertEquals(norm(c["streak"]), norm(streakShape(s)), "case $n")
+        }
+    }
+
+    @Test
+    fun wherePetsStand() {
+        val f = asObject(Fixture.load("items"))!!
+        val nest = Catalogue.defaultItem("nest")!!
+        for (a in f.objects("areas")) {
+            val width = a.long("width").toDouble()
+            val area = Placement.playArea(nest.at, nest.pieces[0].w, width)
+            assertEquals(norm(a["area"]), norm(listOf(area.lo, area.hi)), "play area at $width")
+            val bare = Placement.playArea(null, 0, width)
+            assertEquals(norm(a["bare"]), norm(listOf(bare.lo, bare.hi)), "bare play area at $width")
+        }
+        for (s in f.objects("spreads")) {
+            val fixed = number(s["fixed"])
+            val count = s.long("count").toInt()
+            val xs = Placement.spreadOut(count, Span(number(s["lo"])!!, number(s["hi"])!!), fixed)
+            assertEquals(norm(s["xs"]), norm(xs), "spread of $count in ${s["lo"]}…${s["hi"]} around $fixed")
+            assertEquals(s.strings("lanes"), Placement.lanes(xs, fixed).map { it.raw }, "lanes for $xs")
+        }
+        for (t in f.objects("ties")) {
+            val xs = (t["xs"] as List<*>).map { number(it)!! }
+            assertEquals(t.strings("lanes"), Placement.lanes(xs, number(t["fixed"])).map { it.raw }, "lanes for tied $xs")
+        }
+        for (c in f.objects("clutch")) {
+            val n = c.long("n").toInt()
+            assertEquals(norm(c["spots"]), norm(Placement.clutchSpots(nest, n).map { listOf(it.dx, it.dy) }), "clutch of $n")
+        }
+    }
+
+    private fun derived(g: Game, total: Int): JsonObject {
+        val s = g.stars(total)
+        val f = g.furnishing
+        return mapOf(
+            "stars" to mapOf("earned" to s.earned, "spent" to s.spent, "balance" to s.balance),
+            "collection" to g.collection.map { mapOf("id" to it.id, "species" to it.species, "progress" to it.progress, "isCreature" to it.isCreature, "stage" to it.stage.raw) },
+            "album" to g.album.map { mapOf("species" to it.species, "stages" to it.stages.map { st -> st.raw }) },
+            "known" to g.knownSpecies.sorted(),
+            "residents" to g.residents.map { mapOf("id" to it.id, "species" to it.species, "stage" to it.stage.raw, "walks" to it.walks, "isActive" to it.isActive, "seed" to it.seed) },
+            "room" to mapOf("wallpaper" to f.slots["wallpaper"], "nest" to f.slots["nest"], "carpet" to f.slots["carpet"], "accessories" to f.accessories),
+            "face" to g.face?.let { mapOf("species" to it.species, "stage" to it.stage.raw) },
+            "eggsLeft" to g.eggsLeft,
+            "active" to g.activeEntry?.id,
+            "next" to g.activeEntry?.let { Game.nextStage(it.progress) }?.let {
+                mapOf("into" to it.into.raw, "from" to it.from, "to" to it.to, "done" to it.done, "need" to it.need)
+            },
+        )
+    }
+
+    @Test
+    fun theHatcheryThroughEveryAction() {
+        Fixture.list("game").forEachIndexed { w, walk ->
+            val start = Game.read(walk["start"])!!
+            assertEquals(norm(walk["normalized"]), norm(start.toJson()), "walk $w: reading the save")
+            var g = start
+            walk.objects("steps").forEachIndexed { s, step ->
+                val a = step.obj("args")
+                val total = { a.int("total")!! }
+                val action = step.string("action")!!
+                val next: Game? = when (action) {
+                    "buyEgg" -> g.buyingEgg(total(), a.string("id")!!)
+                    "openEgg" -> g.openingEgg(a.string("id")!!, a.int("pick")!!)
+                    "selectPet" -> g.selecting(a.string("id")!!)
+                    "feed" -> g.feeding(total(), a.string("id"))
+                    "buyItem" -> g.buyingItem(a.string("item")!!, total())
+                    "equip" -> g.equipping(a.string("item")!!)
+                    "pinIcon" -> g.pinning(a.string("species")!!, Stage.of(a.string("stage"))!!)
+                    "clearIcon" -> g.unpinned()
+                    "migrate" -> g.migrated(total())
+                    else -> fail("unknown action $action")
+                }
+                val label = "walk $w, step $s: $action"
+                assertEquals(norm(step["result"]), norm(next?.toJson()), label)
+                if (next != null) g = next
+                assertEquals(norm(step["after"]), norm(derived(g, step.int("total")!!)), "$label: what follows from it")
+                // And it survives being written and read back, in the shape a backup holds.
+                assertEquals(g, Game.read(Json.parse(Json.write(g.toJson()))), "$label: round trip")
+            }
+        }
+    }
+
+    @Test
+    fun whereAHeartGoes() {
+        for (c in Fixture.list("sprites")) {
+            val label = "${c["species"]}/${c["stage"]}"
+            val sprite = Sprites.sprite(c.string("species"), Stage.of(c.string("stage"))!!)
+            val box = Sprites.contentBox(sprite.rows, sprite.w, sprite.h)
+            assertEquals(norm(c["box"]), norm(mapOf("x" to box.x, "y" to box.y, "w" to box.w, "h" to box.h)), "$label box")
+            val head = Sprites.headAnchor(sprite)
+            assertEquals(norm(c["head"]), norm(mapOf("x" to head.x, "y" to head.y)), "$label head")
+        }
+    }
+}
