@@ -7,9 +7,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// The daily limit, beyond what the parity cases cover: how a tick's day is saved and read back
-// — on the phone, in the account, in a backup — and how two devices' hatcheries agree about
-// what is owed. The rules themselves are held to the web app's by ParityTests, and are the
+// Stars — the daily quest, its bonus, and the limit from before it — beyond what the parity
+// cases cover: how a tick's day is saved and read back — on the phone, in the account, in a
+// backup — and how two devices' hatcheries agree. The rules themselves are held to the web app's by ParityTests, and are the
 // iOS app's DailyStarsTests, case for case.
 
 private const val T = "2026-12-01"
@@ -21,49 +21,61 @@ private fun day(ticked: Int, on: DateKey?): Day = Day(
 
 class DailyStarsTests {
     @Test
-    fun aDayEarnsAtMostFive() {
+    fun beforeTheQuestADayEarnedAtMostFive() {
         val g = Game(baseline = 0)
         assertEquals(5, Game.DAILY_STARS)
         assertEquals(3, DailyStars.counted(mapOf(T to day(3, T)), g, T))
         assertEquals(5, DailyStars.counted(mapOf(T to day(8, T)), g, T))
-        val today = DailyStars.today(mapOf(T to day(8, T)), g, T)
-        assertTrue(today.ticked == 8 && today.earned == 5 && today.isFull && !today.earnsMore)
+        assertEquals(9, DailyStars.counted(mapOf(T to day(9, null)), g, T), "ticks with no day have no limit")
+        assertEquals(0, DailyStars.counted(mapOf(T to day(3, T)), Game(baseline = 0, questFrom = T), T),
+            "from the quest's first day, ticks count toward the quest instead")
     }
 
     @Test
-    fun starsCountTowardTheDayOfTheTickNotTheTask() {
-        val g = Game(baseline = 0)
-        assertEquals(5, DailyStars.counted(mapOf("2026-11-24" to day(4, T), "2026-11-25" to day(4, T)), g, T))
-        assertEquals(8, DailyStars.counted(mapOf("2026-11-24" to day(4, "2026-11-24"), "2026-11-25" to day(4, "2026-11-25")), g, T))
-    }
-
-    @Test
-    fun ticksFromBeforeTheLimitKeepEveryStar() {
-        val old = mapOf(T to day(9, null))
-        assertEquals(9, DailyStars.counted(old, Game(baseline = 0), T))
-        assertEquals(0, DailyStars.today(old, Game(baseline = 0), T).ticked)
-    }
-
-    @Test
-    fun untickingWithNoStarsLeftOwesTomorrow() {
+    fun untickingAnOldTaskAfterSpendingIsLetOff() {
         val spentAll = Game(baseline = 0, spent = 3)
-        val before = mapOf(T to day(3, T))
-        assertNull(spentAll.settlingDebt(DailyStars.counted(before, spentAll, T), T))
-        val d = before.getValue(T)
-        val after = mapOf(T to d.copy(completed = d.completed + ("t0" to false), tickedOn = d.tickedOn - "t0"))
-        val total = DailyStars.counted(after, spentAll, T)
-        val settled = assertNotNull(spentAll.settlingDebt(total, T))
-        assertEquals(mapOf("2026-12-02" to 1), settled.debts)
-        assertEquals(1, settled.forgiven)
-        assertEquals(0, settled.stars(total).balance)
-        assertNull(settled.settlingDebt(total, T), "settled once")
-        assertEquals(listOf(5, 4, 5), listOf(T, "2026-12-02", "2026-12-03").map { settled.dailyLimit(it) })
+        assertNull(spentAll.settlingDebt(DailyStars.counted(mapOf(T to day(3, T)), spentAll, T)))
+        val total = DailyStars.counted(mapOf(T to day(2, T)), spentAll, T)
+        val settled = assertNotNull(spentAll.settlingDebt(total))
+        assertTrue(settled.forgiven == 1 && settled.debts.isEmpty() && settled.stars(total).balance == 0)
+        assertNull(settled.settlingDebt(total), "settled once")
     }
 
     @Test
-    fun moreThanADaysWorthCarriesOn() {
-        val g = Game(baseline = 0, debts = mapOf("2026-12-02" to 7), forgiven = 7)
-        assertEquals(listOf(0, 3, 5), listOf("2026-12-02", "2026-12-03", "2026-12-04").map { g.dailyLimit(it) })
+    fun questRewardsArePaidOnceAndKept() {
+        var g = assertNotNull(Game(baseline = 0).startingQuest(emptyMap(), T))
+        assertEquals(T, g.questFrom)
+        var days = mapOf(T to day(1, T))
+        assertEquals(0, g.stars(0).balance, "a tick pays nothing of its own")
+        assertEquals(listOf(Quest.Reward(T, 1, 1)), Quest.pending(days, g, T))
+        g = assertNotNull(g.claimingReward(days, T, T, 1))
+        assertTrue(g.stars(0).balance == 1 && g.claims == mapOf(T to listOf(1)))
+        assertNull(g.claimingReward(days, T, T, 1), "once")
+        days = mapOf(T to day(9, T))
+        g = assertNotNull(g.claimingReward(days, T, T, 5)?.claimingReward(days, T, T, 3))
+        assertTrue(g.claims == mapOf(T to listOf(1, 3, 5)) && g.stars(0).balance == Quest.MAX)
+        assertTrue(Quest.pending(mapOf(T to day(0, T)), g, T).isEmpty(), "unticking takes nothing back")
+    }
+
+    @Test
+    fun theAllDoneBonusIsTodaysOnly() {
+        val g = Game(baseline = 0, questFrom = T)
+        assertEquals(BonusState.LOCKED, g.bonusState(T, false))
+        val got = assertNotNull(g.claimingBonus(T, true))
+        assertTrue(got.bonus == listOf(T) && got.stars(0).balance == Quest.BONUS_STARS)
+        assertTrue(got.bonusState(T, true) == BonusState.CLAIMED && got.claimingBonus(T, true) == null)
+        assertEquals(BonusState.READY, got.bonusState("2026-12-02", true), "tomorrow is a new chest")
+        assertEquals(BonusState.LOCKED, Game(baseline = 0).bonusState(T, true), "not before the quest")
+    }
+
+    @Test
+    fun aGameRoundTripsItsQuestAndWritesNoneWhenThereIsNone() {
+        val g = Game(baseline = 0, questFrom = T, claims = mapOf(T to listOf(1, 3)), bonus = listOf(T))
+        assertEquals(g, Game.read(Json.parse(Json.write(g.toJson()))))
+        val clear = Game(baseline = 0).toJson()
+        assertFalse("questFrom" in clear || "claims" in clear || "bonus" in clear)
+        val odd = Game.read(Json.parse("""{"questFrom":"soon","claims":{"2026-12-01":[5,1,1,2,"x"],"nonsense":[1],"2026-12-02":[]},"bonus":["2026-12-01","2026-12-01","x",3]}"""))!!
+        assertTrue(odd.questFrom == null && odd.claims == mapOf(T to listOf(1, 5)) && odd.bonus == listOf(T))
     }
 
     // ---- saving the tick's day ----
@@ -130,6 +142,26 @@ class DailyStarsTests {
         val merged = Game.merging(listOf(SavedGame(a, 1.0), SavedGame(b, 5.0)))
         assertEquals(mapOf("2026-12-02" to 1, "2026-12-05" to 2), merged.debts)
         assertEquals(3, merged.forgiven)
+    }
+
+    @Test
+    fun twoCopiesKeepEveryRewardEitherCollected() {
+        val a = Game(baseline = 0, questFrom = "2026-11-30", claims = mapOf(T to listOf(1)), bonus = listOf("2026-11-30"))
+        val b = Game(baseline = 0, questFrom = T, claims = mapOf(T to listOf(3), "2026-12-02" to listOf(1)), bonus = listOf(T))
+        val merged = Game.merging(listOf(SavedGame(a, 1.0), SavedGame(b, 5.0)))
+        assertEquals("2026-11-30", merged.questFrom)
+        assertEquals(mapOf(T to listOf(1, 3), "2026-12-02" to listOf(1)), merged.claims)
+        assertEquals(listOf("2026-11-30", T), merged.bonus)
+    }
+
+    @Test
+    fun joiningKeepsBothSidesQuestStars() {
+        val account = Game(baseline = 0, spent = 1, questFrom = T, claims = mapOf(T to listOf(1, 3)), bonus = listOf(T))
+        val phone = Game(baseline = 0, questFrom = "2026-11-30", claims = mapOf(T to listOf(1)), bonus = listOf(T))
+        val joined = account.combining(phone)
+        assertTrue(joined.claims == mapOf(T to listOf(1, 3)) && joined.bonus == listOf(T) && joined.questFrom == "2026-11-30")
+        assertEquals(account.stars(0).balance + phone.stars(0).balance, joined.stars(0).balance,
+            "the same reward on both sides still pays both")
     }
 
     @Test

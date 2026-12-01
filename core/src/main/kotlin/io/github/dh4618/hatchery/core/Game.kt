@@ -108,6 +108,12 @@ data class Game(
      *  something in them, so a save that never owed a star is written as before. */
     val debts: Map<DateKey, Int> = emptyMap(),
     val forgiven: Int = 0,
+    /** The daily quest (Quest.kt): the day it began for this save, the rewards collected by
+     *  day (milestones, in order), and the days whose all-done bonus was collected. Each
+     *  written only once there is something in it. */
+    val questFrom: DateKey? = null,
+    val claims: Map<DateKey, List<Int>> = emptyMap(),
+    val bonus: List<DateKey> = emptyList(),
 ) {
     /** Written in the shape it is read in, so a save round-trips exactly. */
     fun toJson(): JsonObject = buildMap {
@@ -122,16 +128,19 @@ data class Game(
         activeFrom?.let { put("activeFrom", it) }
         if (debts.isNotEmpty()) put("debts", debts)
         if (forgiven > 0) put("forgiven", forgiven)
+        questFrom?.let { put("questFrom", it) }
+        if (claims.isNotEmpty()) put("claims", claims)
+        if (bonus.isNotEmpty()) put("bonus", bonus)
     }
 
     // ---- stars ----
 
     /** Derived, never banked: anything recomputable from the log is not state. `total` is what
-     *  the ticks have earned (`DailyStars.counted`); until the baseline is set there is nothing
-     *  to earn above. `forgiven` is what was let off when an untick had no star to take back —
-     *  paid for by the limit on a coming day (`settlingDebt`). */
+     *  ticks from before the quest earned (`DailyStars.counted`), above the baseline; the
+     *  quest's collected rewards are added to it (`questStars`). `forgiven` is what was let off
+     *  when an untick had no star to take back (`settlingDebt`). */
     fun stars(total: Int): Stars {
-        val earned = maxOf(0, total - (baseline ?: total))
+        val earned = maxOf(0, total - (baseline ?: total)) + questStars
         return Stars(earned, spent, maxOf(0, earned - spent + forgiven))
     }
 
@@ -362,6 +371,14 @@ data class Game(
                     ?.mapNotNull { (d, n) -> wholeNumber(n)?.takeIf { it > 0 && DATE_KEY.matches(d) }?.let { d to it } }
                     ?.toMap() ?: emptyMap(),
                 forgiven = maxOf(0, o.int("forgiven") ?: 0),
+                questFrom = o.nonEmptyString("questFrom")?.takeIf { DATE_KEY.matches(it) },
+                claims = asObject(o["claims"])?.mapNotNull { (d, v) ->
+                    val ats = (v as? List<*>).orEmpty().mapNotNull { wholeNumber(it) }
+                    val kept = Quest.milestones.map { it.at }.filter { it in ats }
+                    if (DATE_KEY.matches(d) && kept.isNotEmpty()) d to kept else null
+                }?.toMap() ?: emptyMap(),
+                bonus = (o["bonus"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.takeIf { d -> DATE_KEY.matches(d) } }
+                    .distinct().sorted(),
             )
         }
     }

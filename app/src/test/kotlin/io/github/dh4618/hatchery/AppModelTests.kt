@@ -1,5 +1,7 @@
 package io.github.dh4618.hatchery
 
+import io.github.dh4618.hatchery.core.Quest
+import io.github.dh4618.hatchery.core.BonusState
 import android.app.Application
 import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
@@ -57,7 +59,7 @@ class AppModelTests {
         m.toggle(world(m).log.tasksOn(today).single().id, today)
         val again = model()
         assertEquals(listOf("Buy milk"), world(again).log.tasksOn(today).map { it.name })
-        assertEquals(1, world(again).total, "the tick was kept too")
+        assertTrue(world(again).log.isDone(today, world(again).log.tasksOn(today).single().id), "the tick was kept too")
     }
 
     @Test
@@ -68,12 +70,14 @@ class AppModelTests {
     }
 
     @Test
-    fun tickingEarnsAStarAndBuyingSpendsIt() {
+    fun collectingTheFirstQuestStarAndBuyingSpendsIt() {
         val m = model()
         m.local.apply { Ledger.saveTask(it, OneOffTask("t", "Read"), today) }
         m.settle()
-        m.local.apply { Ledger.saveGame(it, Game(baseline = 0), m.deviceId, noon / 1000.0) }
+        m.local.apply { Ledger.saveGame(it, Game(baseline = 0, questFrom = today), m.deviceId, noon / 1000.0) }
         m.toggle("t", today)
+        assertEquals(0, world(m).balance, "not until it is collected")
+        m.collect(world(m).pending.single(), null)
         assertEquals(1, world(m).balance)
         m.buyEgg()
         assertEquals(0, world(m).balance)
@@ -160,34 +164,37 @@ class AppModelTests {
         assertEquals(m.today, m.selectedDate)
     }
 
-    // The daily limit through the model: ticks remember today, a sixth earns nothing, and an
-    // untick with nothing to give back owes tomorrow rather than going below zero.
+    // The daily quest through the model: ticks remember today and reach milestones, which pay
+    // only when collected and stay when tasks are unticked; finishing every task opens the chest.
     @Test
-    fun aDayEarnsFiveAndAnUntickWithNothingLeftOwesTomorrow() {
+    fun theQuestPaysWhenCollectedAndTheChestWhenEveryTaskIsDone() {
         val store = LocalStore(file)
         val m = model(store)
         repeat(7) { i -> assertTrue(m.save(TaskForm.adding(date = today, today = today).copy(name = "Task $i"))) }
         val ids = world(m).log.tasksOn(today).map { it.id }
-        for (id in ids) m.toggle(id, today)
+        assertEquals(today, world(m).game.questFrom, "a new account starts the quest today")
+        for (id in ids.take(3)) m.toggle(id, today)
         assertEquals(today, world(m).snapshot.days.getValue(today).tickedOn[ids[0]], "a tick remembers the day it was made")
-        assertEquals(5, world(m).balance, "seven ticks, five stars")
-        val t = world(m).starsToday
-        assertTrue(t.ticked == 7 && t.earned == 5 && t.isFull)
+        assertEquals(0, world(m).balance, "a tick pays nothing of its own")
+        assertEquals(listOf(1, 3), world(m).pending.map { it.at })
+        for (reward in world(m).pending) m.collect(reward, null)
+        assertEquals(3, world(m).balance)
+        assertTrue(world(m).pending.isEmpty())
 
-        // Spend all five, then untick down to four: the first two cost nothing (still five
-        // earned), the third would take a star that has gone.
-        store.apply { Ledger.saveGame(it, world(m).game.copy(spent = 5), m.deviceId, 1e12) }
-        assertEquals(0, world(m).balance)
-        m.toggle(ids[6], today)
-        m.toggle(ids[5], today)
-        assertEquals(0, world(m).balance)
-        assertTrue(world(m).game.debts.isEmpty(), "nothing owed while today still has its five")
-        m.toggle(ids[4], today)
-        assertEquals(0, world(m).balance, "not below zero")
-        assertEquals(mapOf("2026-11-19" to 1), world(m).game.debts, "owed from tomorrow")
-        assertEquals(4, world(m).starsToday.tomorrowLimit)
+        m.toggle(ids[0], today)
+        assertEquals(3, world(m).balance, "unticking keeps what was collected")
+        m.toggle(ids[0], today)
+        assertTrue(world(m).pending.isEmpty(), "and ticking again pays nothing twice")
 
-        // And it is still owed when the app comes back.
-        assertEquals(mapOf("2026-11-19" to 1), world(model()).game.debts)
+        for (id in ids.drop(3)) m.toggle(id, today)
+        assertEquals(BonusState.READY, world(m).bonus, "every task done: the chest is ready")
+        for (reward in world(m).pending) m.collect(reward, null)
+        m.collectBonus(null)
+        assertEquals(Quest.MAX + Quest.BONUS_STARS, world(m).balance)
+        assertEquals(BonusState.CLAIMED, world(m).bonus)
+
+        // And it is all still there when the app comes back.
+        assertEquals(Quest.MAX + Quest.BONUS_STARS, world(model()).balance)
     }
+
 }

@@ -13,6 +13,13 @@ import java.util.Locale
 enum class Language(val raw: String) {
     EN("en"), ZH_CN("zh-CN");
 
+    /** Its name in its own language, never translated: a language you can't read is exactly
+     *  the one you're looking for. */
+    val nativeName: String get() = when (this) {
+        EN -> "English"
+        ZH_CN -> "简体中文"
+    }
+
     /** British English for the month and weekday names, as the iOS app's dates read. */
     val locale: Locale get() = if (this == EN) Locale.UK else Locale.SIMPLIFIED_CHINESE
 

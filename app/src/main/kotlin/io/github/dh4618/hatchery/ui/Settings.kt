@@ -35,8 +35,8 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.InsertEmoticon
 import androidx.compose.material.icons.outlined.Upload
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +59,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -82,13 +83,21 @@ fun SettingsScreen() {
     SheetScreen(
         // The goal's page names the goal itself, with its badge; a title as well would say it
         // twice.
-        title = if (goalId == null) lang.t("manage.title") else "",
+        title = when (goalId) {
+            null -> lang.t("manage.title")
+            LANGUAGE_ROUTE -> lang.t("manage.language")
+            else -> ""
+        },
         onClose = { model.showSettings = false },
         actionLabel = lang.t("common.done"),
         onAction = { model.showSettings = false },
         onBack = if (goalId == null) null else ({ model.settingsPath = path.dropLast(1) }),
     ) {
-        if (goalId == null) SettingsList() else GoalDetail(goalId)
+        when (goalId) {
+            null -> SettingsList()
+            LANGUAGE_ROUTE -> LanguagePage()
+            else -> GoalDetail(goalId)
+        }
     }
 }
 
@@ -140,11 +149,20 @@ private fun SettingsList() {
                 }
             }
         }
+        // A row that opens a page of every language, rather than a button each: a row of
+        // buttons held two; a list holds however many there come to be.
         SettingsSection(lang.t("manage.language")) {
-            Segmented(
-                io.github.dh4618.hatchery.ui.Language.entries.map { it to lang.t("lang.${it.raw}") },
-                model.language, { model.language = it },
-            )
+            val shape = RoundedCornerShape(12.dp)
+            Row(
+                Modifier.fillMaxWidth().clip(shape).border(1.dp, p.lineColor, shape)
+                    .clickable { model.settingsPath = listOf(LANGUAGE_ROUTE) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(lang.t("manage.language"), Modifier.weight(1f), style = p.ui(15, FontWeight.SemiBold))
+                Text(model.language.nativeName, style = p.ui(14).copy(color = p.mutedColor))
+                Icon(Icons.Outlined.ChevronRight, null, tint = p.mutedColor, modifier = Modifier.padding(start = 4.dp).size(18.dp))
+            }
         }
         SettingsSection(lang.t("manage.appearance")) {
             Text(lang.t("manage.colourTheme"), Modifier.padding(bottom = 8.dp), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
@@ -540,4 +558,33 @@ private fun SignInButton(text: String, enabled: Boolean, onClick: () -> Unit) {
 /** The line under a section, used across pages. */
 fun Modifier.topLine(palette: Palette): Modifier = this.drawBehind {
     drawRect(palette.lineColor, topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+}
+
+/** The route of the language page in Settings' path; no goal id looks like it. */
+const val LANGUAGE_ROUTE = "~language"
+
+/** Every language, each in its own name, the current one ticked. Choosing one switches to it
+ *  and goes back, so the Settings you return to is already in the new language. */
+@Composable
+private fun LanguagePage() {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    Column {
+        for (language in Language.entries) {
+            val on = language == model.language
+            Row(
+                Modifier.fillMaxWidth().hairline(p)
+                    .clickable {
+                        model.language = language
+                        model.settingsPath = emptyList()
+                    }
+                    .semantics { selected = on }
+                    .padding(vertical = 14.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(language.nativeName, Modifier.weight(1f), style = p.ui(15, if (on) FontWeight.SemiBold else FontWeight.Normal))
+                if (on) Icon(Icons.Filled.Check, null, tint = p.accentColor, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
 }

@@ -158,6 +158,10 @@ fun Game.Companion.merging(copies: List<SavedGame>): Game {
             all
         }.toSortedMap().toMap(),
         forgiven = copies.maxOf { it.game.forgiven },
+        // The quest: from its earliest start, every reward and bonus any copy collected.
+        questFrom = copies.mapNotNull { it.game.questFrom }.minOrNull(),
+        claims = unionOfClaims(copies.map { it.game.claims }),
+        bonus = copies.flatMap { it.game.bonus }.distinct().sorted(),
         owned = owned,
         activeFrom = null,
     ).settled()

@@ -283,7 +283,7 @@ class ParityTests {
     }
 
     @Test
-    fun theDailyStarLimit() {
+    fun stars() {
         for ((n, c) in Fixture.list("stars").withIndex()) {
             val today = c.string("today")!!
             val days = Day.readLog(c["days"])
@@ -292,18 +292,30 @@ class ParityTests {
             assertEquals(norm(c["counts"]), norm(mapOf("untimed" to counts.untimed, "byDay" to counts.byDay)), "case $n: counts")
             val total = DailyStars.counted(days, game, today)
             assertEquals(wholeNumber(c["total"]), total, "case $n: counted")
-            val t = DailyStars.today(days, game, today)
-            assertEquals(
-                norm(c["today_"]),
-                norm(mapOf("earned" to t.earned, "ticked" to t.ticked, "limit" to t.limit, "max" to t.max,
-                    "takenBack" to t.takenBack, "tomorrowLimit" to t.tomorrowLimit)),
-                "case $n: today",
-            )
             for ((date, limit) in asObject(c["limits"])!!) assertEquals(wholeNumber(limit), game.dailyLimit(date), "case $n: limit on $date")
             val stars = game.stars(total)
             assertEquals(norm(c["stars"]), norm(mapOf("earned" to stars.earned, "spent" to stars.spent, "balance" to stars.balance)), "case $n: stars")
-            val settled = game.settlingDebt(total, today)
-            assertEquals(norm(c["settled"]), norm(settled?.let { mapOf("debts" to it.debts, "forgiven" to it.forgiven) }), "case $n: settled")
+            assertEquals(wholeNumber(c["questStars"]), game.questStars, "case $n: quest stars")
+            assertEquals(norm(c["settled"]), norm(game.settlingDebt(total)?.let { mapOf("forgiven" to it.forgiven) }), "case $n: settled")
+            for ((date, quest) in asObject(c["quests"])!!) {
+                val q = Quest.day(days, game, date)
+                val shape = mapOf("date" to q.date, "ticked" to q.ticked, "collected" to q.collected, "max" to q.max,
+                    "milestones" to q.steps.map { mapOf("at" to it.at, "stars" to it.stars, "reached" to it.reached, "claimed" to it.claimed) })
+                assertEquals(norm(quest), norm(shape), "case $n: quest on $date")
+            }
+            val pending = Quest.pending(days, game, today).map { mapOf("date" to it.date, "at" to it.at, "stars" to it.stars) }
+            assertEquals(norm(c["pending"]), norm(pending), "case $n: pending")
+            for (claim in c.objects("claims")) {
+                val got = game.claimingReward(days, today, claim.string("date")!!, claim.int("at")!!)?.claims
+                assertEquals(norm(claim["claims"]), norm(got), "case $n: claiming ${claim["at"]} on ${claim["date"]}")
+            }
+            val started = game.startingQuest(days, today)?.let { mapOf("questFrom" to it.questFrom, "baseline" to it.baseline) }
+            assertEquals(norm(c["started"]), norm(started), "case $n: starting the quest")
+            for (b in c.objects("bonus")) {
+                val allDone = b["allDone"] as Boolean
+                assertEquals(b.string("state"), game.bonusState(today, allDone).raw, "case $n: bonus state")
+                assertEquals(norm(b["bonus"]), norm(game.claimingBonus(today, allDone)?.bonus), "case $n: bonus")
+            }
         }
     }
 }

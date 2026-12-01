@@ -71,7 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import io.github.dh4618.hatchery.core.DailyStars
+import io.github.dh4618.hatchery.core.BonusState
 import io.github.dh4618.hatchery.core.DateKey
 import io.github.dh4618.hatchery.core.Dates
 import io.github.dh4618.hatchery.core.DayView
@@ -106,9 +106,10 @@ fun DayPage() {
                 Column(Modifier.padding(horizontal = 20.dp)) {
                     DateRow(date)
                     WeekStrip(date)
-                    ProgressSummary(view.done, view.tasks.size, filterName, Modifier.padding(top = 14.dp))
+                    // The chest is today's only: the bonus is for finishing today, gone at midnight.
+                    ProgressSummary(view.done, view.tasks.size, filterName, Modifier.padding(top = 14.dp),
+                        bonus = if (date == world.today) world.bonus else null)
                     if (date == world.today && world.streak.current > 0) StreakLine(world.streak, Modifier.padding(top = 10.dp))
-                    StarsTodayLine(world.starsToday, Modifier.padding(top = 8.dp))
                     DayBody(view, date)
                 }
             }
@@ -232,15 +233,17 @@ private fun ProgressDot(done: Int, total: Int, dimmed: Boolean) {
 /** How the day is going: a word for it, the count, and a bar. Follows the goal filter, so
  *  filtering to one goal narrows the count to that goal. */
 @Composable
-fun ProgressSummary(done: Int, total: Int, scope: String?, modifier: Modifier = Modifier) {
+fun ProgressSummary(done: Int, total: Int, scope: String?, modifier: Modifier = Modifier, bonus: BonusState? = null) {
     if (total <= 0) return
     val p = LocalPalette.current
     val lang = LocalLang.current
     val complete = done == total
     val label = lang.t(progressLabelKey(done, total))
     val share by animateFloatAsState(done.toFloat() / total, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow), label = "progress")
+    // Today's all-done bonus, as a chest at the bar's end.
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Column(
-        modifier.semantics(mergeDescendants = true) {
+        Modifier.weight(1f).semantics(mergeDescendants = true) {
             contentDescription = lang.t("progress.aria", mapOf("done" to "$done", "total" to "$total"))
         },
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -255,6 +258,8 @@ fun ProgressSummary(done: Int, total: Int, scope: String?, modifier: Modifier = 
         Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(p.lineColor)) {
             Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).height(8.dp).clip(CircleShape).background(p.accentColor))
         }
+    }
+    if (bonus != null) BonusChest(bonus)
     }
 }
 
@@ -276,40 +281,6 @@ private fun StreakLine(streak: Streak, modifier: Modifier = Modifier) {
         Icon(Icons.Filled.LocalFireDepartment, null, tint = p.accentColor, modifier = Modifier.size(14.dp).alpha(if (streak.includesToday) 1f else 0.6f))
         Text(lang.t("streak.days", streak.current), style = p.ui(12, FontWeight.Medium).copy(color = p.accentColor))
         if (!streak.includesToday) Text("· " + lang.t("streak.keepGoing"), style = p.ui(12).copy(color = p.mutedColor))
-    }
-}
-
-/** Today's stars against today's limit: a slot per star a day can earn — filled as they are
- *  earned, open while there are more to earn, struck through when one is taken back for a task
- *  unticked after its star was spent. On every day you look at, not only today's, because
- *  ticking last week's tasks still earns today's stars. */
-@Composable
-private fun StarsTodayLine(today: DailyStars.Today, modifier: Modifier = Modifier) {
-    val p = LocalPalette.current
-    val lang = LocalLang.current
-    val notes = buildList {
-        if (today.takenBack > 0) add(lang.t("stars.takenToday", today.takenBack))
-        else if (today.isFull) add(lang.t("stars.full"))
-        if (today.tomorrowLimit < today.max) add(lang.t("stars.takenTomorrow", today.max - today.tomorrowLimit))
-    }
-    val count = lang.t("stars.today", mapOf("n" to today.earned.toString(), "max" to today.limit.toString()))
-    Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(today.max) { i ->
-                    when {
-                        i < today.earned -> PixelImage(Sprites.starSmall, 12.dp, tint = p.accent)
-                        i < today.limit -> PixelImage(Sprites.starSmall, 12.dp, Modifier.alpha(0.45f), tint = p.muted)
-                        else -> Box(contentAlignment = Alignment.Center) {
-                            PixelImage(Sprites.starSmall, 12.dp, Modifier.alpha(0.25f), tint = p.muted)
-                            Box(Modifier.size(14.dp, 2.dp).rotate(-35f).background(p.mutedColor))
-                        }
-                    }
-                }
-            }
-            Text(count, style = p.ui(12, FontWeight.Medium).copy(color = if (today.isFull) p.accentColor else p.inkColor))
-        }
-        for (note in notes) Text(note, style = p.ui(12).copy(color = p.mutedColor))
     }
 }
 

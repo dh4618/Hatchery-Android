@@ -1,16 +1,13 @@
 package io.github.dh4618.hatchery.core
 
-// The daily limit, as the web app's game.js and the iOS app's DailyStars.swift have it.
+// Stars before the daily quest, as the web app's game.js and the iOS app's DailyStars.swift
+// have them.
 //
-// A day can earn at most `Game.DAILY_STARS`. A tick earns its star on the day it was ticked —
-// not the day its task is on — so catching up on last week, or ticking tomorrow's tasks today,
-// still earns no more than the limit today. `Day.tickedOn` says which day that was. A tick
-// saved before that was recorded has no day, and counts as it always did, with no limit:
-// nobody's stars drop because the limit arrived.
-//
-// Unticking takes the star back. When there is no star to take — they have been spent — the
-// debt comes off a coming day's limit instead (`Game.settlingDebt`), so a tick, a spend and an
-// untick can't make a star out of nothing, and the balance never goes below zero.
+// Before the quest (Quest.kt), every tick earned a star of its own, at most `Game.DAILY_STARS`
+// a day, counted on the day it was ticked (`Day.tickedOn`); a tick saved before that was
+// recorded has no day and no limit. Unticks after spending were owed back from coming days'
+// limits (`debts`). Those stars are kept: ticks from before `questFrom` still count under these
+// rules, and nothing from that day on does, because the quest pays for those.
 
 internal val DATE_KEY = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
@@ -31,32 +28,15 @@ object DailyStars {
         return Counts(untimed, byDay)
     }
 
-    /** What the ticks have earned before the baseline: the ticks with no day, all of them, and
-     *  each day's up to its limit. A day still to come earns nothing yet. */
+    /** What ticks earned under the old rules, before the baseline: the ticks with no day, all
+     *  of them, and each day's up to its limit, for days before the quest began. A day still to
+     *  come earns nothing yet. */
     fun counted(days: Map<DateKey, Day>, game: Game, today: DateKey): Int {
         val c = counts(days)
-        return c.untimed + c.byDay.entries.sumOf { (d, n) -> if (d <= today) minOf(n, game.dailyLimit(d)) else 0 }
-    }
-
-    /** Where today stands: stars earned against today's limit, how many were ticked (more than
-     *  the limit earns nothing more), and what is taken back today and tomorrow. */
-    data class Today(
-        val earned: Int,
-        val ticked: Int,
-        val limit: Int,
-        val max: Int,
-        val takenBack: Int,
-        val tomorrowLimit: Int,
-    ) {
-        /** Whether the next tick today earns a star. */
-        val earnsMore: Boolean get() = ticked < limit
-        val isFull: Boolean get() = limit > 0 && earned >= limit
-    }
-
-    fun today(days: Map<DateKey, Day>, game: Game, today: DateKey): Today {
-        val ticked = counts(days).byDay[today] ?: 0
-        val limit = game.dailyLimit(today)
-        return Today(minOf(ticked, limit), ticked, limit, Game.DAILY_STARS, game.takenBack(today), game.dailyLimit(Dates.addDays(today, 1)))
+        val from = game.questFrom
+        return c.untimed + c.byDay.entries.sumOf { (d, n) ->
+            if (d <= today && !(from != null && d >= from)) minOf(n, game.dailyLimit(d)) else 0
+        }
     }
 }
 
@@ -79,15 +59,14 @@ fun Game.takenBack(date: DateKey): Int {
 
 fun Game.dailyLimit(date: DateKey): Int = Game.DAILY_STARS - takenBack(date)
 
-/** When the ticks have earned less than was spent — a task unticked after its star was spent —
- *  the balance stays at zero and the shortfall comes off tomorrow's limit instead, carrying on
- *  past tomorrow if it is more than a day's worth. Null when nothing is owed, and before the
- *  hatchery has started. */
-fun Game.settlingDebt(total: Int, today: DateKey): Game? {
-    val base = baseline ?: return null
-    val owed = spent - forgiven - maxOf(0, total - base)
+/** Unticking a task from before the quest, after its star was spent, leaves the ticks having
+ *  earned less than was spent. The balance stays at zero and the shortfall is let off. (It used
+ *  to come off coming days' limits as a debt; the quest has no limit to take it from, and its
+ *  own rewards are never taken back.) Null when nothing is owed, and before the hatchery has
+ *  started. */
+fun Game.settlingDebt(total: Int): Game? {
+    if (baseline == null) return null
+    val owed = spent - forgiven - stars(total).earned
     if (owed <= 0) return null
-    val tomorrow = Dates.addDays(today, 1)
-    val next = (debts + (tomorrow to (debts[tomorrow] ?: 0) + owed)).toSortedMap().toMap()
-    return copy(forgiven = forgiven + owed, debts = next)
+    return copy(forgiven = forgiven + owed)
 }

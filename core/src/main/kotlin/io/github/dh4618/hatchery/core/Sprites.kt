@@ -65,6 +65,9 @@ object Sprites {
     val star: Sprite get() = SpriteGlyphs.star
     /** The same star drawn small, rather than scaled by a fraction. */
     val starSmall: Sprite get() = SpriteGlyphs.starSmall
+    /** The all-done bonus's chest, shut and open. */
+    val chest: Sprite get() = SpriteGlyphs.chest
+    val chestOpen: Sprite get() = SpriteGlyphs.chestOpen
     /** One sparkle of a pet's rarity badge. */
     val sparkle: Sprite get() = SpriteGlyphs.sparkle
     /** "+1", drawn rather than typeset, to ride with a flying star. */

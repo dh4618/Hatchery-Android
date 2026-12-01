@@ -18,6 +18,9 @@ import io.github.dh4618.hatchery.core.Sprites
 import io.github.dh4618.hatchery.core.Streak
 import io.github.dh4618.hatchery.core.TaskLog
 import io.github.dh4618.hatchery.core.DailyStars
+import io.github.dh4618.hatchery.core.BonusState
+import io.github.dh4618.hatchery.core.Quest
+import io.github.dh4618.hatchery.core.bonusState
 import io.github.dh4618.hatchery.core.stableSorted
 import io.github.dh4618.hatchery.ui.Lang
 
@@ -31,10 +34,18 @@ class World(val snapshot: Snapshot, val today: DateKey) {
     val streak: Streak = Streak.of(snapshot.days, today)
     /** The hatchery as the rules read it, brought up to date with any old save's rules. */
     val game: Game = snapshot.game.migrated(log.completedTotal)
-    /** What the ticks have earned under the daily limit: what stars are earned from. */
+    /** What ticks from before the daily quest earned, under the old daily limit. */
     val total: Int = DailyStars.counted(snapshot.days, game, today)
-    /** Today's stars against today's limit, for the Day page and the star that flies. */
-    val starsToday: DailyStars.Today = DailyStars.today(snapshot.days, game, today)
+    /** Today's quest, and every reward reached and not yet collected, oldest first. */
+    val quest: Quest.DayQuest = Quest.day(snapshot.days, game, today)
+    val pending: List<Quest.Reward> = Quest.pending(snapshot.days, game, today)
+    /** Every task on today's page ticked: the whole day, not a goal filter's view of it. */
+    val allDone: Boolean = log.tasksOn(today).let { todays ->
+        val done = log.day(today).completed
+        todays.isNotEmpty() && todays.all { done[it.id] == true }
+    }
+    /** Today's all-done bonus. */
+    val bonus: BonusState = game.bonusState(today, allDone)
 
     val goals: List<Goal> get() = snapshot.goals
     val recurring: List<RepeatingTask> get() = snapshot.recurring
