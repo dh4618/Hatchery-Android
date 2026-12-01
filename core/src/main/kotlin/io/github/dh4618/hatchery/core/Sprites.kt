@@ -1,24 +1,45 @@
 package io.github.dh4618.hatchery.core
 
 // Pixel art as data: a palette plus one string per row, where a character indexes the
-// palette and "." is transparent, in three frames against that one palette.
+// palette and "." is transparent, in frames that all share that one palette.
 //
-//   rows   open      · an egg: still
-//   alt    blink     · an egg: nudged a pixel one way
-//   happy  ^^ and a blush, for when you pet it · an egg: nudged the other way
+// A creature's frames come in named animations, laid out as its sheet in the iOS
+// repository's art/creatures lays them out (art/creatures/animations.json lists them):
 //
-// The drawings themselves are in SpriteData.kt.
+//   egg       idle     still
+//             wobble   nudged a pixel one way, then the other
+//   creature  idle     eyes open — where it stands and where the heart goes are measured on this
+//             blink    eyes shut
+//             pet      ^^ and a blush, for when you pet it
+//
+// The creatures are drawn there and turned into CreatureArt.kt by its
+// scripts/make-sprites.py; the star and the "+1" are small enough to write by hand, in
+// SpriteGlyphs.kt.
 
 data class Sprite(
     val w: Int,
     val h: Int,
-    /** "#RRGGBB" for creatures. Furniture uses "currentColor": the colour of whatever it is
+    /** "#RRGGBB" for creatures. The glyphs use "currentColor": the colour of whatever they are
      *  drawn in, so one star serves every theme. */
     val palette: List<String>,
-    val rows: List<String>,
-    val alt: List<String>? = null,
-    val happy: List<String>? = null,
+    /** Each animation's frames, by name; a frame is one string per row. */
+    val animations: Map<String, List<List<String>>>,
 ) {
+    /** A single drawing: a glyph. */
+    constructor(w: Int, h: Int, palette: List<String>, rows: List<String>) : this(w, h, palette, mapOf("idle" to listOf(rows)))
+
+    /** An animation's frames, in order; none for an animation it doesn't have. */
+    fun frames(name: String): List<List<String>> = animations[name].orEmpty()
+
+    /** The still drawing: the idle frame. */
+    val rows: List<String> get() = animations["idle"]?.firstOrNull().orEmpty()
+
+    /** The frame shown now and then, to look alive: a creature's blink, an egg's wobble. */
+    val alt: List<String>? get() = (animations["blink"] ?: animations["wobble"])?.firstOrNull()
+
+    /** The petted face. An egg has none: it is shaken instead. */
+    val happy: List<String>? get() = animations["pet"]?.firstOrNull()
+
     val hasAltFrame: Boolean get() = alt != null
 }
 
@@ -34,21 +55,14 @@ object Sprites {
     val speciesIds = listOf("fox", "frog", "cat", "inky")
 
     /** Every creature at every stage. */
-    val creatures: Map<String, Map<Stage, Sprite>> = with(SpriteData) {
-        mapOf(
-            "fox" to mapOf(Stage.EGG to foxEgg, Stage.KID to foxKid, Stage.YOUNG to foxYoung, Stage.ADULT to foxAdult),
-            "frog" to mapOf(Stage.EGG to frogEgg, Stage.KID to frogKid, Stage.YOUNG to frogYoung, Stage.ADULT to frogAdult),
-            "cat" to mapOf(Stage.EGG to catEgg, Stage.KID to catKid, Stage.YOUNG to catYoung, Stage.ADULT to catAdult),
-            "inky" to mapOf(Stage.EGG to inkyEgg, Stage.KID to inkyKid, Stage.YOUNG to inkyYoung, Stage.ADULT to inkyAdult),
-        )
-    }
+    val creatures: Map<String, Map<Stage, Sprite>> get() = CreatureArt.creatures
 
     /** The star that stands for a completed task. */
-    val star: Sprite get() = SpriteData.star
+    val star: Sprite get() = SpriteGlyphs.star
     /** The same star drawn small, rather than scaled by a fraction. */
-    val starSmall: Sprite get() = SpriteData.starSmall
+    val starSmall: Sprite get() = SpriteGlyphs.starSmall
     /** "+1", drawn rather than typeset, to ride with a flying star. */
-    val plusOne: Sprite get() = SpriteData.plusOne
+    val plusOne: Sprite get() = SpriteGlyphs.plusOne
 
     /** The sprite for a species at a stage. An unknown species gives the mystery egg. */
     fun sprite(species: String?, stage: Stage): Sprite {
@@ -58,7 +72,7 @@ object Sprites {
 
     /** Shown before an egg is opened, and as the app's face before anything is pinned. The
      *  plainest of the four eggs, so it reads as "unknown". */
-    val mysteryEgg: Sprite get() = SpriteData.inkyEgg
+    val mysteryEgg: Sprite get() = creatures.getValue("inky").getValue(Stage.EGG)
 
     /** The drawn pixels of a frame, ignoring any transparent margin. */
     fun contentBox(rows: List<String>, w: Int, h: Int): PixelBox {

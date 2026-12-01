@@ -92,8 +92,8 @@ object Catalogue {
         Item(
             id = "nest-woven", slot = "nest", price = 0, at = 0.25,
             pieces = listOf(
-                ItemPiece("nestBack", 38, 15, 51, Layer.FURNITURE_BACK),
-                ItemPiece("nestFront", 38, 15, 51, Layer.FURNITURE_FRONT, overNested = true),
+                ItemPiece("nest_back", 38, 15, 51, Layer.FURNITURE_BACK),
+                ItemPiece("nest_front", 38, 15, 51, Layer.FURNITURE_FRONT, overNested = true),
             ),
             seatY = 37,
             // The opening in the near rim is 22 base pixels across and an egg is 12, so two

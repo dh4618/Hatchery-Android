@@ -83,8 +83,9 @@ app/                  the Android app
   src/main/kotlin/io/github/dh4618/hatchery/
     model/            AppModel (every change a person can make), World (what the screens show),
                       the phone's store, the demo week
-    sync/             accounts (Firebase Auth: Google, Apple) and the account's store (Firestore)
+    sync/             accounts (Firebase Auth: Google, Apple, email) and the account's store (Firestore)
     ui/               the screens, the themes, the two languages, pixel art, goal icons
+  src/main/res/drawable-nodpi/   the room's pictures and the heart (generated — see The art)
   src/test/           the app model's tests, and the screenshots
 core/                 the rules — plain Kotlin, no Android, no dependencies
   src/test/           the iOS app's tests, ported, and the parity fixtures
@@ -96,6 +97,30 @@ Each layer only knows the one below it. The rules decide, the store saves, the s
 — so the rules are tested on any computer with a JDK, and the screens never decide
 anything. The screens read a `World`, worked out afresh from everything saved whenever it
 changes, and change things only through `AppModel`.
+
+### The art
+
+The drawings are kept once, for both apps, in the iOS repository's
+[`art/`](https://github.com/dh4618/Hatchery-iOS/tree/main/art): a PNG sheet per creature per
+stage — a row per animation, a 24×24 cell per frame — and the room's pictures and the
+heart. Its `scripts/make-sprites.py` writes this app's copy, so these are generated, never
+edited by hand:
+
+- `core/.../CreatureArt.kt` — the creatures, as data
+- `app/src/main/res/drawable-nodpi/` — the pictures
+- `app/.../ui/ArtDrawables.kt` — the list of pictures by name
+
+With both repositories cloned side by side, run it from the iOS one and commit what changed
+in each:
+
+```
+python3 scripts/make-sprites.py --android ../Hatchery-Android
+```
+
+[`art/README.md`](https://github.com/dh4618/Hatchery-iOS/blob/main/art/README.md) there has
+the rules, and how to add an animation. `CreatureArt.kt` starts with an **Art** fingerprint:
+when it matches the one in the iOS app's `Sprites+Creatures.swift`, the two apps have the
+same drawings.
 
 ## Running the app
 

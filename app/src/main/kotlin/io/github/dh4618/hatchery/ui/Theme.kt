@@ -46,7 +46,7 @@ enum class ThemeId(val raw: String, val nameKey: String) {
         }
 
     /** The room's plain wall has a tile drawn for each theme. */
-    val roomTile: String get() = "room-tile-$raw"
+    val roomTile: String get() = "room_tile_${raw.replace('-', '_')}"
 
     companion object {
         val fallback = ROSE_PINE_DAWN
