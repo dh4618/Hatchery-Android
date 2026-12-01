@@ -40,6 +40,44 @@ internal object SpriteGlyphs {
         )
     )
 
+    /** The all-done bonus: a chest, shut until it is collected, then open. One colour, like the
+     *  star: a gap for the seam under the lid and a notch for the lock. */
+    val chest = Sprite(
+        w = 12,
+        h = 10,
+        palette = listOf("currentColor"),
+        rows = listOf(
+            "..00000000..",
+            ".0000000000.",
+            "000000000000",
+            "000000000000",
+            "............",
+            "00000..00000",
+            "00000..00000",
+            "000000000000",
+            "000000000000",
+            "000000000000",
+        )
+    )
+
+    val chestOpen = Sprite(
+        w = 12,
+        h = 10,
+        palette = listOf("currentColor"),
+        rows = listOf(
+            ".0000000000.",
+            "000000000000",
+            "............",
+            "............",
+            "000000000000",
+            "0..........0",
+            "000000000000",
+            "000000000000",
+            "000000000000",
+            "000000000000",
+        )
+    )
+
     /** The same star drawn small, rather than scaled by a fraction. */
     val starSmall = Sprite(
         w = 7,

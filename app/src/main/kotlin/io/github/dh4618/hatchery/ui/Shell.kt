@@ -78,8 +78,13 @@ fun AppShell() {
             }
             TabBar()
         }
+        // A reached milestone covers everything until it is collected — over the tabs and
+        // under the stars it throws. Not while the account is still arriving.
+        val world = LocalWorld.current
+        if (model.isStoreComplete) world.pending.firstOrNull()?.let { RewardPopup(it) }
         StarFlightLayer()
     }
+    if (model.showQuest) QuestSheet()
     // Each opens in a window of its own, on top of whatever opened before it — so the task
     // form opened from Settings is over Settings, and a confirmation is over both.
     if (model.showCalendar) CalendarSheet()
@@ -188,13 +193,18 @@ private fun StarCounter() {
                 if (model.tab == AppTab.DAY || model.counterCenter == null) model.counterCenter = coordinates.boundsInRoot().center
             }
             .background(p.accentSoft, CircleShape)
-            .clickable { model.tab = AppTab.STORE }
-            .semantics { contentDescription = lang.t("tab.store") }
-            .padding(start = 6.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            // The ring round the star is today's quest; tapping opens the quest, which is
+            // where stars come from.
+            .clickable { model.showQuest = true }
+            .semantics {
+                contentDescription = lang.t("quest.title") + ": " +
+                    lang.t(if (world.quest.ticked == 1) "quest.tickedOne" else "quest.ticked", world.quest.ticked)
+            }
+            .padding(start = 1.dp, end = 9.dp, top = 1.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        PixelImage(Sprites.starSmall, 14.dp)
+        QuestRing(world.quest.ticked) { PixelImage(Sprites.starSmall, 14.dp) }
         // Holds back the stars still in the air, so the number goes up as each one lands
         // rather than before it arrives.
         androidx.compose.material3.Text("${maxOf(0, world.balance - model.flights.size)}", style = p.mono(13).copy(color = p.accentColor))

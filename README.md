@@ -40,11 +40,15 @@ Everything the iOS app has:
   collection, and the album, where you pin a picture as the app's face. A ta-da when
   something grows.
 
-Ticking a task flies a star to the counter in the header — **at most five a day**, counted by
-the day you tick, not the day the task is on, and the Day page shows where today stands.
-Unticking a task whose star you have already spent doesn't take the balance below zero: the
-star comes off tomorrow's five instead. The rules are in `DailyStars.kt`, held to the web app's
-by the parity cases, as the iOS app's are. The words, both languages, the
+Stars come from a **daily quest**: ticking 1, 3 and 5 tasks in a day pays 1, 2 and 2 stars,
+each collected from a popup that stays until you tap Collect, and the stars fly to the counter
+in the header. The ring round the counter's star is today's progress; tapping it opens the
+quest. Finish every task on today's page and a chest at the end of the progress bar shakes —
+tap it for a bonus star, before midnight. A task counts on the day you tick it, collected
+rewards are kept when tasks are unticked, and stars from before the quest are kept. The rules
+are in `Quest.kt` (and `DailyStars.kt` for the stars from before it), held to the web app's by
+the parity cases, as the iOS app's are. Settings → Language opens a page listing every
+language. The words, both languages, the
 four themes and the pixel art are the iOS app's, key for key and pixel for pixel. A backup
 file from one app restores in the other.
 

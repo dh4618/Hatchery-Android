@@ -128,6 +128,10 @@ object Demo {
             activeId = "c-frog",
             icon = Icon("fox", Stage.ADULT),
             owned = listOf("cushion"),
+            // The quest began today and today's first reward is collected, so the screens open
+            // on the week rather than on a reward waiting to be collected.
+            questFrom = today,
+            claims = mapOf(today to listOf(1)),
         )
         store.apply { Ledger.saveGame(it, game, device, at) }
     }

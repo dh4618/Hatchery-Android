@@ -30,6 +30,10 @@ import io.github.dh4618.hatchery.core.TaskForm
 import io.github.dh4618.hatchery.core.TaskInstance
 import io.github.dh4618.hatchery.core.of
 import io.github.dh4618.hatchery.core.settlingDebt
+import io.github.dh4618.hatchery.core.startingQuest
+import io.github.dh4618.hatchery.core.claimingReward
+import io.github.dh4618.hatchery.core.claimingBonus
+import io.github.dh4618.hatchery.core.Quest
 import io.github.dh4618.hatchery.sync.AccountUser
 import io.github.dh4618.hatchery.sync.Accounts
 import io.github.dh4618.hatchery.sync.CloudStore
@@ -191,20 +195,25 @@ class AppModel(
 
     fun refresh() {
         snapshot = Snapshot.of(store.records)
-        settleDebts()
+        settleStars()
     }
 
-    /** A task unticked after its star was spent: the balance stays at zero and the star comes
-     *  off tomorrow's limit instead. Checked on every change rather than on the untick, so it is
-     *  caught however it came about — a goal's page, another device, a backup. Saving it changes
-     *  the store again, and the second look finds nothing owed. Not while the account is still
-     *  arriving: a hatchery read before its ticks would look like stars spent that were never
-     *  earned. */
-    private fun settleDebts() {
+    /** Starting the daily quest (and, on a new account, the baseline), and letting off a task
+     *  from before the quest unticked after its star was spent. Checked on every change rather
+     *  than on the untick, so it is caught however it came about — a goal's page, another
+     *  device, a backup. Saving changes the store again, and the second look finds nothing to
+     *  do. Not while the account is still arriving: a hatchery read before its ticks would start
+     *  from the wrong history. */
+    private fun settleStars() {
         if (!store.isComplete) return
         val w = World(snapshot, today)
-        w.game.settlingDebt(w.total, today)?.let { next -> perform { saveGame(next) } }
+        w.game.startingQuest(snapshot.days, today)?.let { next -> perform { saveGame(next) }; return }
+        w.game.settlingDebt(w.total)?.let { next -> perform { saveGame(next) } }
     }
+
+    /** Whether the account has fully arrived: until it has, a reward that looks waiting may
+     *  only be one whose claim hasn't been read yet. */
+    val isStoreComplete: Boolean get() = store.isComplete
 
     /** Only the store in use redraws the screens: the phone's store still changes while a
      *  sign-in is joining it to the account, and the account's changes before then are not
@@ -230,7 +239,7 @@ class AppModel(
     fun settle() = perform {
         val w = world()
         if (w.game != w.snapshot.game) saveGame(w.game)
-        settleDebts()
+        settleStars()
     }
 
     /** For the demo: what it shows, chosen at launch and not written down. */
@@ -328,9 +337,9 @@ class AppModel(
                 return@perform
             }
         }
-        val earns = !wasDone && w.starsToday.earnsMore
+        // A tick earns no star of its own: it moves the daily quest on, and a milestone it
+        // reaches pops up a reward to collect.
         store.apply { Ledger.setDone(it, !wasDone, taskId, date, nowSeconds(), if (wasDone) null else today) }
-        if (earns && from != null) launchStar(from)
     }
 
     fun skip(repeatId: String, date: DateKey) = perform { store.apply { Ledger.skip(it, repeatId, date) } }
@@ -418,6 +427,27 @@ class AppModel(
     private fun play(move: (Game, Int) -> Game?) = perform {
         val w = world()
         move(w.game, w.total)?.let { saveGame(it) }
+    }
+
+    // ---- the daily quest ----
+
+    /** The daily quest, opened from the star counter. */
+    var showQuest by mutableStateOf(false)
+
+    /** Collect a reward: its stars are thrown from the Collect button to the counter, one after
+     *  another, and the claim is written at once — the counter holds the stars in the air back,
+     *  so the number still goes up as each lands. */
+    fun collect(reward: Quest.Reward, from: Offset?) {
+        val days = snapshot.days
+        play { game, _ -> game.claimingReward(days, today, reward.date, reward.at) }
+        if (from != null) repeat(reward.stars) { launchStar(from, it * 140L) }
+    }
+
+    /** Today's all-done bonus. */
+    fun collectBonus(from: Offset?) {
+        val allDone = World(snapshot, today).allDone
+        play { game, _ -> game.claimingBonus(today, allDone) }
+        if (from != null) repeat(Quest.BONUS_STARS) { launchStar(from, it * 140L) }
     }
 
     fun buyEgg() = play { game, total -> game.buyingEgg(total, newId()) }
@@ -603,7 +633,7 @@ class AppModel(
     private fun readReduceMotion(): Boolean =
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
-    private fun launchStar(from: Offset) {
+    private fun launchStar(from: Offset, delayMs: Long = 0) {
         // The count still goes up; it just arrives without the journey.
         val to = counterCenter ?: return
         if (reduceMotion) return
@@ -611,13 +641,13 @@ class AppModel(
         val density = context.resources.displayMetrics.density
         val spanDp = span / density
         val flight = StarFlight(
-            from, to, clock(),
+            from, to, clock() + delayMs,
             steps = (spanDp / 14).roundToInt().coerceIn(9, 26),
             lift = minOf(130f, 36f + spanDp * 0.24f).roundToInt() * density,
         )
         flights.add(flight)
         scope.launch {
-            delay(StarFlight.DURATION_MS)
+            delay(StarFlight.DURATION_MS + delayMs)
             flights.removeAll { it.id == flight.id }
             landings += 1
         }
