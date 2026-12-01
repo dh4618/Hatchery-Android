@@ -178,15 +178,17 @@ class ParityTests {
         val f = g.furnishing
         return mapOf(
             "stars" to mapOf("earned" to s.earned, "spent" to s.spent, "balance" to s.balance),
-            "collection" to g.collection.map { mapOf("id" to it.id, "species" to it.species, "progress" to it.progress, "isCreature" to it.isCreature, "stage" to it.stage.raw) },
-            "album" to g.album.map { mapOf("species" to it.species, "stages" to it.stages.map { st -> st.raw }) },
+            "collection" to g.collection.map { mapOf("id" to it.id, "species" to it.species, "progress" to it.progress, "isCreature" to it.isCreature, "stage" to it.stage.raw, "tier" to it.tier?.raw) },
+            "album" to g.album.map { mapOf("species" to it.species, "tier" to it.tier.raw, "stages" to it.stages.map { st -> st.raw }) },
             "known" to g.knownSpecies.sorted(),
             "residents" to g.residents.map { mapOf("id" to it.id, "species" to it.species, "stage" to it.stage.raw, "walks" to it.walks, "isActive" to it.isActive, "seed" to it.seed) },
             "room" to mapOf("wallpaper" to f.slots["wallpaper"], "nest" to f.slots["nest"], "carpet" to f.slots["carpet"], "accessories" to f.accessories),
             "face" to g.face?.let { mapOf("species" to it.species, "stage" to it.stage.raw) },
             "eggsLeft" to g.eggsLeft,
+            "eggsWaiting" to g.eggsWaiting(),
+            "eggBlock" to g.eggBlock()?.let(::blockJson),
             "active" to g.activeEntry?.id,
-            "next" to g.activeEntry?.let { Game.nextStage(it.progress) }?.let {
+            "next" to g.activeEntry?.let { Game.nextStage(it.progress, Tier.of(it.species)) }?.let {
                 mapOf("into" to it.into.raw, "from" to it.from, "to" to it.to, "done" to it.done, "need" to it.need)
             },
         )
@@ -221,6 +223,50 @@ class ParityTests {
                 // And it survives being written and read back, in the shape a backup holds.
                 assertEquals(g, Game.read(Json.parse(Json.write(g.toJson()))), "$label: round trip")
             }
+        }
+    }
+
+    private fun blockJson(b: EggBlock): JsonObject =
+        mapOf("reason" to b.reason, "need" to (b as? EggBlock.Rare)?.need)
+
+    private fun nextJson(n: NextStage?): JsonObject? =
+        n?.let { mapOf("into" to it.into.raw, "from" to it.from, "to" to it.to, "done" to it.done, "need" to it.need) }
+
+    @Test
+    fun rarity() {
+        val f = asObject(Fixture.load("rarity"))!!
+        assertEquals(f.long("rareAfterAdults").toInt(), Game.RARE_AFTER_ADULTS)
+        val weights = f.obj("weights")
+        for (tier in Tier.entries) assertEquals((weights[tier.raw] as Number).toInt(), tier.weight, "$tier weight")
+        for (s in f.objects("stages")) {
+            val tier = Tier.named(s.string("tier"))!!
+            assertEquals(norm(s["steps"]), norm(tier.steps), "$tier steps")
+            s.objects("at").forEachIndexed { p, at ->
+                assertEquals(at.string("stage"), Game.stage(p, tier).raw, "$tier at $p: stage")
+                assertEquals(at["grown"], Game.isFullyGrown(p, tier), "$tier at $p: grown")
+                assertEquals(norm(at["next"]), norm(nextJson(Game.nextStage(p, tier))), "$tier at $p: next")
+            }
+        }
+        f.objects("cases").forEachIndexed { n, c ->
+            val t = c.obj("tiers").mapValues { it.value as String }
+            val g = Game.read(c["game"])!!
+            for ((species, tier) in c.obj("tierOf")) assertEquals(tier, Tier.of(species, t).raw, "case $n: tier of $species")
+            val u = g.unlocks(t)
+            assertEquals(norm(c["unlocks"]), norm(mapOf("common" to u.common, "rare" to u.rare, "legendary" to u.legendary, "adults" to u.adults)), "case $n: unlocks")
+            assertEquals(c.strings("pool"), g.eggPool(t), "case $n: pool")
+            assertEquals(c.long("waiting").toInt(), g.eggsWaiting(t), "case $n: waiting")
+            assertEquals(norm(c["block"]), norm(g.eggBlock(t)?.let(::blockJson)), "case $n: block")
+            assertEquals(c["buys"], g.buyingEgg(100, "new", t) != null, "case $n: buys")
+            val picks = (c["picks"] as List<*>).map { (it as Number).toInt() }
+            for (open in c.objects("opens")) {
+                val id = open.string("id")!!
+                val got = picks.map { p -> g.openingEgg(id, p, t)?.eggs?.firstOrNull { it.id == id }?.species ?: "-" }
+                assertEquals(open.strings("species"), got, "case $n: opening $id")
+            }
+            val rows = g.collection(t).map { mapOf("id" to it.id, "tier" to it.tier?.raw, "stage" to it.stage.raw) }
+            assertEquals(norm(c["collection"]), norm(rows), "case $n: collection")
+            val fed = (g.eggs + g.creatures).map { e -> g.feeding(100, e.id, t)?.toJson() }
+            assertEquals(norm(c["fed"]), norm(fed), "case $n: feeding")
         }
     }
 

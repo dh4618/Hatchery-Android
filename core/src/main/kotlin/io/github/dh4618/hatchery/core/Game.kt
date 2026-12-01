@@ -60,10 +60,18 @@ data class Furnishing(
 )
 
 /** One row of the collection: what you own, with its stage worked out. */
-data class Owned(val id: String, val species: String?, val progress: Int, val isCreature: Boolean, val stage: Stage)
+data class Owned(
+    val id: String,
+    val species: String?,
+    val progress: Int,
+    val isCreature: Boolean,
+    val stage: Stage,
+    /** Null for an unopened egg: nobody knows yet. */
+    val tier: Tier? = null,
+)
 
 /** One species in the album, with every stage you have collected a picture of. */
-data class AlbumRow(val species: String, val stages: List<Stage>)
+data class AlbumRow(val species: String, val stages: List<Stage>, val tier: Tier = Tier.COMMON)
 
 /** Someone in the room. Opened eggs sit in the nest; hatched creatures walk. */
 data class Resident(
@@ -138,17 +146,18 @@ data class Game(
 
     // ---- actions ----
 
-    fun buyingEgg(total: Int, id: String): Game? {
-        if (eggs.size >= MAX_EGGS || stars(total).balance < EGG_PRICE) return null
+    /** Only while there is a new pet for the egg to hold (Rarity.kt). */
+    fun buyingEgg(total: Int, id: String, tiers: Map<String, String> = Sprites.tiers): Game? {
+        if (eggs.size >= MAX_EGGS || eggsWaiting(tiers) <= 0 || stars(total).balance < EGG_PRICE) return null
         return copy(spent = spent + EGG_PRICE, eggs = eggs + Entry(id))
     }
 
     /** Rolled once and written down: `pick` is the roll, and the species is stored, never
-     *  re-derived. */
-    fun openingEgg(id: String, pick: Int): Game? {
+     *  re-derived. A pet you don't have, weighted by tier (Rarity.kt). */
+    fun openingEgg(id: String, pick: Int, tiers: Map<String, String> = Sprites.tiers): Game? {
         val i = eggs.indexOfFirst { it.id == id }
         if (i < 0 || eggs[i].species != null) return null
-        val species = Sprites.speciesIds[Math.abs(pick) % Sprites.speciesIds.size]
+        val species = rolled(pick, tiers)
         return copy(eggs = eggs.mapIndexed { j, e -> if (j == i) e.copy(species = species) else e })
     }
 
@@ -162,18 +171,19 @@ data class Game(
 
     /** Feed the one on show (or `id`): one star, one step of growth. The only way anything
      *  grows. */
-    fun feeding(total: Int, id: String? = null): Game? {
+    fun feeding(total: Int, id: String? = null, tiers: Map<String, String> = Sprites.tiers): Game? {
         val target = id?.takeIf { it.isNotEmpty() } ?: activeId ?: return null
         val entry = creatures.firstOrNull { it.id == target } ?: eggs.firstOrNull { it.id == target }
-        if (entry?.species == null || isFullyGrown(entry.progress) || stars(total).balance < FEED_COST) return null
+        if (entry?.species == null || isFullyGrown(entry.progress, Tier.of(entry.species, tiers)) ||
+            stars(total).balance < FEED_COST) return null
         val grow = { e: Entry -> if (e.id == target) e.copy(progress = e.progress + 1) else e }
-        return copy(spent = spent + FEED_COST, eggs = eggs.map(grow), creatures = creatures.map(grow)).settled()
+        return copy(spent = spent + FEED_COST, eggs = eggs.map(grow), creatures = creatures.map(grow)).settled(tiers)
     }
 
-    /** An egg that reaches its first threshold becomes a creature, keeping its id and so its
-     *  place on show. Unchanged when there is nothing to do. */
-    fun settled(): Game {
-        val hatches = { e: Entry -> e.species != null && e.progress >= stageAt[1] }
+    /** An egg that reaches its first threshold — its tier's — becomes a creature, keeping its
+     *  id and so its place on show. Unchanged when there is nothing to do. */
+    fun settled(tiers: Map<String, String> = Sprites.tiers): Game {
+        val hatches = { e: Entry -> e.species != null && e.progress >= Tier.of(e.species, tiers).stageAt[1] }
         val hatched = eggs.filter(hatches)
         if (hatched.isEmpty()) return this
         return copy(eggs = eggs.filterNot(hatches), creatures = creatures + hatched)
@@ -192,14 +202,18 @@ data class Game(
 
     /** Everything, most advanced first; ties keep creatures before eggs, each in the order
      *  you got them. */
-    val collection: List<Owned>
-        get() {
-            val rows = creatures.map { Owned(it.id, it.species, it.progress, true, Stage.EGG) } +
-                eggs.map { Owned(it.id, it.species, it.progress, false, Stage.EGG) }
-            return rows
-                .map { it.copy(stage = if (it.species != null) stage(it.progress) else Stage.EGG) }
-                .stableSorted { a, b -> a.progress > b.progress }
-        }
+    val collection: List<Owned> get() = collection(Sprites.tiers)
+
+    fun collection(tiers: Map<String, String>): List<Owned> {
+        val rows = creatures.map { Owned(it.id, it.species, it.progress, true, Stage.EGG) } +
+            eggs.map { Owned(it.id, it.species, it.progress, false, Stage.EGG) }
+        return rows
+            .map {
+                val tier = if (it.species != null) Tier.of(it.species, tiers) else null
+                it.copy(tier = tier, stage = if (tier != null) stage(it.progress, tier) else Stage.EGG)
+            }
+            .stableSorted { a, b -> a.progress > b.progress }
+    }
 
     /** Which species you can put a name to: one of them has been out of its shell. */
     val knownSpecies: Set<String>
@@ -215,7 +229,7 @@ data class Game(
                 reached[species] = maxOf(reached[species] ?: 0, row.stage.ordinal)
             }
             return Sprites.speciesIds.mapNotNull { species ->
-                reached[species]?.let { AlbumRow(species, Stage.entries.subList(0, it + 1).toList()) }
+                reached[species]?.let { AlbumRow(species, Stage.entries.subList(0, it + 1).toList(), Tier.of(species)) }
             }
         }
 
@@ -304,17 +318,23 @@ data class Game(
         const val FEED_COST = 1
         /** How many stars a day can earn, at most (DailyStars.kt). */
         const val DAILY_STARS = 5
+        /** How many adults it takes before a Rare pet can come out of an egg (Rarity.kt). */
+        const val RARE_AFTER_ADULTS = 2
 
-        fun stage(progress: Int): Stage {
+        // By tier: a Rare pet takes more meals to reach each stage.
+
+        fun stage(progress: Int, tier: Tier = Tier.COMMON): Stage {
+            val stageAt = tier.stageAt
             var i = 0
             while (i + 1 < stageAt.size && progress >= stageAt[i + 1]) i += 1
             return Stage.entries[i]
         }
 
-        fun isFullyGrown(progress: Int): Boolean = progress >= stageAt.last()
+        fun isFullyGrown(progress: Int, tier: Tier = Tier.COMMON): Boolean = progress >= tier.stageAt.last()
 
         /** What the next stage costs and how far along this one is; null once grown. */
-        fun nextStage(progress: Int): NextStage? {
+        fun nextStage(progress: Int, tier: Tier = Tier.COMMON): NextStage? {
+            val stageAt = tier.stageAt
             for (i in 0 until stageAt.size - 1) {
                 if (progress < stageAt[i + 1]) {
                     return NextStage(Stage.entries[i + 1], stageAt[i], stageAt[i + 1], progress - stageAt[i], stageAt[i + 1] - stageAt[i])

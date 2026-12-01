@@ -55,6 +55,9 @@ object Sprites {
      *  also the album's order. */
     val speciesIds = listOf("fox", "frog", "cat", "inky")
 
+    /** Each species' tier, as animations.json names it (Rarity.kt). */
+    val tiers: Map<String, String> get() = CreatureArt.tiers
+
     /** Every creature at every stage. */
     val creatures: Map<String, Map<Stage, Sprite>> get() = CreatureArt.creatures
 
@@ -62,6 +65,8 @@ object Sprites {
     val star: Sprite get() = SpriteGlyphs.star
     /** The same star drawn small, rather than scaled by a fraction. */
     val starSmall: Sprite get() = SpriteGlyphs.starSmall
+    /** One sparkle of a pet's rarity badge. */
+    val sparkle: Sprite get() = SpriteGlyphs.sparkle
     /** "+1", drawn rather than typeset, to ride with a flying star. */
     val plusOne: Sprite get() = SpriteGlyphs.plusOne
 

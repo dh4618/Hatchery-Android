@@ -23,6 +23,23 @@ internal object SpriteGlyphs {
         )
     )
 
+    /** A pet's rarity, as one to three of these: one for Common, two for Rare, three for
+     *  Legendary. A twinkle rather than the star, which already means "a task done". */
+    val sparkle = Sprite(
+        w = 7,
+        h = 7,
+        palette = listOf("currentColor"),
+        rows = listOf(
+            "...0...",
+            "...0...",
+            "..000..",
+            "0000000",
+            "..000..",
+            "...0...",
+            "...0...",
+        )
+    )
+
     /** The same star drawn small, rather than scaled by a fraction. */
     val starSmall = Sprite(
         w = 7,
