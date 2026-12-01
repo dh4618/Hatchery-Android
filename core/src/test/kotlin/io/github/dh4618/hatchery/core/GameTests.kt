@@ -425,19 +425,22 @@ class PlacementTests {
 }
 
 class ArtTests {
-    // Cheap to check, and easy to get wrong when the art is converted between platforms.
+    // Cheap to check, and easy to get wrong when the art is regenerated from the sheets.
     @Test
     fun everySpriteIsWhole() {
         assertEquals(4, Sprites.speciesIds.size)
+        assertEquals(Sprites.speciesIds.toSet(), Sprites.creatures.keys, "a sheet for every species, and no more")
         val hex = Regex("^#[0-9A-F]{6}$")
         for (species in Sprites.speciesIds) {
             for (stage in Stage.entries) {
                 val s = Sprites.sprite(species, stage)
                 val label = "$species/$stage"
-                val frames = listOf(s.rows, s.alt ?: emptyList(), s.happy ?: emptyList())
+                val names = if (stage == Stage.EGG) listOf("idle", "wobble") else listOf("idle", "blink", "pet")
+                assertTrue(names.all { s.frames(it).isNotEmpty() }, "$label: every animation the app shows")
+                val frames = s.animations.values.flatten()
                 assertTrue(s.w == 24 && s.h == 24, "$label: one canvas")
-                assertTrue(frames.all { f -> f.size == s.h && f.all { it.length == s.w } }, "$label: three frames, same shape")
-                assertEquals(3, frames.map { it.joinToString("") }.toSet().size, "$label: three different drawings")
+                assertTrue(frames.all { f -> f.size == s.h && f.all { it.length == s.w } }, "$label: every frame the same shape")
+                assertEquals(frames.size, frames.map { it.joinToString("") }.toSet().size, "$label: no two frames the same")
                 val used = frames.flatten().joinToString("").toSet() - '.'
                 assertTrue(used.all { ch -> Sprites.ALPHABET.indexOf(ch).let { it >= 0 && it < s.palette.size } }, "$label: every palette index resolves")
                 assertTrue(s.palette.all { hex.matches(it) }, "$label: plain hex")

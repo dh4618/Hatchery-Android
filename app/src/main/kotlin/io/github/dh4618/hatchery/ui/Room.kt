@@ -110,7 +110,7 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
         .sortedBy { it.second.layer }
 
     Box(Modifier.fillMaxSize()) {
-        Wallpaper(if (wall != null && !wall.themed) wall.id else model.theme.roomTile, widthPx, sPx, s)
+        Wallpaper(if (wall != null && !wall.themed) wall.id.replace('-', '_') else model.theme.roomTile, widthPx, sPx, s)
         for ((item, piece) in pieces) {
             val x = ((item.at ?: 0.5) * widthPx - piece.w * sPx / 2.0).roundToInt()
             ArtImage(piece.art, piece.w, piece.h, s, Modifier.zIndex(piece.layer.toFloat()).offset { IntOffset(x, piece.y * sPx) })

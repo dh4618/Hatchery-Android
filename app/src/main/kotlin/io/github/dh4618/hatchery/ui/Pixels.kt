@@ -112,20 +112,10 @@ fun ArtImage(name: String, w: Int, h: Int, scale: Dp, modifier: Modifier = Modif
     }
 }
 
-/** The drawable for an art name the catalogue uses. */
+/** The drawable for an art name the catalogue uses (the list is ArtDrawables.kt, made from the
+ *  art itself). A name with no picture shows the plain wall rather than nothing at all. */
 @DrawableRes
-fun art(name: String): Int = when (name) {
-    "nestBack" -> R.drawable.nest_back
-    "nestFront" -> R.drawable.nest_front
-    "carpet" -> R.drawable.carpet
-    "shadow" -> R.drawable.shadow
-    "cushion" -> R.drawable.cushion
-    "heart" -> R.drawable.heart
-    "room-tile-wa-iro" -> R.drawable.room_tile_wa_iro
-    "room-tile-dracula" -> R.drawable.room_tile_dracula
-    "room-tile-swiss" -> R.drawable.room_tile_swiss
-    else -> R.drawable.room_tile_rose_pine_dawn
-}
+fun art(name: String): Int = artDrawable(name) ?: R.drawable.room_tile_rose_pine_dawn
 
 /** How big one pixel of art can be drawn so that `base` of them fit in `box`: a whole number
  *  of the screen's own pixels, at least one, so every art pixel is the same size. */
