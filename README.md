@@ -67,8 +67,9 @@ Only where Android does a thing its own way:
 - **Sign in with Apple** opens in a browser tab, which Firebase runs: Apple has no sign-in
   of its own on Android. It needs a little more setting up than on iOS (below).
 - **Deleting an account** signed in with Apple deletes the account and everything in it, as
-  on iOS, but does not also revoke the app's Sign in with Apple at Apple — the person can do
-  that in their Apple ID settings. Google Play doesn't ask for it; the App Store does.
+  on iOS, but does not also revoke the app's Sign in with Apple at Apple. The app says so
+  when it's done, and that the person can remove it in their Apple Account settings. Google
+  Play doesn't ask for it; the App Store does.
 - **Exporting a backup** offers *Copy text* and *Download file* (the system's file picker),
   where iOS has a share sheet.
 - Dates and times are picked with Android's own pickers, and the tab bar uses Material
@@ -208,9 +209,19 @@ rules and Google sign-in are already done; the Android app only needs adding to 
 Then sign in on two devices with the same account.
 
 Before release, the Play Console's **Data safety** form needs to say what is collected: the
-email address Google or Apple shares, and the tasks and pets themselves, linked to the
-account and used only to run the app. Play also needs a privacy policy link, and a way to
-delete the account — that is in Settings, and it removes everything in the account.
+email address Google or Apple shares, or that the person signs up with, and the tasks and
+pets themselves, linked to the account and used only to run the app. Play also needs:
+
+- **A privacy policy link.** One policy covers both apps; it lives in the iOS repository
+  ([`docs/privacy.md`](https://github.com/dh4618/Hatchery-iOS/blob/main/docs/privacy.md))
+  and is published at <https://dh4618.github.io/Hatchery-iOS/privacy/>.
+- **A way to delete the account in the app** — that is in Settings, and it removes
+  everything in the account.
+- **A web page for asking for deletion without the app** — the policy's
+  [*Deleting your account*](https://dh4618.github.io/Hatchery-iOS/privacy/#delete-account).
+  It promises deletion within 30 days, done by hand in the Firebase console: the user under
+  **Authentication → Users**, and their data under `users/{their id}` in **Firestore
+  Database**.
 
 ## The core
 

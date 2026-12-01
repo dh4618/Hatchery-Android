@@ -132,9 +132,13 @@ class Accounts private constructor(private val context: Context) {
     /** Deletes the account and everything in it. The person signs in once more first: an
      *  account can only be deleted soon after signing in. An account with only an email and a
      *  password does that with `password`, which the screen asks for. `deleteData` runs in
-     *  between, while the account can still reach its own records. */
-    suspend fun deleteAccount(activity: Activity, password: String?, deleteData: suspend () -> Unit) {
-        val user = auth.currentUser ?: return
+     *  between, while the account can still reach its own records.
+     *
+     *  Returns true when the account used Sign in with Apple, which stays connected at Apple:
+     *  unlike the iOS app, this one cannot revoke it, so the person is told where to remove
+     *  it themselves. */
+    suspend fun deleteAccount(activity: Activity, password: String?, deleteData: suspend () -> Unit): Boolean {
+        val user = auth.currentUser ?: return false
         val providers = user.providerData.map { it.providerId }
         val email = user.email
         if ("apple.com" in providers) {
@@ -147,6 +151,7 @@ class Accounts private constructor(private val context: Context) {
         deleteData()
         auth.currentUser?.delete()?.await()
         signOut(activity)
+        return "apple.com" in providers
     }
 
     companion object {

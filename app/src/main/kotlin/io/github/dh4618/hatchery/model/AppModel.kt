@@ -559,7 +559,8 @@ class AppModel(
                 accountBusy = true
                 scope.launch {
                     try {
-                        accounts.deleteAccount(activity, password) { cloud.deleteEverything() }
+                        val appleStillConnected = accounts.deleteAccount(activity, password) { cloud.deleteEverything() }
+                        accountNotice = lang.t(if (appleStillConnected) "account.deletedApple" else "account.deleted")
                     } catch (e: Exception) {
                         report(e)
                     }
