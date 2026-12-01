@@ -35,18 +35,21 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.dh4618.hatchery.core.Game
 import io.github.dh4618.hatchery.core.Seeds
 import io.github.dh4618.hatchery.core.Sprites
 import io.github.dh4618.hatchery.core.Stage
+import io.github.dh4618.hatchery.core.Tier
 import io.github.dh4618.hatchery.model.LocalWorld
 import kotlinx.coroutines.delay
 
@@ -106,8 +109,9 @@ private fun FeedingCard() {
         EmptyNote(lang.t("game.nothingRaising"))
         return
     }
-    val stage = Game.stage(active.progress)
-    val step = Game.nextStage(active.progress)
+    val tier = Tier.of(species)
+    val stage = Game.stage(active.progress, tier)
+    val step = Game.nextStage(active.progress, tier)
     val balance = world.balance
     val canFeed = step != null && balance >= Game.FEED_COST
     val now by rememberClock()
@@ -115,7 +119,10 @@ private fun FeedingCard() {
     Row(Modifier.fillMaxWidth().card(p), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         PetSprite(Sprites.sprite(species, stage), 96.dp, Seeds.fromId(active.id), stage == Stage.EGG, now, modifier = Modifier.semantics { contentDescription = name })
         Column(Modifier.weight(1f)) {
-            Text(name, style = p.ui(15, FontWeight.SemiBold))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(name, style = p.ui(15, FontWeight.SemiBold))
+                TierBadge(tier, 14.dp)
+            }
             Text(lang.t("stage.${stage.raw}"), Modifier.padding(top = 1.dp), style = p.ui(12).copy(color = p.accentColor))
             if (step != null) {
                 Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(p.lineColor)) {
@@ -162,14 +169,16 @@ private fun CollectionGrid() {
                                 .clickable(role = Role.RadioButton) { model.select(row.id) }
                                 .semantics {
                                     selected = on
-                                    contentDescription = "${world.creatureName(species, lang)} · ${lang.t("stage.${row.stage.raw}")}"
+                                    contentDescription = "${world.creatureName(species, lang)} · ${lang.t("tier.${(row.tier ?: Tier.COMMON).raw}")} · ${lang.t("stage.${row.stage.raw}")}"
                                 }
                                 .padding(vertical = 12.dp, horizontal = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             PixelImage(Sprites.sprite(species, row.stage), 72.dp, fit = PixelFit.CANVAS)
-                            if (Game.isFullyGrown(row.progress)) Text(lang.t("game.fullyGrown"), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
+                            // Rarity shows as soon as the egg is opened, before the name does.
+                            row.tier?.let { TierBadge(it) }
+                            if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON)) Text(lang.t("game.fullyGrown"), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
                         }
                     } else {
                         // Holds the Open button, so it is a plain card: a button inside a button
@@ -209,7 +218,10 @@ private fun AlbumList() {
     Hint(lang.t(if (game.icon != null) "game.pinHint" else "game.following"))
     for (row in album) {
         Column(Modifier.fillMaxWidth().hairline(p).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(world.creatureName(row.species, lang), style = p.ui(12, FontWeight.SemiBold).copy(color = p.mutedColor))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(world.creatureName(row.species, lang), style = p.ui(12, FontWeight.SemiBold).copy(color = p.mutedColor))
+                TierBadge(row.tier, 14.dp)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (stage in row.stages) {
                     val pinned = game.isPinned(row.species, stage)
@@ -267,7 +279,29 @@ private fun TadaView(tada: Tada, close: () -> Unit) {
         val (wordScale, wordAlpha) = word(e)
         Text(lang.t("game.tada"), Modifier.padding(top = 12.dp).scale(wordScale).alpha(wordAlpha), style = p.display(30).copy(color = p.accentColor))
         Text(name, Modifier.padding(top = 2.dp), style = p.ui(16, FontWeight.SemiBold))
+        TierBadge(Tier.of(tada.species), 14.dp, withName = true, modifier = Modifier.padding(top = 4.dp))
         Text(stageName, Modifier.padding(top = 1.dp), style = p.ui(13).copy(color = p.mutedColor))
+    }
+}
+
+/** A pet's rarity: one sparkle for Common, two for Rare, three for Legendary. Common is quiet,
+ *  in the muted ink; the rarer ones take the accent. The word is what a screen reader hears,
+ *  and `withName` writes it out too, for the hatch card. */
+@Composable
+fun TierBadge(tier: Tier, size: Dp = 7.dp, withName: Boolean = false, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val word = lang.t("tier.${tier.raw}")
+    val tint = if (tier == Tier.COMMON) p.muted else p.accent
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = word },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        repeat(tier.sparkles) { PixelImage(Sprites.sparkle, size, tint = tint) }
+        if (withName) {
+            Text(word, Modifier.padding(start = 3.dp), style = p.ui(12, FontWeight.SemiBold).copy(color = if (tier == Tier.COMMON) p.mutedColor else p.accentColor))
+        }
     }
 }
 

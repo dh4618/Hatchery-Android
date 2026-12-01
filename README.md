@@ -48,6 +48,15 @@ by the parity cases, as the iOS app's are. The words, both languages, the
 four themes and the pixel art are the iOS app's, key for key and pixel for pixel. A backup
 file from one app restores in the other.
 
+Every pet is **Common, Rare or Legendary**, shown as one to three sparkles in the
+collection, the album, the feeding card and on hatch. The tier is set beside the drawings, in
+the iOS repository's `art/creatures/animations.json`, and generated into `CreatureArt.kt`;
+all four pets are Common for now. Rarer pets are earned: an egg only ever holds a pet you
+don't have yet, Rare pets join the draw once two pets are adults and Legendary ones once a
+Rare pet is, and within that each pet is weighted 6 / 3 / 1 on its own. So the store sells an
+egg only while there is a new pet for it, and otherwise says what to do to find more. The
+rules are in `Rarity.kt`, held to the web app's by the parity cases.
+
 <table>
   <tr>
     <td><img src="docs/screenshots/day.png" width="200" alt="The Day tab"></td>
@@ -267,4 +276,6 @@ on purpose — the real egg price, say — fails here and on iOS, and the fixtur
 change together.
 
 The prices and growth steps are still the testing values (`Game.kt`, `Items.kt`): an egg for
-one star, one step per stage, so the whole loop can be walked in a few taps.
+one star, one step per stage for every tier (`Tier` in `Rarity.kt`), so the whole loop can be
+walked in a few taps. The real steps are Common `[5, 10, 15]`, Rare `[8, 15, 22]` and
+Legendary `[10, 20, 30]`.

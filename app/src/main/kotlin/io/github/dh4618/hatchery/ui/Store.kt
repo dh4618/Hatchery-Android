@@ -19,10 +19,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.dh4618.hatchery.core.Catalogue
+import io.github.dh4618.hatchery.core.EggBlock
 import io.github.dh4618.hatchery.core.Game
 import io.github.dh4618.hatchery.core.Item
 import io.github.dh4618.hatchery.core.Room
 import io.github.dh4618.hatchery.core.Sprites
+import io.github.dh4618.hatchery.core.eggBlock
 import io.github.dh4618.hatchery.model.LocalWorld
 
 /** What stars are for. The balance is shown large at the top: this is the page where the
@@ -38,6 +40,8 @@ fun StorePage() {
     val lang = LocalLang.current
     val balance = world.balance
     val spaces = world.game.eggsLeft
+    // An egg is only sold while there is a new pet for it to hold.
+    val block = world.game.eggBlock()
     TabScaffold {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 2.dp, bottom = 30.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -58,13 +62,16 @@ fun StorePage() {
                     // working feels like a fault.
                     Text(lang.t("game.eggSpaces", mapOf("n" to "$spaces", "max" to "${Game.MAX_EGGS}")), style = p.ui(12).copy(color = p.mutedColor))
                 }
-                FilledButton({ model.buyEgg() }, enabled = spaces > 0 && balance >= Game.EGG_PRICE) {
+                FilledButton({ model.buyEgg() }, enabled = block == null && spaces > 0 && balance >= Game.EGG_PRICE) {
                     StarPrice(Game.EGG_PRICE, p.onAccentColor, tint = p.onAccent)
                 }
             }
-            // Two reasons the button can be off, and they want different words. Full comes
-            // first: stars will not help.
-            if (spaces == 0) {
+            // Three reasons the button can be off, and they want different words: no new pet
+            // for an egg to hold, a full shelf, or too few stars — in that order, since neither
+            // room nor stars help the first. It says how to find more.
+            if (block != null) {
+                Hint(blockText(block, lang), Modifier.padding(top = 6.dp))
+            } else if (spaces == 0) {
                 Hint(lang.t("game.eggsFull", mapOf("max" to "${Game.MAX_EGGS}")), Modifier.padding(top = 6.dp))
             } else if (balance < Game.EGG_PRICE) {
                 Hint(lang.t("game.needMore", Game.EGG_PRICE - balance), Modifier.padding(top = 6.dp))
@@ -117,4 +124,11 @@ private fun Thumb(item: Item) {
         val piece = item.pieces.firstOrNull() ?: return
         ArtImage(piece.art, piece.w, piece.h, wholeScale(56.dp, maxOf(piece.w, piece.h)))
     }
+}
+
+private fun blockText(block: EggBlock, lang: Lang): String = when (block) {
+    EggBlock.Held -> lang.t("game.eggHeld")
+    is EggBlock.Rare -> if (block.need == 1) lang.t("game.eggRareOne") else lang.t("game.eggRare", block.need)
+    EggBlock.Legendary -> lang.t("game.eggLegendary")
+    EggBlock.All -> lang.t("game.eggAll")
 }
