@@ -3,8 +3,8 @@ package io.github.dh4618.hatchery.core
 // Pixel art as data: a palette plus one string per row, where a character indexes the
 // palette and "." is transparent, in frames that all share that one palette.
 //
-// A creature's frames come in named animations, laid out as its sheet in the iOS
-// repository's art/creatures lays them out (art/creatures/animations.json lists them):
+// A creature's frames come in named animations, each drawn as a file of its own in the iOS
+// repository's art/creatures — fox/adult/fox_adult_blink.png — that animations.json lists:
 //
 //   egg       idle     still
 //             wobble   nudged a pixel one way, then the other
@@ -51,7 +51,8 @@ object Sprites {
     /** The characters a row may use, each naming its index in the palette. */
     const val ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"
 
-    /** In sprite-sheet order, which is also the album's order. */
+    /** In the order the iOS repository's art/creatures/animations.json lists them, which is
+     *  also the album's order. */
     val speciesIds = listOf("fox", "frog", "cat", "inky")
 
     /** Every creature at every stage. */

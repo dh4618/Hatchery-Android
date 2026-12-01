@@ -101,10 +101,10 @@ changes, and change things only through `AppModel`.
 ### The art
 
 The drawings are kept once, for both apps, in the iOS repository's
-[`art/`](https://github.com/dh4618/Hatchery-iOS/tree/main/art): a PNG sheet per creature per
-stage — a row per animation, a 24×24 cell per frame — and the room's pictures and the
-heart. Its `scripts/make-sprites.py` writes this app's copy, so these are generated, never
-edited by hand:
+[`art/`](https://github.com/dh4618/Hatchery-iOS/tree/main/art): for each creature, a folder
+per stage with a PNG per animation — its frames side by side, 24×24 each — and the room's
+pictures and the heart. Its `scripts/make-sprites.py` writes this app's copy, so these are
+generated, never edited by hand:
 
 - `core/.../CreatureArt.kt` — the creatures, as data
 - `app/src/main/res/drawable-nodpi/` — the pictures

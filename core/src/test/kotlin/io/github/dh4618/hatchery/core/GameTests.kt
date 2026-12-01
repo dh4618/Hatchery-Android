@@ -425,11 +425,11 @@ class PlacementTests {
 }
 
 class ArtTests {
-    // Cheap to check, and easy to get wrong when the art is regenerated from the sheets.
+    // Cheap to check, and easy to get wrong when the art is regenerated from the drawings.
     @Test
     fun everySpriteIsWhole() {
         assertEquals(4, Sprites.speciesIds.size)
-        assertEquals(Sprites.speciesIds.toSet(), Sprites.creatures.keys, "a sheet for every species, and no more")
+        assertEquals(Sprites.speciesIds.toSet(), Sprites.creatures.keys, "drawings for every species, and no more")
         val hex = Regex("^#[0-9A-F]{6}$")
         for (species in Sprites.speciesIds) {
             for (stage in Stage.entries) {
