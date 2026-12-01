@@ -95,6 +95,11 @@ data class Game(
     /** Only in saves written while growth still came from completing tasks; its presence is
      *  how `migrated` tells an old save from a new one. */
     val activeFrom: Int? = null,
+    /** The daily limit's ledger (DailyStars.kt): stars owed, by the day they start being taken
+     *  off the limit, and how many stars those debts stood in for. Written only once there is
+     *  something in them, so a save that never owed a star is written as before. */
+    val debts: Map<DateKey, Int> = emptyMap(),
+    val forgiven: Int = 0,
 ) {
     /** Written in the shape it is read in, so a save round-trips exactly. */
     fun toJson(): JsonObject = buildMap {
@@ -107,15 +112,19 @@ data class Game(
         put("owned", owned)
         put("room", room)
         activeFrom?.let { put("activeFrom", it) }
+        if (debts.isNotEmpty()) put("debts", debts)
+        if (forgiven > 0) put("forgiven", forgiven)
     }
 
     // ---- stars ----
 
-    /** Derived, never banked: anything recomputable from the log is not state. Until the
-     *  baseline is set there is nothing to earn above. */
+    /** Derived, never banked: anything recomputable from the log is not state. `total` is what
+     *  the ticks have earned (`DailyStars.counted`); until the baseline is set there is nothing
+     *  to earn above. `forgiven` is what was let off when an untick had no star to take back —
+     *  paid for by the limit on a coming day (`settlingDebt`). */
     fun stars(total: Int): Stars {
         val earned = maxOf(0, total - (baseline ?: total))
-        return Stars(earned, spent, maxOf(0, earned - spent))
+        return Stars(earned, spent, maxOf(0, earned - spent + forgiven))
     }
 
     val activeEntry: Entry?
@@ -293,6 +302,8 @@ data class Game(
         val stageAt: List<Int> = stageSteps.runningFold(0) { a, b -> a + b }
         /** What one meal costs. A star buys a step of growth. */
         const val FEED_COST = 1
+        /** How many stars a day can earn, at most (DailyStars.kt). */
+        const val DAILY_STARS = 5
 
         fun stage(progress: Int): Stage {
             var i = 0
@@ -327,6 +338,10 @@ data class Game(
                 owned = o.lossy("owned") { it as? String } ?: emptyList(),
                 room = asObject(o["room"])?.let { r -> r.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap() } ?: emptyMap(),
                 activeFrom = o.int("activeFrom"),
+                debts = asObject(o["debts"])
+                    ?.mapNotNull { (d, n) -> wholeNumber(n)?.takeIf { it > 0 && DATE_KEY.matches(d) }?.let { d to it } }
+                    ?.toMap() ?: emptyMap(),
+                forgiven = maxOf(0, o.int("forgiven") ?: 0),
             )
         }
     }

@@ -235,4 +235,29 @@ class ParityTests {
             assertEquals(norm(c["head"]), norm(mapOf("x" to head.x, "y" to head.y)), "$label head")
         }
     }
+
+    @Test
+    fun theDailyStarLimit() {
+        for ((n, c) in Fixture.list("stars").withIndex()) {
+            val today = c.string("today")!!
+            val days = Day.readLog(c["days"])
+            val game = Game.read(c["game"])!!
+            val counts = DailyStars.counts(days)
+            assertEquals(norm(c["counts"]), norm(mapOf("untimed" to counts.untimed, "byDay" to counts.byDay)), "case $n: counts")
+            val total = DailyStars.counted(days, game, today)
+            assertEquals(wholeNumber(c["total"]), total, "case $n: counted")
+            val t = DailyStars.today(days, game, today)
+            assertEquals(
+                norm(c["today_"]),
+                norm(mapOf("earned" to t.earned, "ticked" to t.ticked, "limit" to t.limit, "max" to t.max,
+                    "takenBack" to t.takenBack, "tomorrowLimit" to t.tomorrowLimit)),
+                "case $n: today",
+            )
+            for ((date, limit) in asObject(c["limits"])!!) assertEquals(wholeNumber(limit), game.dailyLimit(date), "case $n: limit on $date")
+            val stars = game.stars(total)
+            assertEquals(norm(c["stars"]), norm(mapOf("earned" to stars.earned, "spent" to stars.spent, "balance" to stars.balance)), "case $n: stars")
+            val settled = game.settlingDebt(total, today)
+            assertEquals(norm(c["settled"]), norm(settled?.let { mapOf("debts" to it.debts, "forgiven" to it.forgiven) }), "case $n: settled")
+        }
+    }
 }

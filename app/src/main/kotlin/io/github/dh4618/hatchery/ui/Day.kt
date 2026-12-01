@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SubdirectoryArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -38,13 +37,14 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.SubdirectoryArrowRight
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -69,11 +71,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import io.github.dh4618.hatchery.core.DailyStars
 import io.github.dh4618.hatchery.core.DateKey
 import io.github.dh4618.hatchery.core.Dates
 import io.github.dh4618.hatchery.core.DayView
 import io.github.dh4618.hatchery.core.GoalFilter
 import io.github.dh4618.hatchery.core.Goals
+import io.github.dh4618.hatchery.core.Sprites
 import io.github.dh4618.hatchery.core.Streak
 import io.github.dh4618.hatchery.core.TaskInstance
 import io.github.dh4618.hatchery.model.LocalWorld
@@ -104,6 +108,7 @@ fun DayPage() {
                     WeekStrip(date)
                     ProgressSummary(view.done, view.tasks.size, filterName, Modifier.padding(top = 14.dp))
                     if (date == world.today && world.streak.current > 0) StreakLine(world.streak, Modifier.padding(top = 10.dp))
+                    StarsTodayLine(world.starsToday, Modifier.padding(top = 8.dp))
                     DayBody(view, date)
                 }
             }
@@ -271,6 +276,40 @@ private fun StreakLine(streak: Streak, modifier: Modifier = Modifier) {
         Icon(Icons.Filled.LocalFireDepartment, null, tint = p.accentColor, modifier = Modifier.size(14.dp).alpha(if (streak.includesToday) 1f else 0.6f))
         Text(lang.t("streak.days", streak.current), style = p.ui(12, FontWeight.Medium).copy(color = p.accentColor))
         if (!streak.includesToday) Text("· " + lang.t("streak.keepGoing"), style = p.ui(12).copy(color = p.mutedColor))
+    }
+}
+
+/** Today's stars against today's limit: a slot per star a day can earn — filled as they are
+ *  earned, open while there are more to earn, struck through when one is taken back for a task
+ *  unticked after its star was spent. On every day you look at, not only today's, because
+ *  ticking last week's tasks still earns today's stars. */
+@Composable
+private fun StarsTodayLine(today: DailyStars.Today, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val notes = buildList {
+        if (today.takenBack > 0) add(lang.t("stars.takenToday", today.takenBack))
+        else if (today.isFull) add(lang.t("stars.full"))
+        if (today.tomorrowLimit < today.max) add(lang.t("stars.takenTomorrow", today.max - today.tomorrowLimit))
+    }
+    val count = lang.t("stars.today", mapOf("n" to today.earned.toString(), "max" to today.limit.toString()))
+    Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                repeat(today.max) { i ->
+                    when {
+                        i < today.earned -> PixelImage(Sprites.starSmall, 12.dp, tint = p.accent)
+                        i < today.limit -> PixelImage(Sprites.starSmall, 12.dp, Modifier.alpha(0.45f), tint = p.muted)
+                        else -> Box(contentAlignment = Alignment.Center) {
+                            PixelImage(Sprites.starSmall, 12.dp, Modifier.alpha(0.25f), tint = p.muted)
+                            Box(Modifier.size(14.dp, 2.dp).rotate(-35f).background(p.mutedColor))
+                        }
+                    }
+                }
+            }
+            Text(count, style = p.ui(12, FontWeight.Medium).copy(color = if (today.isFull) p.accentColor else p.inkColor))
+        }
+        for (note in notes) Text(note, style = p.ui(12).copy(color = p.mutedColor))
     }
 }
 

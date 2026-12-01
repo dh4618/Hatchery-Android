@@ -9,7 +9,7 @@ show the same tasks and the same pets.
 
 | | What | State |
 |---|---|---|
-| 1 | The rules, ported from the iOS app, held to the same parity fixtures | **done** — `core/`, 101 tests |
+| 1 | The rules, ported from the iOS app, held to the same parity fixtures | **done** — `core/`, 114 tests |
 | 2 | Every screen: the day, the task form, goals, Settings, Progress, the store, the pet room, themes and Chinese | **done** — `app/` |
 | 3 | Accounts and sync: Google, Apple or email, the same Firestore data as the iOS app | **done** in code — needs the Android app added to your Firebase project, below |
 | 4 | Google Play: signing key, store listing, privacy details | next |
@@ -19,7 +19,7 @@ show the same tasks and the same pets.
 Everything the iOS app has:
 
 - **Day** — goal filters with their counts, the date (tap it for a month calendar), the week
-  strip with a progress ring per day, the day's progress and streak, and the tasks in
+  strip with a progress ring per day, the day's progress, streak and stars, and the tasks in
   sections: timed first, then a group per goal, then the rest. Each task has a menu: edit,
   and skip today or stop repeating for a repeat, or delete. The + adds a task.
 - **The task form** — once or repeating; weekly on chosen days or monthly on chosen dates
@@ -40,7 +40,11 @@ Everything the iOS app has:
   collection, and the album, where you pin a picture as the app's face. A ta-da when
   something grows.
 
-Ticking a task flies a star to the counter in the header. The words, both languages, the
+Ticking a task flies a star to the counter in the header — **at most five a day**, counted by
+the day you tick, not the day the task is on, and the Day page shows where today stands.
+Unticking a task whose star you have already spent doesn't take the balance below zero: the
+star comes off tomorrow's five instead. The rules are in `DailyStars.kt`, held to the web app's
+by the parity cases, as the iOS app's are. The words, both languages, the
 four themes and the pixel art are the iOS app's, key for key and pixel for pixel. A backup
 file from one app restores in the other.
 
@@ -153,7 +157,7 @@ See `model/Demo.kt`.
 ### Tests and screenshots
 
 ```
-./gradlew :core:test                  the rules: 101 tests, parity with the iOS app
+./gradlew :core:test                  the rules: 114 tests, parity with the iOS app
 ./gradlew :app:testDebugUnitTest      the app model, and the screens drawn
 ./gradlew :app:verifyRoborazziDebug   the same, and each screen compared with docs/screenshots
 ./gradlew :app:recordRoborazziDebug   the screens drawn afresh into docs/screenshots

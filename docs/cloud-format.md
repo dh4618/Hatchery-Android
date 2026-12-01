@@ -21,9 +21,9 @@ Firestore timestamps or references. Times are seconds since 1970 as numbers. Dat
 | `repeats` | the repeat's id | `id`, `name`, `time` (`"HH:mm"`), `goalId`, `freq` (`"weekly"`, `"monthly"`, or absent for weekly), `days` (weekdays, 0 = Sunday), `monthDays`, `createdDate`, `endDate`, **`position`** |
 | `presets` | the preset's id | `id`, `name`, `time`, `goalId`, `carryOver`, **`position`** |
 | `tasks` | the task's id | `id`, `name`, `time`, `goalId`, `carryOver`, **`date`** (the day it is stored on), **`position`** (its order on that day) |
-| `ticks` | `{date}_{taskId}` | `date`, `taskId`, `done`, `at` |
+| `ticks` | `{date}_{taskId}` | `date`, `taskId`, `done`, `at`, and **`on`** — the day the tick was made, for a tick (`done: true`) made since the daily limit |
 | `skips` | `{date}_{repeatId}` | `date`, `repeatId` |
-| `games` | the device's id | the hatchery — `baseline`, `spent`, `eggs`, `creatures`, `activeId`, `icon`, `owned`, `room` — and `at` |
+| `games` | the device's id | the hatchery — `baseline`, `spent`, `eggs`, `creatures`, `activeId`, `icon`, `owned`, `room`, and once anything is owed **`debts`** (`{date: stars}`) and **`forgiven`** — and `at` |
 
 Empty optional fields are left out of goals, repeats, presets and tasks; the hatchery
 writes them as null. Readers must be forgiving: a field of the wrong
@@ -36,11 +36,17 @@ rest because of one.
   position in its list (for tasks: on its day).
 - **Ticks** say the latest word on whether a task was done on a day; unticking writes
   `done: false` rather than deleting. Stars count ticks with `done: true`.
+- **The daily limit.** A day earns at most five stars, counted by a tick's `on` — the day it
+  was ticked, not the day it is on — and a tick with no `on`, saved before the limit, counts
+  with no limit. Write `on` (today) with every tick, and none with an untick. A task
+  unticked after its star was spent leaves the balance at zero and owes the star from
+  tomorrow: `debts[tomorrow] += 1` and `forgiven += 1`, carried on past tomorrow if more
+  than five are owed. The rules are `DailyStars` in the core, held to the web app's.
 - **Deleting a task** deletes its document and its tick on the day it is stored on.
 - **The hatchery** is one document per device. A device writes only its own, built on the
   merge of all of them; readers merge every copy with `Game.merging`: every egg and
-  creature at its furthest progress, the most spent, the earliest baseline, everything
-  owned, and the choices (which pet is on show, the pinned icon, the room) from the copy
+  creature at its furthest progress, the most spent, the earliest baseline, the most owed
+  on each day and the most forgiven, everything owned, and the choices (which pet is on show, the pinned icon, the room) from the copy
   with the latest `at`.
 - **First sign-in on a used device.** Its records are added to the account only where the
   account has none with that id or key, and its hatchery is combined with the account's by

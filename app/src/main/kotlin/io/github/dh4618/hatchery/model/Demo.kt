@@ -103,7 +103,8 @@ object Demo {
         for ((task, date) in tasks) store.apply { Ledger.saveTask(it, task, date) }
 
         // Nine days in a row of something done, and today under way.
-        val done = { id: String, date: String -> store.apply { Ledger.setDone(it, true, id, date, at) } }
+        // Each ticked on its own day, as someone keeping up would have.
+        val done = { id: String, date: String -> store.apply { Ledger.setDone(it, true, id, date, at, date) } }
         for (n in -9..-1) {
             val date = day(n)
             done("r-water", date)

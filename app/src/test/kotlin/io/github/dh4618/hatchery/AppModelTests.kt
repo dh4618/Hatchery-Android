@@ -159,4 +159,35 @@ class AppModelTests {
         assertEquals(Dates.addDays(today, 1), m.today)
         assertEquals(m.today, m.selectedDate)
     }
+
+    // The daily limit through the model: ticks remember today, a sixth earns nothing, and an
+    // untick with nothing to give back owes tomorrow rather than going below zero.
+    @Test
+    fun aDayEarnsFiveAndAnUntickWithNothingLeftOwesTomorrow() {
+        val store = LocalStore(file)
+        val m = model(store)
+        repeat(7) { i -> assertTrue(m.save(TaskForm.adding(date = today, today = today).copy(name = "Task $i"))) }
+        val ids = world(m).log.tasksOn(today).map { it.id }
+        for (id in ids) m.toggle(id, today)
+        assertEquals(today, world(m).snapshot.days.getValue(today).tickedOn[ids[0]], "a tick remembers the day it was made")
+        assertEquals(5, world(m).balance, "seven ticks, five stars")
+        val t = world(m).starsToday
+        assertTrue(t.ticked == 7 && t.earned == 5 && t.isFull)
+
+        // Spend all five, then untick down to four: the first two cost nothing (still five
+        // earned), the third would take a star that has gone.
+        store.apply { Ledger.saveGame(it, world(m).game.copy(spent = 5), m.deviceId, 1e12) }
+        assertEquals(0, world(m).balance)
+        m.toggle(ids[6], today)
+        m.toggle(ids[5], today)
+        assertEquals(0, world(m).balance)
+        assertTrue(world(m).game.debts.isEmpty(), "nothing owed while today still has its five")
+        m.toggle(ids[4], today)
+        assertEquals(0, world(m).balance, "not below zero")
+        assertEquals(mapOf("2026-11-19" to 1), world(m).game.debts, "owed from tomorrow")
+        assertEquals(4, world(m).starsToday.tomorrowLimit)
+
+        // And it is still owed when the app comes back.
+        assertEquals(mapOf("2026-11-19" to 1), world(model()).game.debts)
+    }
 }

@@ -22,8 +22,10 @@ data class Positioned<T>(val value: T, val position: Double)
 /** A task stored on a day. */
 data class StoredTask(val task: OneOffTask, val date: DateKey, val position: Double)
 
-/** Whether a task was ticked on a day, and when that was last said. */
-data class Tick(val date: DateKey, val taskId: String, val done: Boolean, val at: Double)
+/** Whether a task was ticked on a day, and when that was last said. `on` is the day the tick
+ *  was made — today, when it was ticked — which is the day its star counts toward under the
+ *  daily limit; none for an untick, or a tick saved before the limit. */
+data class Tick(val date: DateKey, val taskId: String, val done: Boolean, val at: Double, val on: DateKey? = null)
 
 /** A repeat skipped on one day. */
 data class Skip(val date: DateKey, val repeatId: String)
@@ -62,7 +64,12 @@ class Snapshot(
             if (seen != null && (seen.at > tick.at || (seen.at == tick.at && seen.done))) continue
             latest[key] = tick
         }
-        for (tick in latest.values) completed.getOrPut(tick.date) { LinkedHashMap() }[tick.taskId] = tick.done
+        val tickedOn = HashMap<DateKey, MutableMap<String, DateKey>>()
+        for (tick in latest.values) {
+            completed.getOrPut(tick.date) { LinkedHashMap() }[tick.taskId] = tick.done
+            val on = tick.on
+            if (tick.done && !on.isNullOrEmpty()) tickedOn.getOrPut(tick.date) { LinkedHashMap() }[tick.taskId] = on
+        }
         for (skip in skips) {
             val list = removed.getOrPut(skip.date) { ArrayList() }
             if (skip.repeatId !in list) list.add(skip.repeatId)
@@ -73,6 +80,7 @@ class Snapshot(
                 oneOff[date]?.toList() ?: emptyList(),
                 completed[date]?.toMap() ?: emptyMap(),
                 removed[date]?.sorted() ?: emptyList(),
+                tickedOn[date]?.toMap() ?: emptyMap(),
             )
         }
         days = out
@@ -144,6 +152,12 @@ fun Game.Companion.merging(copies: List<SavedGame>): Game {
         eggs = order.filter { it !in creature }.map { merged.getValue(it) },
         spent = copies.maxOf { it.game.spent },
         baseline = copies.mapNotNull { it.game.baseline }.minOrNull(),
+        // Two devices noticing the same untick owe for it once: the most any copy says.
+        debts = copies.fold(HashMap<DateKey, Int>()) { all, copy ->
+            copy.game.debts.forEach { (d, n) -> all[d] = maxOf(all[d] ?: 0, n) }
+            all
+        }.toSortedMap().toMap(),
+        forgiven = copies.maxOf { it.game.forgiven },
         owned = owned,
         activeFrom = null,
     ).settled()

@@ -17,6 +17,7 @@ import io.github.dh4618.hatchery.core.Sprite
 import io.github.dh4618.hatchery.core.Sprites
 import io.github.dh4618.hatchery.core.Streak
 import io.github.dh4618.hatchery.core.TaskLog
+import io.github.dh4618.hatchery.core.DailyStars
 import io.github.dh4618.hatchery.core.stableSorted
 import io.github.dh4618.hatchery.ui.Lang
 
@@ -27,11 +28,13 @@ import io.github.dh4618.hatchery.ui.Lang
  *  reads this and changes things through the app model. */
 class World(val snapshot: Snapshot, val today: DateKey) {
     val log: TaskLog = snapshot.log(today)
-    /** Completed ticks, counted by value: what stars are earned from. */
-    val total: Int = log.completedTotal
     val streak: Streak = Streak.of(snapshot.days, today)
     /** The hatchery as the rules read it, brought up to date with any old save's rules. */
-    val game: Game = snapshot.game.migrated(total)
+    val game: Game = snapshot.game.migrated(log.completedTotal)
+    /** What the ticks have earned under the daily limit: what stars are earned from. */
+    val total: Int = DailyStars.counted(snapshot.days, game, today)
+    /** Today's stars against today's limit, for the Day page and the star that flies. */
+    val starsToday: DailyStars.Today = DailyStars.today(snapshot.days, game, today)
 
     val goals: List<Goal> get() = snapshot.goals
     val recurring: List<RepeatingTask> get() = snapshot.recurring
