@@ -35,7 +35,13 @@ object Documents {
     fun repeating(p: Positioned<RepeatingTask>): Document = p.value.toJson() + ("position" to p.position)
     fun preset(p: Positioned<Preset>): Document = p.value.toJson() + ("position" to p.position)
     fun task(t: StoredTask): Document = t.task.toJson() + mapOf("date" to t.date, "position" to t.position)
-    fun tick(t: Tick): Document = mapOf("date" to t.date, "taskId" to t.taskId, "done" to t.done, "at" to t.at)
+    /** `on`, the day the tick was made, only when there is one: an untick, or a tick saved
+     *  before the daily limit, is written as it always was. */
+    fun tick(t: Tick): Document = buildMap {
+        put("date", t.date); put("taskId", t.taskId); put("done", t.done); put("at", t.at)
+        val on = t.on
+        if (t.done && !on.isNullOrEmpty()) put("on", on)
+    }
     fun skip(s: Skip): Document = mapOf("date" to s.date, "repeatId" to s.repeatId)
     fun game(g: SavedGame): Document = g.game.toJson() + ("at" to g.at)
 
@@ -73,7 +79,8 @@ object Documents {
     fun tick(d: Document): Tick? {
         val date = d["date"] as? String ?: return null
         val taskId = d["taskId"] as? String ?: return null
-        return Tick(date, taskId, d["done"] as? Boolean ?: false, number(d["at"]) ?: 0.0)
+        val on = (d["on"] as? String)?.takeIf { it.isNotEmpty() }
+        return Tick(date, taskId, d["done"] as? Boolean ?: false, number(d["at"]) ?: 0.0, on)
     }
 
     fun skip(d: Document): Skip? {

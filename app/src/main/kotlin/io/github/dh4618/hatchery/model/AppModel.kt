@@ -29,6 +29,7 @@ import io.github.dh4618.hatchery.core.Stage
 import io.github.dh4618.hatchery.core.TaskForm
 import io.github.dh4618.hatchery.core.TaskInstance
 import io.github.dh4618.hatchery.core.of
+import io.github.dh4618.hatchery.core.settlingDebt
 import io.github.dh4618.hatchery.sync.AccountUser
 import io.github.dh4618.hatchery.sync.Accounts
 import io.github.dh4618.hatchery.sync.CloudStore
@@ -190,6 +191,19 @@ class AppModel(
 
     fun refresh() {
         snapshot = Snapshot.of(store.records)
+        settleDebts()
+    }
+
+    /** A task unticked after its star was spent: the balance stays at zero and the star comes
+     *  off tomorrow's limit instead. Checked on every change rather than on the untick, so it is
+     *  caught however it came about — a goal's page, another device, a backup. Saving it changes
+     *  the store again, and the second look finds nothing owed. Not while the account is still
+     *  arriving: a hatchery read before its ticks would look like stars spent that were never
+     *  earned. */
+    private fun settleDebts() {
+        if (!store.isComplete) return
+        val w = World(snapshot, today)
+        w.game.settlingDebt(w.total, today)?.let { next -> perform { saveGame(next) } }
     }
 
     /** Only the store in use redraws the screens: the phone's store still changes while a
@@ -216,6 +230,7 @@ class AppModel(
     fun settle() = perform {
         val w = world()
         if (w.game != w.snapshot.game) saveGame(w.game)
+        settleDebts()
     }
 
     /** For the demo: what it shows, chosen at launch and not written down. */
@@ -286,8 +301,10 @@ class AppModel(
 
     // ---- tasks ----
 
-    /** Ticks or unticks. Only a completion flies a star: unticking is a correction, and
-     *  animating an undo would celebrate the wrong thing. */
+    /** Ticks or unticks, the tick remembering today — the day its star counts toward under the
+     *  daily limit. Only a completion that earns a star flies one: unticking is a correction,
+     *  and animating an undo would celebrate the wrong thing; and once today's limit is reached
+     *  a tick earns nothing. */
     fun toggle(taskId: String, date: DateKey, from: Offset? = null) = perform {
         val w = world()
         val wasDone = w.log.isDone(date, taskId)
@@ -311,8 +328,9 @@ class AppModel(
                 return@perform
             }
         }
-        store.apply { Ledger.setDone(it, !wasDone, taskId, date, nowSeconds()) }
-        if (!wasDone && from != null) launchStar(from)
+        val earns = !wasDone && w.starsToday.earnsMore
+        store.apply { Ledger.setDone(it, !wasDone, taskId, date, nowSeconds(), if (wasDone) null else today) }
+        if (earns && from != null) launchStar(from)
     }
 
     fun skip(repeatId: String, date: DateKey) = perform { store.apply { Ledger.skip(it, repeatId, date) } }

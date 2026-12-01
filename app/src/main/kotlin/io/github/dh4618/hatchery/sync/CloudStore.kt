@@ -29,6 +29,7 @@ class CloudStore(val uid: String, private val device: String) : RecordStore {
      *  adds the phone's records to it. */
     var isSynced = false
         private set
+    override val isComplete: Boolean get() = isSynced
     private val whenSynced = ArrayList<() -> Unit>()
 
     override var records: Records = Records()

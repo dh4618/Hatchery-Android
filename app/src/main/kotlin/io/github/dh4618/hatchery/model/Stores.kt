@@ -17,6 +17,10 @@ import java.io.IOException
 interface RecordStore {
     var onChange: (() -> Unit)?
     val records: Records
+    /** Whether what it holds is everything there is: the phone's store always; the account's
+     *  once every kind of record has come from the server. Until then a sum over the records —
+     *  what has been earned against what was spent — can be short. */
+    val isComplete: Boolean get() = true
 
     /** Makes a change. Throws if it could not be kept, and then nothing has changed. */
     fun apply(edit: (Records) -> Change)

@@ -67,9 +67,11 @@ object Ledger {
         return Change(r.copy(tasks = r.tasks.filterNot { it.task.id == id }, ticks = ticks), writes)
     }
 
-    /** Ticks or unticks: one record per task per day, saying the latest word. */
-    fun setDone(r: Records, done: Boolean, taskId: String, date: DateKey, at: Double): Change {
-        val tick = Tick(date, taskId, done, at)
+    /** Ticks or unticks: one record per task per day, saying the latest word. A tick remembers
+     *  `tickedOn`, the day it was made — today — which its star counts toward under the daily
+     *  limit. */
+    fun setDone(r: Records, done: Boolean, taskId: String, date: DateKey, at: Double, tickedOn: DateKey? = null): Change {
+        val tick = Tick(date, taskId, done, at, if (done) tickedOn else null)
         val ticks = r.ticks.filterNot { it.date == date && it.taskId == taskId } + tick
         return Change(r.copy(ticks = ticks), listOf(Write.Put(Documents.Kind.TICKS, Documents.tickId(date, taskId), Documents.tick(tick))))
     }
@@ -118,7 +120,7 @@ object Ledger {
             for (date in days.keys.sorted()) {
                 val day = days.getValue(date)
                 day.oneOff.forEachIndexed { i, t -> tasks.add(StoredTask(t, date, i.toDouble())) }
-                for ((taskId, done) in day.completed) ticks.add(Tick(date, taskId, done, at))
+                for ((taskId, done) in day.completed) ticks.add(Tick(date, taskId, done, at, if (done) day.tickedOn[taskId] else null))
                 for (repeatId in day.removedRecurring) skips.add(Skip(date, repeatId))
             }
             replaced = replaced.copy(tasks = tasks, ticks = ticks, skips = skips)

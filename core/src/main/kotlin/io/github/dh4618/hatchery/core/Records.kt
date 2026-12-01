@@ -125,28 +125,35 @@ data class Preset(
 }
 
 /** One day of the log: the tasks put on it, what was ticked (by value — unticking writes
- *  `false` rather than deleting the entry), and the repeats skipped that day. */
+ *  `false` rather than deleting the entry), and the repeats skipped that day. `tickedOn` is
+ *  the day each tick was made: the day its star counts toward under the daily limit
+ *  (DailyStars.kt). A tick saved before the limit has none. */
 data class Day(
     val oneOff: List<OneOffTask> = emptyList(),
     val completed: Map<String, Boolean> = emptyMap(),
     val removedRecurring: List<String> = emptyList(),
+    val tickedOn: Map<String, DateKey> = emptyMap(),
 ) {
     fun isDone(taskId: String): Boolean = completed[taskId] == true
 
-    fun toJson(): JsonObject = mapOf(
-        "oneOff" to oneOff.map { it.toJson() },
-        "completed" to completed,
-        "removedRecurring" to removedRecurring,
-    )
+    /** As it was written before the limit, with `tickedOn` only when there is something in it. */
+    fun toJson(): JsonObject = buildMap {
+        put("oneOff", oneOff.map { it.toJson() })
+        put("completed", completed)
+        put("removedRecurring", removedRecurring)
+        if (tickedOn.isNotEmpty()) put("tickedOn", tickedOn)
+    }
 
     companion object {
         fun read(v: Any?): Day? {
             val o = asObject(v) ?: return null
             val ticks = asObject(o["completed"])?.mapValues { truthy(it.value) } ?: emptyMap()
+            val on = asObject(o["tickedOn"])?.mapNotNull { (k, d) -> (d as? String)?.takeIf { it.isNotEmpty() }?.let { k to it } }?.toMap()
             return Day(
                 oneOff = o.lossy("oneOff", OneOffTask::read) ?: emptyList(),
                 completed = ticks,
                 removedRecurring = o.lossy("removedRecurring") { it as? String } ?: emptyList(),
+                tickedOn = on ?: emptyMap(),
             )
         }
 

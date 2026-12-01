@@ -121,6 +121,9 @@ fun Game.combining(other: Game): Game {
     return copy(
         spent = spent + other.spent + (baseline ?: 0) + (other.baseline ?: 0),
         baseline = 0,
+        // What each side owed it still owes, and what each was let off counts together too.
+        debts = (debts.keys + other.debts.keys).sorted().associateWith { (debts[it] ?: 0) + (other.debts[it] ?: 0) },
+        forgiven = forgiven + other.forgiven,
         creatures = order.filter { it in creature }.map { entries.getValue(it) },
         eggs = order.filter { it !in creature }.map { entries.getValue(it) },
         owned = owned,
