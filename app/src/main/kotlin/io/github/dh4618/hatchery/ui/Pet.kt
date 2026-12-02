@@ -120,14 +120,18 @@ private fun FeedingCard() {
     val canFeed = step != null && balance >= Game.FEED_COST
     val now by rememberClock()
     val name = world.creatureName(species, lang)
-    Row(Modifier.fillMaxWidth().card(p), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().pixelCard(p, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         PetSprite(Sprites.sprite(species, stage), 96.dp, Seeds.fromId(active.id), stage == Stage.EGG, now, modifier = Modifier.semantics { contentDescription = name })
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(name, style = p.ui(15, FontWeight.SemiBold))
+                Text(name, style = p.pixel(17, FontWeight.SemiBold))
                 TierBadge(tier, 14.dp)
             }
-            Text(lang.t("stage.${stage.raw}"), Modifier.padding(top = 1.dp), style = p.ui(12).copy(color = p.accentColor))
+            Text(lang.t("stage.${stage.raw}"), Modifier.padding(top = 1.dp), style = p.pixel(12).copy(color = p.accentColor))
+            // A line about the pet, once it has hatched: an opened egg is not named yet, and
+            // this would name it. A pet drawn without one has none.
+            val about = if (stage != Stage.EGG) lang.maybe("about.$species") else null
+            if (about != null) Text(about, Modifier.padding(top = 4.dp), style = p.ui(12).copy(color = p.mutedColor))
             if (step != null) {
                 Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(p.lineColor)) {
                     Box(Modifier.fillMaxWidth(step.done.toFloat() / maxOf(1, step.need)).height(6.dp).clip(CircleShape).background(p.accentColor))
@@ -138,7 +142,7 @@ private fun FeedingCard() {
                 )
                 // An egg is not fed, it is hatched: same star, same step, the right verb.
                 FilledButton({ model.feed() }, Modifier.padding(top = 10.dp).fillMaxWidth(), enabled = canFeed) {
-                    FilledText(lang.t(if (stage == Stage.EGG) "game.hatch" else "game.feed"), 12)
+                    FilledText(lang.t(if (stage == Stage.EGG) "game.hatch" else "game.feed"), 14, pixel = true)
                     StarPrice(Game.FEED_COST, p.onAccentColor, tint = p.onAccent)
                 }
                 if (!canFeed) Text(lang.t("game.needMore", Game.FEED_COST - balance), Modifier.padding(top = 5.dp), style = p.ui(12).copy(color = p.mutedColor))
@@ -170,19 +174,18 @@ private fun CollectionGrid() {
     var peek by remember { mutableStateOf<Achievements.Unmet?>(null) }
     // What you own, then every pet not yet met.
     val cells: List<Any> = rows + world.dex
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (line in cells.chunked(3)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (cell in line) {
-                    val shape = RoundedCornerShape(18.dp)
                     if (cell is Achievements.Unmet) {
                         // Greyed out: its shape and nothing else. Tapping says only what it would
                         // take to meet it — for a pet from a hidden achievement, a hint.
                         Box(
-                            Modifier.weight(1f).heightIn(min = 110.dp).clip(shape).background(p.surfaceColor).border(1.dp, p.lineColor, shape)
+                            Modifier.weight(1f).pixelCard(p).heightIn(min = 110.dp)
                                 .clickable { peek = cell }
                                 .clearAndSetSemantics { contentDescription = lang.t("dex.unknown") }
-                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                                .padding(vertical = 14.dp, horizontal = 10.dp),
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             PixelImage(Sprites.sprite(cell.species, Stage.ADULT).silhouette, 72.dp, Modifier.alpha(0.45f), fit = PixelFit.CANVAS, tint = p.muted)
@@ -195,29 +198,28 @@ private fun CollectionGrid() {
                         // The card is the button: tapping a pet puts it on show.
                         val on = game.activeId == row.id
                         Column(
-                            Modifier.weight(1f).heightIn(min = 110.dp).clip(shape).background(p.surfaceColor)
-                                .border(if (on) 2.dp else 1.dp, if (on) p.accentColor else p.lineColor, shape)
+                            Modifier.weight(1f).pixelCard(p, on = on).heightIn(min = 110.dp)
                                 .clickable(role = Role.RadioButton) { model.select(row.id) }
                                 .semantics {
                                     selected = on
                                     contentDescription = "${world.creatureName(species, lang)} · ${lang.t("tier.${(row.tier ?: Tier.COMMON).raw}")} · ${lang.t("stage.${row.stage.raw}")}"
                                 }
-                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                                .padding(vertical = 14.dp, horizontal = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             PixelImage(Sprites.sprite(species, row.stage), 72.dp, fit = PixelFit.CANVAS)
                             // Rarity shows as soon as the egg is opened, before the name does.
                             row.tier?.let { TierBadge(it) }
-                            if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON)) Text(lang.t("game.fullyGrown"), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
+                            if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON)) Text(lang.t("game.fullyGrown"), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor))
                         }
                     } else {
                         // Holds the Open button, so it is a plain card: a button inside a button
                         // is not a thing.
                         Column(
-                            Modifier.weight(1f).heightIn(min = 110.dp).clip(shape).background(p.surfaceColor).border(1.dp, p.lineColor, shape)
+                            Modifier.weight(1f).pixelCard(p).heightIn(min = 110.dp)
                                 .semantics(mergeDescendants = false) { contentDescription = lang.t("game.unopened") }
-                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                                .padding(vertical = 14.dp, horizontal = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
@@ -266,23 +268,22 @@ private fun AlbumList() {
     for (row in album) {
         Column(Modifier.fillMaxWidth().hairline(p).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(world.creatureName(row.species, lang), style = p.ui(12, FontWeight.SemiBold).copy(color = p.mutedColor))
+                Text(world.creatureName(row.species, lang), style = p.pixel(13, FontWeight.SemiBold).copy(color = p.mutedColor))
                 TierBadge(row.tier, 14.dp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (stage in row.stages) {
                     val pinned = game.isPinned(row.species, stage)
-                    val shape = RoundedCornerShape(8.dp)
                     // Tapping the pinned picture again clears it, or the plain egg would be
                     // unreachable once anything was pinned.
                     Box(
-                        Modifier.clip(shape).background(p.surfaceColor).border(if (pinned) 2.dp else 1.dp, if (pinned) p.accentColor else p.lineColor, shape)
+                        Modifier.pixelCard(p, on = pinned)
                             .clickable { if (pinned) model.unpin() else model.pin(row.species, stage) }
                             .semantics {
                                 selected = pinned
                                 contentDescription = "${world.creatureName(row.species, lang)} · ${lang.t("stage.${stage.raw}")}"
                             }
-                            .padding(6.dp),
+                            .padding(8.dp),
                     ) {
                         PixelImage(Sprites.sprite(row.species, stage), 48.dp, fit = PixelFit.CANVAS)
                     }
@@ -303,13 +304,12 @@ private fun TadaView(tada: Tada, close: () -> Unit) {
     val now by rememberClock()
     val e = if (model.reduceMotion) 10.0 else now - tada.at
     val name = world.creatureName(tada.species, lang)
-    val stageName = lang.t("stage.${tada.stage.raw}")
     Column(
         Modifier.fillMaxSize().background(p.bgColor.copy(alpha = 0.76f))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = close)
             .semantics(mergeDescendants = true) {
                 liveRegion = LiveRegionMode.Polite
-                contentDescription = "${lang.t("game.tada")} $name · $stageName"
+                contentDescription = "${lang.t("game.tada")} $name"
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -324,10 +324,10 @@ private fun TadaView(tada: Tada, close: () -> Unit) {
             PixelImage(Sprites.sprite(tada.species, tada.stage), 96.dp)
         }
         val (wordScale, wordAlpha) = word(e)
-        Text(lang.t("game.tada"), Modifier.padding(top = 12.dp).scale(wordScale).alpha(wordAlpha), style = p.display(30).copy(color = p.accentColor))
-        Text(name, Modifier.padding(top = 2.dp), style = p.ui(16, FontWeight.SemiBold))
-        TierBadge(Tier.of(tada.species), 14.dp, withName = true, modifier = Modifier.padding(top = 4.dp))
-        Text(stageName, Modifier.padding(top = 1.dp), style = p.ui(13).copy(color = p.mutedColor))
+        Text(lang.t("game.tada"), Modifier.padding(top = 12.dp).scale(wordScale).alpha(wordAlpha), style = p.pixel(32, FontWeight.Bold).copy(color = p.accentColor))
+        // Just the name: the moment is meeting it, not reading its stage or tier, which the
+        // Feeding card and the collection already say.
+        Text(name, Modifier.padding(top = 2.dp), style = p.pixel(18, FontWeight.SemiBold))
     }
 }
 

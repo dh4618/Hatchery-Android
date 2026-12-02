@@ -1,5 +1,6 @@
 package io.github.dh4618.hatchery.ui
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,7 +90,8 @@ fun StarPrice(amount: Int, color: Color, tint: Int? = null) {
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         PixelImage(Sprites.starSmall, 14.dp, tint = tint)
-        Text("$amount", style = p.ui(13, FontWeight.SemiBold).copy(color = color))
+        // A price is the game's: in the pixel face.
+        Text("$amount", style = p.pixel(14, FontWeight.SemiBold).copy(color = color))
     }
 }
 
@@ -171,11 +173,12 @@ fun FilledButton(
     )
 }
 
-/** The words on a filled button, in its colour. */
+/** The words on a filled button, in its colour; `pixel` for a game button such as Feed. */
 @Composable
-fun FilledText(text: String, size: Int = 13) {
+fun FilledText(text: String, size: Int = 13, pixel: Boolean = false) {
     val p = LocalPalette.current
-    Text(text, style = p.ui(size, FontWeight.SemiBold).copy(color = p.onAccentColor), maxLines = 1)
+    val style = if (pixel) p.pixel(size, FontWeight.SemiBold) else p.ui(size, FontWeight.SemiBold)
+    Text(text, style = style.copy(color = p.onAccentColor), maxLines = 1)
 }
 
 @Composable
@@ -224,6 +227,25 @@ fun IconAction(
 fun Modifier.card(palette: Palette, radius: Dp = 12.dp, padding: Dp = 14.dp): Modifier {
     val shape = RoundedCornerShape(radius)
     return this.clip(shape).background(palette.surfaceColor).border(1.dp, palette.lineColor, shape).padding(padding)
+}
+
+/** The game's cards — the collection, the Feeding card, the album, store rows, the quest —
+ *  framed like a sprite: a 2dp line on each side and none at the corners, so each corner is a
+ *  missing pixel, the outline every pet is drawn with. Drawn just outside the card, as the web
+ *  draws it, so nothing inside moves when a card is chosen and its frame turns the accent
+ *  colour. Square, unlike `card`, which task lists and settings keep. */
+fun Modifier.pixelCard(palette: Palette, on: Boolean = false, padding: Dp = 0.dp): Modifier {
+    val color = if (on) palette.accentColor else palette.lineColor
+    return this.padding(2.dp)
+        .drawBehind {
+            val w = 2.dp.toPx()
+            drawRect(color, Offset(0f, -w), Size(size.width, w))
+            drawRect(color, Offset(0f, size.height), Size(size.width, w))
+            drawRect(color, Offset(-w, 0f), Size(w, size.height))
+            drawRect(color, Offset(size.width, 0f), Size(w, size.height))
+        }
+        .background(palette.surfaceColor)
+        .padding(padding)
 }
 
 /** A hairline under a row. */

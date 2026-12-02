@@ -112,7 +112,9 @@ private fun CollectButton(label: String, large: Boolean = false, onCollect: (Off
             .clickable { onCollect(centre) }
             .padding(vertical = if (large) 13.dp else 8.dp, horizontal = if (large) 48.dp else 12.dp),
     ) {
-        Text(label, style = p.ui(if (large) 15 else 13, FontWeight.SemiBold).copy(color = p.onAccentColor))
+        // The big one closes a popup, in the reading face; the small one sits in a quest row,
+        // a game button like a price.
+        Text(label, style = (if (large) p.ui(15, FontWeight.SemiBold) else p.pixel(14, FontWeight.SemiBold)).copy(color = p.onAccentColor))
     }
 }
 
@@ -136,10 +138,10 @@ fun QuestSheet() {
             }
             Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 QuestRing(quest.ticked, 44.dp, 4.dp) {
-                    Text("${minOf(quest.ticked, GOAL)}", style = p.mono(15).copy(color = p.inkColor))
+                    Text("${minOf(quest.ticked, GOAL)}", style = p.pixel(16).copy(color = p.inkColor))
                 }
                 Column {
-                    Text(lang.t(if (quest.ticked == 1) "quest.tickedOne" else "quest.ticked", quest.ticked), style = p.ui(15, FontWeight.SemiBold))
+                    Text(lang.t(if (quest.ticked == 1) "quest.tickedOne" else "quest.ticked", quest.ticked), style = p.pixel(15, FontWeight.SemiBold))
                     Text(lang.t("quest.collected", mapOf("n" to "${quest.collected}", "max" to "${quest.max}")), style = p.ui(12).copy(color = p.mutedColor))
                 }
             }
@@ -167,21 +169,19 @@ private fun QuestRow(
 ) {
     val p = LocalPalette.current
     val lang = LocalLang.current
-    val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().alpha(if (state == BonusState.CLAIMED) 0.6f else 1f)
-            .background(p.surfaceColor, shape)
-            .border(if (state == BonusState.READY) 2.dp else 1.dp, if (state == BonusState.READY) p.accentColor else p.lineColor, shape)
+            .pixelCard(p, on = state == BonusState.READY)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (chest) PixelImage(if (state == BonusState.CLAIMED) Sprites.chestOpen else Sprites.chest, 24.dp, tint = p.accent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(name, style = p.ui(14, FontWeight.SemiBold))
+            Text(name, style = p.pixel(14, FontWeight.SemiBold))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 repeat(stars) { PixelImage(Sprites.starSmall, 14.dp) }
-                Text("+$stars", Modifier.padding(start = 3.dp), style = p.mono(12).copy(color = p.accentColor))
+                Text("+$stars", Modifier.padding(start = 3.dp), style = p.pixel(12).copy(color = p.accentColor))
                 if (note != null) Text("· $note", style = p.ui(12).copy(color = p.mutedColor))
             }
         }
@@ -235,10 +235,10 @@ fun RewardPopup(reward: Quest.Reward) {
                     repeat(reward.stars) { PixelImage(Sprites.star, 54.dp) }
                 }
             }
-            Text(lang.t("quest.complete"), Modifier.padding(top = 12.dp), style = p.display(30).copy(color = p.accentColor))
-            Text(whenText, style = p.ui(16, FontWeight.SemiBold))
+            Text(lang.t("quest.complete"), Modifier.padding(top = 12.dp), style = p.pixel(32, FontWeight.Bold).copy(color = p.accentColor))
+            Text(whenText, style = p.pixel(18, FontWeight.SemiBold))
             Text(lang.t(if (reward.stars == 1) "quest.rewardOne" else "quest.reward", reward.stars),
-                Modifier.padding(top = 4.dp), style = p.mono(15).copy(color = p.accentColor))
+                Modifier.padding(top = 4.dp), style = p.pixel(15, FontWeight.SemiBold).copy(color = p.accentColor))
             Box(Modifier.padding(top = 18.dp)) {
                 CollectButton(lang.t("quest.collect"), large = true) { from -> model.collect(reward, from) }
             }
@@ -323,8 +323,8 @@ fun GiftPopup(gift: Achievements.Gift) {
                 val pop = if (e < 0.12) 0.4f else if (e < 0.25) 1.18f else if (e < 0.4) 0.94f else 1f
                 PixelImage(Sprites.sprite(gift.species, Stage.EGG), 96.dp, Modifier.scale(pop))
             }
-            Text(lang.t("gift.title"), Modifier.padding(top = 12.dp), style = p.display(30).copy(color = p.accentColor))
-            Text(lang.t("gift.body"), style = p.ui(16, FontWeight.SemiBold))
+            Text(lang.t("gift.title"), Modifier.padding(top = 12.dp), style = p.pixel(32, FontWeight.Bold).copy(color = p.accentColor))
+            Text(lang.t("gift.body"), style = p.pixel(18, FontWeight.SemiBold))
             Box(
                 Modifier.padding(top = 18.dp).background(p.accentColor, RoundedCornerShape(12.dp))
                     .clickable { model.acceptGift(gift.id) }

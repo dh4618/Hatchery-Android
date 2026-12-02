@@ -45,6 +45,10 @@ data class Lang(val language: Language) {
 
     fun t(key: String, n: Int): String = t(key, mapOf("n" to n.toString()))
 
+    /** A string only if there is one: for text that is simply left out when it doesn't
+     *  exist, such as a line about a pet drawn without one. */
+    fun maybe(key: String): String? = (if (isEnglish) Strings.en else Strings.zhCN)[key] ?: Strings.en[key]
+
     /** For the rules that need words: the repeat summaries. */
     val translate: Translate get() = { key, vars -> t(key, vars) }
 
