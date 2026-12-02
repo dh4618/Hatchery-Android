@@ -110,8 +110,9 @@ fun Game.acceptingGift(id: String, eggId: String, facts: Achievements.Facts, fro
 }
 
 /** The pets not yet had — no egg of one, no creature — for the collection to show greyed out,
- *  each with the achievement it comes from, if any. */
-fun Game.undiscovered(from: Map<String, String> = Sprites.from): List<Achievements.Unmet> {
+ *  each with the achievement it comes from, if any. An archived pet is not among them: there
+ *  is no meeting one any more. */
+fun Game.undiscovered(from: Map<String, String> = Sprites.from, archived: List<String> = Sprites.archived): List<Achievements.Unmet> {
     val had = (eggs + creatures).mapNotNull { it.species }.toSet()
-    return Sprites.speciesIds.filter { it !in had }.map { Achievements.Unmet(it, from[it]) }
+    return Sprites.speciesIds.filter { it !in had && it !in archived }.map { Achievements.Unmet(it, from[it]) }
 }

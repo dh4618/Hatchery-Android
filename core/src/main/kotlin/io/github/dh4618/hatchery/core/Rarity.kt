@@ -71,8 +71,10 @@ fun Game.unlocks(tiers: Map<String, String> = Sprites.tiers): Unlocks {
 
 /** The pets an egg could hold: unlocked, and not one you have, counting opened eggs. */
 /** Only the store's pets: one that comes from a hidden achievement (Achievements.kt) never
- *  comes out of an egg you buy. */
-fun storePets(from: Map<String, String> = Sprites.from): List<String> = Sprites.speciesIds.filter { from[it] == null }
+ *  comes out of an egg you buy, and nor does one archived — found no more, though one already
+ *  had stays. */
+fun storePets(from: Map<String, String> = Sprites.from, archived: List<String> = Sprites.archived): List<String> =
+    Sprites.speciesIds.filter { from[it] == null && it !in archived }
 
 fun Game.eggPool(tiers: Map<String, String> = Sprites.tiers, from: Map<String, String> = Sprites.from): List<String> {
     val had = hadSpecies

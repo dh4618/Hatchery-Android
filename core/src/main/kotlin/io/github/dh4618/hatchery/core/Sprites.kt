@@ -52,8 +52,11 @@ object Sprites {
     const val ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"
 
     /** In the order the iOS repository's art/creatures/animations.json lists them, which is
-     *  also the album's order. */
-    val speciesIds = listOf("fox", "frog", "cat", "inky")
+     *  also the album's order: `speciesOrder`, generated from it, archived pets included. */
+    val speciesIds: List<String> get() = CreatureArt.speciesOrder
+
+    /** The pets no longer found; one already had stays, drawn as ever. */
+    val archived: List<String> get() = CreatureArt.archived
 
     /** Each species' tier, as animations.json names it (Rarity.kt). */
     val tiers: Map<String, String> get() = CreatureArt.tiers
