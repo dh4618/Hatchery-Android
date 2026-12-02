@@ -213,7 +213,7 @@ private fun StarCounter() {
         QuestRing(world.quest.ticked) { PixelImage(Sprites.starSmall, 14.dp) }
         // Holds back the stars still in the air, so the number goes up as each one lands
         // rather than before it arrives.
-        androidx.compose.material3.Text("${maxOf(0, world.balance - model.flights.size)}", style = p.mono(13).copy(color = p.accentColor))
+        androidx.compose.material3.Text("${maxOf(0, world.balance - model.flights.size)}", style = p.pixel(15, FontWeight.SemiBold).copy(color = p.accentColor))
     }
 }
 

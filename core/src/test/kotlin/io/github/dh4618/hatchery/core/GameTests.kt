@@ -253,19 +253,21 @@ class AlbumAndRoomTests {
         assertEquals(who.size, who.map { it.seed }.toSet().size, "and differ between pets")
     }
 
-    // The name is the payoff for hatching, so it does not appear early.
+    // The name is the payoff for raising a pet, so it waits until one is fully grown.
     @Test
     fun whatYouCanPutANameTo() {
         assertTrue(Game(baseline = 0, eggs = listOf(Entry("e1"))).knownSpecies.isEmpty())
         assertTrue(Game(baseline = 0, eggs = listOf(Entry("e1", "fox"))).knownSpecies.isEmpty(), "an opened egg names nothing")
         val nearly = Game(baseline = 0, eggs = listOf(Entry("e1", "fox", kidAt - 1)), activeId = "e1")
-        assertTrue(nearly.knownSpecies.isEmpty())
-        assertTrue("fox" in nearly.feeding(99)!!.knownSpecies, "the meal that hatches it names it")
+        assertTrue(nearly.feeding(99)!!.knownSpecies.isEmpty(), "nor does hatching")
+        val young = Game(baseline = 0, creatures = listOf(Entry("c1", "fox", adultAt - 1)), activeId = "c1")
+        assertTrue(young.knownSpecies.isEmpty(), "nor a young adult")
+        assertTrue("fox" in young.feeding(99)!!.knownSpecies, "the meal that grows it up names it")
         val both = Game(
             baseline = 0, eggs = listOf(Entry("e1", "frog"), Entry("e2")),
-            creatures = listOf(Entry("c1", "fox", adultAt), Entry("c2", "cat", kidAt)),
+            creatures = listOf(Entry("c1", "fox", adultAt), Entry("c2", "cat", adultAt), Entry("c3", "inky", kidAt)),
         )
-        assertEquals(setOf("fox", "cat"), both.knownSpecies, "exactly the hatched ones are named")
+        assertEquals(setOf("fox", "cat"), both.knownSpecies, "exactly the grown ones are named")
         assertTrue(both.album.any { it.species == "frog" }, "the album still lists the unhatched egg")
     }
 }

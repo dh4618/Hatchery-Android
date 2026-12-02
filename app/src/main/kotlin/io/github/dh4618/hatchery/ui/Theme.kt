@@ -1,9 +1,12 @@
 package io.github.dh4618.hatchery.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.dh4618.hatchery.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
@@ -107,8 +110,22 @@ data class Palette(
     fun ui(size: Int, weight: FontWeight = FontWeight.Normal): TextStyle =
         TextStyle(fontWeight = weight, fontSize = size.sp, color = inkColor)
 
+    /** The game's own type — stars, the quest, rewards, prices, pet names: the parts made of
+     *  pixels, and nothing read all day. Pixelify Sans is bundled (res/font) and is
+     *  Latin-only, so Chinese falls through to the system face glyph by glyph. The same in
+     *  every theme. */
+    fun pixel(size: Int, weight: FontWeight = FontWeight.Normal): TextStyle =
+        TextStyle(fontFamily = PixelFace, fontWeight = weight, fontSize = size.sp, fontFeatureSettings = "tnum", color = inkColor)
+
     /** Tracking for headings: Swiss is set tight. */
     val displayTracking: TextUnit get() = if (serifDisplay) 0.em else (-0.02).em
 }
+
+/** Pixelify Sans, one variable font file, named at each weight the app uses. */
+private val PixelFace = FontFamily(
+    listOf(400, 500, 600, 700).map { w ->
+        Font(R.font.pixelify_sans, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+    },
+)
 
 val LocalPalette = staticCompositionLocalOf { ThemeId.fallback.palette }
