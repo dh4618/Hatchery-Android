@@ -34,6 +34,7 @@ import io.github.dh4618.hatchery.core.startingQuest
 import io.github.dh4618.hatchery.core.claimingReward
 import io.github.dh4618.hatchery.core.claimingBonus
 import io.github.dh4618.hatchery.core.Quest
+import io.github.dh4618.hatchery.core.acceptingGift
 import io.github.dh4618.hatchery.sync.AccountUser
 import io.github.dh4618.hatchery.sync.Accounts
 import io.github.dh4618.hatchery.sync.CloudStore
@@ -449,6 +450,9 @@ class AppModel(
         play { game, _ -> game.claimingBonus(today, allDone) }
         if (from != null) repeat(Quest.BONUS_STARS) { launchStar(from, it * 140L) }
     }
+
+    /** Taking in a hidden achievement's egg. */
+    fun acceptGift(id: String) = play { game, _ -> game.acceptingGift(id, newId(), world().facts) }
 
     fun buyEgg() = play { game, total -> game.buyingEgg(total, newId()) }
     fun buyItem(itemId: String) = play { game, total -> game.buyingItem(itemId, total) }

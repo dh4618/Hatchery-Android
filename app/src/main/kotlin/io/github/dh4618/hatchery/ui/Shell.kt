@@ -81,7 +81,13 @@ fun AppShell() {
         // A reached milestone covers everything until it is collected — over the tabs and
         // under the stars it throws. Not while the account is still arriving.
         val world = LocalWorld.current
-        if (model.isStoreComplete) world.pending.firstOrNull()?.let { RewardPopup(it) }
+        if (model.isStoreComplete) {
+            val reward = world.pending.firstOrNull()
+            val gift = world.gift
+            if (reward != null) RewardPopup(reward)
+            // A hidden achievement's egg, after any quest reward, once there is room.
+            else if (gift != null && world.giftFits) GiftPopup(gift)
+        }
         StarFlightLayer()
     }
     if (model.showQuest) QuestSheet()

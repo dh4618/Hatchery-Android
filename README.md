@@ -48,7 +48,11 @@ tap it for a bonus star, before midnight. A task counts on the day you tick it, 
 rewards are kept when tasks are unticked, and stars from before the quest are kept. The rules
 are in `Quest.kt` (and `DailyStars.kt` for the stars from before it), held to the web app's by
 the parity cases, as the iOS app's are. Settings → Language opens a page listing every
-language. The words, both languages, the
+language. Some pets come from **hidden achievements** instead of store eggs — a best streak of 5 and
+10 days, a project of more than 5 tasks achieved, an every-day task done 30 days running — and
+arrive as an egg of their own (or wait on the doorstep while the shelf is full). The collection
+ends with every pet not yet met, greyed out, with a hint for those. The iOS repository's art
+says which pet comes from which; the rules are in `Achievements.kt`. The words, both languages, the
 four themes and the pixel art are the iOS app's, key for key and pixel for pixel. A backup
 file from one app restores in the other.
 

@@ -271,6 +271,33 @@ class ParityTests {
     }
 
     @Test
+    fun hiddenAchievements() {
+        val f = asObject(Fixture.load("gifts"))!!
+        assertEquals(norm(f["achievements"]), norm(Achievements.all.map { mapOf("id" to it.id, "kind" to it.kind.raw, "at" to it.at) }))
+        f.objects("cases").forEachIndexed { n, c ->
+            val today = c.string("today")!!
+            val days = Day.readLog(c["days"])
+            val recurring = (c["recurring"] as List<*>).map { RepeatingTask.read(it)!! }
+            val goals = (c["goals"] as List<*>).map { Goal.read(it)!! }
+            val from = c.obj("from").mapValues { it.value as String }
+            val g = Game.read(c["game"])!!.copy(gifts = c.strings("gifts"))
+            val facts = Achievements.facts(days, recurring, goals, today)
+            assertEquals(norm(c["facts"]), norm(mapOf("streak" to facts.streak, "project" to facts.project, "daily" to facts.daily)), "case $n: facts")
+            assertEquals(c.strings("earned"), Achievements.earned(facts), "case $n: earned")
+            assertEquals(norm(c["waiting"]), norm(g.giftsWaiting(facts, from).map { mapOf("id" to it.id, "species" to it.species) }), "case $n: waiting")
+            for (a in c.objects("accepted")) {
+                val next = g.acceptingGift(a.string("id")!!, "gift", facts, from)
+                assertEquals(norm(a["eggs"]), norm(next?.eggs?.map { it.toJson() }), "case $n: accepting ${a["id"]} — eggs")
+                assertEquals(norm(a["gifts"]), norm(next?.gifts), "case $n: accepting ${a["id"]} — gifts")
+            }
+            assertEquals(norm(c["undiscovered"]), norm(g.undiscovered(from).map { mapOf("species" to it.species, "from" to it.from) }), "case $n: undiscovered")
+            assertEquals(c.strings("store"), storePets(from), "case $n: store pets")
+            assertEquals(c.strings("pool"), g.eggPool(from = from), "case $n: pool")
+            assertEquals(norm(c["block"]), norm(g.eggBlock(from = from)?.let(::blockJson)), "case $n: block")
+        }
+    }
+
+    @Test
     fun whereAHeartGoes() {
         for (c in Fixture.list("sprites")) {
             val label = "${c["species"]}/${c["stage"]}"

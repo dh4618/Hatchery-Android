@@ -58,6 +58,9 @@ object Sprites {
     /** Each species' tier, as animations.json names it (Rarity.kt). */
     val tiers: Map<String, String> get() = CreatureArt.tiers
 
+    /** Which pets come from a hidden achievement instead of the store's eggs (Achievements.kt). */
+    val from: Map<String, String> get() = CreatureArt.from
+
     /** Every creature at every stage. */
     val creatures: Map<String, Map<Stage, Sprite>> get() = CreatureArt.creatures
 

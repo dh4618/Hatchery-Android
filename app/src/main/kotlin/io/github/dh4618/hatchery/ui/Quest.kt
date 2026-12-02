@@ -52,7 +52,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.dh4618.hatchery.core.Achievements
 import io.github.dh4618.hatchery.core.BonusState
+import io.github.dh4618.hatchery.core.Sprite
+import io.github.dh4618.hatchery.core.Stage
 import io.github.dh4618.hatchery.core.Quest
 import io.github.dh4618.hatchery.core.Sprites
 import io.github.dh4618.hatchery.model.LocalWorld
@@ -150,7 +153,7 @@ fun QuestSheet() {
             }
             QuestRow(
                 name = lang.t("quest.bonus"), stars = Quest.BONUS_STARS, state = world.bonus, status = null,
-                chest = true, note = lang.t("quest.bonusExpires"),
+                chest = true,
             ) { from -> model.collectBonus(from) }
             Hint(lang.t("quest.hint"), Modifier.padding(top = 8.dp))
         }
@@ -287,3 +290,51 @@ fun BonusChest(state: BonusState) {
         }
     }
 }
+
+/** A hidden achievement's egg arriving. Like a reward it stays until it is taken in — no tapping
+ *  away, and Back does nothing; nothing says which achievement it was for, and the pet's name
+ *  stays ??? until it hatches. */
+@Composable
+fun GiftPopup(gift: Achievements.Gift) {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    BackHandler {}
+    var shown by remember(gift) { mutableLongStateOf(model.clock()) }
+    var now by remember { mutableLongStateOf(model.clock()) }
+    LaunchedEffect(gift) {
+        shown = model.clock()
+        while (model.clock() - shown < 1000) withFrameMillis { now = model.clock() }
+        now = model.clock()
+    }
+    val e = (now - shown) / 1000.0
+    Box(
+        Modifier.fillMaxSize()
+            .background(p.bgColor.copy(alpha = 0.94f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .semantics { contentDescription = lang.t("gift.title") },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+            Box(Modifier.height(130.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (e < 0.7) for (i in 0 until 8) {
+                    Box(Modifier.rotate(i * 45f).offset(y = (-minOf(110.0, 20 + e * 160)).dp).size(6.dp).background(p.accentColor))
+                }
+                val pop = if (e < 0.12) 0.4f else if (e < 0.25) 1.18f else if (e < 0.4) 0.94f else 1f
+                PixelImage(Sprites.sprite(gift.species, Stage.EGG), 96.dp, Modifier.scale(pop))
+            }
+            Text(lang.t("gift.title"), Modifier.padding(top = 12.dp), style = p.display(30).copy(color = p.accentColor))
+            Text(lang.t("gift.body"), style = p.ui(16, FontWeight.SemiBold))
+            Box(
+                Modifier.padding(top = 18.dp).background(p.accentColor, RoundedCornerShape(12.dp))
+                    .clickable { model.acceptGift(gift.id) }
+                    .padding(vertical = 13.dp, horizontal = 48.dp),
+            ) {
+                Text(lang.t("gift.accept"), style = p.ui(15, FontWeight.SemiBold).copy(color = p.onAccentColor))
+            }
+        }
+    }
+}
+
+/** A pet not yet met: its shape in one flat colour — whatever it is drawn in. */
+val Sprite.silhouette: Sprite get() = Sprite(w, h, palette.map { "currentColor" }, animations)

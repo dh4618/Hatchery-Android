@@ -21,6 +21,9 @@ import io.github.dh4618.hatchery.core.DailyStars
 import io.github.dh4618.hatchery.core.BonusState
 import io.github.dh4618.hatchery.core.Quest
 import io.github.dh4618.hatchery.core.bonusState
+import io.github.dh4618.hatchery.core.Achievements
+import io.github.dh4618.hatchery.core.giftsWaiting
+import io.github.dh4618.hatchery.core.undiscovered
 import io.github.dh4618.hatchery.core.stableSorted
 import io.github.dh4618.hatchery.ui.Lang
 
@@ -46,6 +49,12 @@ class World(val snapshot: Snapshot, val today: DateKey) {
     }
     /** Today's all-done bonus. */
     val bonus: BonusState = game.bonusState(today, allDone)
+    /** The hidden achievements' standing, the first egg earned and not yet taken in (it waits
+     *  on the doorstep while the shelf is full), and the pets not yet met. */
+    val facts: Achievements.Facts = Achievements.facts(snapshot.days, snapshot.recurring, snapshot.goals, today)
+    val gift: Achievements.Gift? = game.giftsWaiting(facts).firstOrNull()
+    val giftFits: Boolean get() = game.eggs.size < Game.MAX_EGGS
+    val dex: List<Achievements.Unmet> = game.undiscovered()
 
     val goals: List<Goal> get() = snapshot.goals
     val recurring: List<RepeatingTask> get() = snapshot.recurring

@@ -70,23 +70,27 @@ fun Game.unlocks(tiers: Map<String, String> = Sprites.tiers): Unlocks {
 }
 
 /** The pets an egg could hold: unlocked, and not one you have, counting opened eggs. */
-fun Game.eggPool(tiers: Map<String, String> = Sprites.tiers): List<String> {
+/** Only the store's pets: one that comes from a hidden achievement (Achievements.kt) never
+ *  comes out of an egg you buy. */
+fun storePets(from: Map<String, String> = Sprites.from): List<String> = Sprites.speciesIds.filter { from[it] == null }
+
+fun Game.eggPool(tiers: Map<String, String> = Sprites.tiers, from: Map<String, String> = Sprites.from): List<String> {
     val had = hadSpecies
     val open = unlocks(tiers)
-    return Sprites.speciesIds.filter { it !in had && open.has(Tier.of(it, tiers)) }
+    return storePets(from).filter { it !in had && open.has(Tier.of(it, tiers)) }
 }
 
 /** How many more eggs there are new pets for: the pool, less the unopened eggs already
  *  waiting for one. An egg is only sold while this is above zero. */
-fun Game.eggsWaiting(tiers: Map<String, String> = Sprites.tiers): Int =
-    eggPool(tiers).size - eggs.count { it.species == null }
+fun Game.eggsWaiting(tiers: Map<String, String> = Sprites.tiers, from: Map<String, String> = Sprites.from): Int =
+    eggPool(tiers, from).size - eggs.count { it.species == null }
 
 /** Null when an egg can be bought for a new pet; otherwise why not. */
-fun Game.eggBlock(tiers: Map<String, String> = Sprites.tiers): EggBlock? {
-    if (eggsWaiting(tiers) > 0) return null
-    if (eggPool(tiers).isNotEmpty()) return EggBlock.Held
+fun Game.eggBlock(tiers: Map<String, String> = Sprites.tiers, from: Map<String, String> = Sprites.from): EggBlock? {
+    if (eggsWaiting(tiers, from) > 0) return null
+    if (eggPool(tiers, from).isNotEmpty()) return EggBlock.Held
     val had = hadSpecies
-    val missing = Sprites.speciesIds.filter { it !in had }.map { Tier.of(it, tiers) }
+    val missing = storePets(from).filter { it !in had }.map { Tier.of(it, tiers) }
     val open = unlocks(tiers)
     if (!open.rare && Tier.RARE in missing) return EggBlock.Rare(Game.RARE_AFTER_ADULTS - open.adults)
     if (!open.legendary && Tier.LEGENDARY in missing) return EggBlock.Legendary
@@ -96,9 +100,10 @@ fun Game.eggBlock(tiers: Map<String, String> = Sprites.tiers): EggBlock? {
 /** Which pet a roll opens: from the pool, each weighted by its tier. An egg bought before
  *  rarity — more eggs waiting than new pets — still opens: into any pet you don't have, or,
  *  with nothing new left at all, any pet. */
-internal fun Game.rolled(pick: Int, tiers: Map<String, String>): String {
+internal fun Game.rolled(pick: Int, tiers: Map<String, String>, from: Map<String, String>): String {
     val had = hadSpecies
-    val pool = eggPool(tiers).ifEmpty { Sprites.speciesIds.filter { it !in had } }.ifEmpty { Sprites.speciesIds }
+    val store = storePets(from).ifEmpty { Sprites.speciesIds }
+    val pool = eggPool(tiers, from).ifEmpty { store.filter { it !in had } }.ifEmpty { store }
     val weights = pool.map { Tier.of(it, tiers).weight }
     var r = Math.abs(pick.toLong()) % weights.sum()
     var i = 0

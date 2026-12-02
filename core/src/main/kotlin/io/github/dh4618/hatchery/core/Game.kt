@@ -114,6 +114,9 @@ data class Game(
     val questFrom: DateKey? = null,
     val claims: Map<DateKey, List<Int>> = emptyMap(),
     val bonus: List<DateKey> = emptyList(),
+    /** The hidden achievements whose egg has arrived (Achievements.kt). Any string is kept: an
+     *  achievement from a later version is still one already paid. */
+    val gifts: List<String> = emptyList(),
 ) {
     /** Written in the shape it is read in, so a save round-trips exactly. */
     fun toJson(): JsonObject = buildMap {
@@ -131,6 +134,7 @@ data class Game(
         questFrom?.let { put("questFrom", it) }
         if (claims.isNotEmpty()) put("claims", claims)
         if (bonus.isNotEmpty()) put("bonus", bonus)
+        if (gifts.isNotEmpty()) put("gifts", gifts)
     }
 
     // ---- stars ----
@@ -156,17 +160,17 @@ data class Game(
     // ---- actions ----
 
     /** Only while there is a new pet for the egg to hold (Rarity.kt). */
-    fun buyingEgg(total: Int, id: String, tiers: Map<String, String> = Sprites.tiers): Game? {
-        if (eggs.size >= MAX_EGGS || eggsWaiting(tiers) <= 0 || stars(total).balance < EGG_PRICE) return null
+    fun buyingEgg(total: Int, id: String, tiers: Map<String, String> = Sprites.tiers, from: Map<String, String> = Sprites.from): Game? {
+        if (eggs.size >= MAX_EGGS || eggsWaiting(tiers, from) <= 0 || stars(total).balance < EGG_PRICE) return null
         return copy(spent = spent + EGG_PRICE, eggs = eggs + Entry(id))
     }
 
     /** Rolled once and written down: `pick` is the roll, and the species is stored, never
      *  re-derived. A pet you don't have, weighted by tier (Rarity.kt). */
-    fun openingEgg(id: String, pick: Int, tiers: Map<String, String> = Sprites.tiers): Game? {
+    fun openingEgg(id: String, pick: Int, tiers: Map<String, String> = Sprites.tiers, from: Map<String, String> = Sprites.from): Game? {
         val i = eggs.indexOfFirst { it.id == id }
         if (i < 0 || eggs[i].species != null) return null
-        val species = rolled(pick, tiers)
+        val species = rolled(pick, tiers, from)
         return copy(eggs = eggs.mapIndexed { j, e -> if (j == i) e.copy(species = species) else e })
     }
 
@@ -377,6 +381,7 @@ data class Game(
                     val kept = Quest.milestones.map { it.at }.filter { it in ats }
                     if (DATE_KEY.matches(d) && kept.isNotEmpty()) d to kept else null
                 }?.toMap() ?: emptyMap(),
+                gifts = (o["gifts"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.takeIf { g -> g.isNotEmpty() } }.distinct(),
                 bonus = (o["bonus"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.takeIf { d -> DATE_KEY.matches(d) } }
                     .distinct().sorted(),
             )

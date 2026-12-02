@@ -131,6 +131,7 @@ fun Game.combining(other: Game): Game {
         questFrom = listOfNotNull(questFrom, other.questFrom).minOrNull(),
         claims = unionOfClaims(listOf(claims, other.claims)),
         bonus = (bonus + other.bonus).distinct().sorted(),
+        gifts = (gifts + other.gifts).distinct(),
         creatures = order.filter { it in creature }.map { entries.getValue(it) },
         eggs = order.filter { it !in creature }.map { entries.getValue(it) },
         owned = owned,
