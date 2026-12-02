@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 import io.github.dh4618.hatchery.model.AppModel
 import io.github.dh4618.hatchery.ui.HatcheryRoot
 
@@ -32,6 +33,14 @@ class MainActivity : ComponentActivity() {
                 val style = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            // Each minute: the time-of-day theme turns over on the hour, not when the app is
+            // next opened.
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(60_000)
+                    model.refreshToday()
+                }
             }
             HatcheryRoot(model)
         }

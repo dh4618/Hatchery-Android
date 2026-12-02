@@ -24,7 +24,7 @@ import io.github.dh4618.hatchery.ui.ThemeId
  *      adb shell am start -n io.github.dh4618.hatchery/.MainActivity \
  *          --ez demo true            the made-up week, in memory
  *          --es tab pet              day · pet · store · progress
- *          --es theme dracula        any theme id
+ *          --es theme dark           light · dark
  *          --es language zh-CN       en · zh-CN
  *          --ez settings true        Settings open
  *          --es goal g-fitness       Settings open on a goal (or __no_goal__)

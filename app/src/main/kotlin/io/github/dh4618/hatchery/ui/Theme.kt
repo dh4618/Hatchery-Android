@@ -12,48 +12,53 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-// The four colour themes, the iOS app's palettes exactly. A palette is nine colours and five
-// goal colours; everything else on screen is derived from those, so a theme is one entry here
-// and nothing anywhere else.
+// Two themes, Light and Dark: one app in two lights rather than four looks. They share the
+// accent — the app's rose, brightened for the dark — the goal colours' order and serif
+// headings, so switching between them, by hand or with the time of day, keeps everything where
+// it was. The iOS app's palettes exactly. A palette is nine colours and five goal colours;
+// everything else on screen is derived from those.
 
 enum class ThemeId(val raw: String, val nameKey: String) {
-    ROSE_PINE_DAWN("rose-pine-dawn", "theme.rosePineDawn"),
-    WA_IRO("wa-iro", "theme.waIro"),
-    DRACULA("dracula", "theme.dracula"),
-    SWISS("swiss", "theme.swiss");
+    LIGHT("light", "theme.light"),
+    DARK("dark", "theme.dark");
 
     val palette: Palette
         get() = when (this) {
-            ROSE_PINE_DAWN -> Palette(
-                bg = 0xFAF4ED, surface = 0xFFFAF3, ink = 0x575279, muted = 0x797593, line = 0xF2E9E1,
-                accent = 0xA9536A, onAccent = 0xFFFFFF, danger = 0xB4637A,
+            // Swiss's white and greys, with the rose.
+            LIGHT -> Palette(
+                bg = 0xFFFFFF, surface = 0xF4F2F3, ink = 0x1F1B24, muted = 0x5E5862, line = 0xE6E1E4,
+                accent = 0xA9536A, onAccent = 0xFFFFFF, danger = 0xC2413B,
                 goals = listOf(0x286983, 0x56949F, 0xD7827E, 0x907AA9, 0xEA9D34),
             )
-            WA_IRO -> Palette(
-                bg = 0xF3EEE1, surface = 0xFBF8F0, ink = 0x2E2930, muted = 0x6E6458, line = 0xE3DBC8,
-                accent = 0x5F7034, onAccent = 0xFFFFFF, danger = 0xB7282E,
-                goals = listOf(0x2B4B65, 0x6A7B3A, 0xC0702A, 0x884898, 0x9E7A3B),
-            )
-            DRACULA -> Palette(
+            // Dracula's greys, with the same rose brightened to read on them.
+            DARK -> Palette(
                 bg = 0x282A36, surface = 0x343746, ink = 0xF8F8F2, muted = 0xA9AECB, line = 0x44475A,
-                accent = 0xBD93F9, onAccent = 0x282A36, danger = 0xFF5555,
-                goals = listOf(0x8BE9FD, 0x50FA7B, 0xFFB86C, 0xFF79C6, 0xF1FA8C), isDark = true,
-            )
-            // Black, white and one red. The one theme whose headings are a grotesque rather
-            // than a serif, set bold and tight the way the style wants.
-            SWISS -> Palette(
-                bg = 0xFFFFFF, surface = 0xF2F2F2, ink = 0x111111, muted = 0x5C5C5C, line = 0xE3E3E3,
-                accent = 0xE30613, onAccent = 0xFFFFFF, danger = 0xE30613,
-                goals = listOf(0x111111, 0x0057B8, 0xE30613, 0x8C8C8C, 0xF2A900), serifDisplay = false,
+                accent = 0xEC8FA8, onAccent = 0x282A36, danger = 0xFF6E6E,
+                goals = listOf(0x8BE9FD, 0x50FA7B, 0xFFB86C, 0xBD93F9, 0xF1FA8C), isDark = true,
             )
         }
 
-    /** The room's plain wall has a tile drawn for each theme. */
-    val roomTile: String get() = "room_tile_${raw.replace('-', '_')}"
+    /** The room's plain wall: the tiles drawn for Swiss and Dracula, which these grew from. */
+    val roomTile: String
+        get() = when (this) {
+            LIGHT -> "room_tile_swiss"
+            DARK -> "room_tile_dracula"
+        }
 
     companion object {
-        val fallback = ROSE_PINE_DAWN
-        fun of(raw: String?): ThemeId? = entries.firstOrNull { it.raw == raw }
+        val fallback = LIGHT
+
+        /** A saved theme, including one from before there were only two: Dracula was the dark
+         *  one; Rosé Pine Dawn, Wa-iro and Swiss were all light. */
+        fun of(raw: String?): ThemeId? {
+            if (raw.isNullOrEmpty()) return null
+            return entries.firstOrNull { it.raw == raw } ?: if (raw == "dracula") DARK else LIGHT
+        }
+
+        /** With the time of day: light from 7:00 until 19:00 by the phone's clock, dark otherwise. */
+        const val LIGHT_FROM = 7
+        const val DARK_FROM = 19
+        fun forHour(hour: Int): ThemeId = if (hour in LIGHT_FROM until DARK_FROM) LIGHT else DARK
     }
 }
 
@@ -72,7 +77,7 @@ data class Palette(
     val danger: Int,
     val goals: List<Int>,
     val isDark: Boolean = false,
-    /** Headings in a serif; Swiss turns this off. */
+    /** Headings in a serif. Both themes keep it on. */
     val serifDisplay: Boolean = true,
 ) {
     val bgColor get() = hexColor(bg)
@@ -117,7 +122,7 @@ data class Palette(
     fun pixel(size: Int, weight: FontWeight = FontWeight.Normal): TextStyle =
         TextStyle(fontFamily = PixelFace, fontWeight = weight, fontSize = size.sp, fontFeatureSettings = "tnum", color = inkColor)
 
-    /** Tracking for headings: Swiss is set tight. */
+    /** Tracking for headings: a grotesque is set tight. */
     val displayTracking: TextUnit get() = if (serifDisplay) 0.em else (-0.02).em
 }
 
