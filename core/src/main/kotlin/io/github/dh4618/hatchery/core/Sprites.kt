@@ -58,6 +58,9 @@ object Sprites {
     /** The pets no longer found; one already had stays, drawn as ever. */
     val archived: List<String> get() = CreatureArt.archived
 
+    /** The pets that sleep by day rather than by night (Sleep.kt). */
+    val nocturnal: List<String> get() = CreatureArt.nocturnal
+
     /** Each species' tier, as animations.json names it (Rarity.kt). */
     val tiers: Map<String, String> get() = CreatureArt.tiers
 

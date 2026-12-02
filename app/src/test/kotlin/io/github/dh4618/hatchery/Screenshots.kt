@@ -36,9 +36,9 @@ class Screenshots {
     private val wednesday = LocalDate.of(2026, 11, 18).atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun shoot(name: String, options: Demo.Options, before: () -> Unit = {}) {
+    private fun shoot(name: String, options: Demo.Options, at: Long = wednesday, before: () -> Unit = {}) {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val model = AppModel(app, LocalStore(null), accounts = null, clock = { wednesday })
+        val model = AppModel(app, LocalStore(null), accounts = null, clock = { at })
         Demo.prepare(model, options)
         compose.setContent { HatcheryRoot(model) }
         compose.waitForIdle()
@@ -53,6 +53,10 @@ class Screenshots {
     @Test fun form() = shoot("form", Demo.Options(form = "add"))
     @Test fun pet() = shoot("pet", Demo.Options(tab = "pet"))
     @Test fun petDark() = shoot("pet-dark", Demo.Options(tab = "pet", theme = "dark"))
+    @Test fun petAsleep() = shoot(
+        "pet-asleep", Demo.Options(tab = "pet", theme = "dark", petsSleep = true),
+        at = LocalDate.of(2026, 11, 18).atTime(23, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+    )
     @Test fun store() = shoot("store", Demo.Options(tab = "store"))
     @Test fun progress() = shoot("progress", Demo.Options(tab = "progress"))
     @Test fun settings() = shoot("settings", Demo.Options(settings = true))

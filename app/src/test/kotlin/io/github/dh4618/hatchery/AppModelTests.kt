@@ -220,6 +220,14 @@ class AppModelTests {
     }
 
     @Test
+    fun petsCanSleepIsOffUntilTurnedOnAndRemembered() {
+        val m = model()
+        assertFalse(m.petsSleep)
+        m.petsSleep = true
+        assertTrue(model().petsSleep)
+    }
+
+    @Test
     fun midnightMovesTodayAndTheDayYouWereOn() {
         var now = noon
         val m = AppModel(app, LocalStore(null), accounts = null, clock = { now })

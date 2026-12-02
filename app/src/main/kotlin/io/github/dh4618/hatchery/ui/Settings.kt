@@ -420,7 +420,7 @@ const val PREFERENCES_ROUTE = "~preferences"
 /** The route of the notifications page. */
 const val NOTIFICATIONS_ROUTE = "~notifications"
 
-/** The theme, and whether the time of day chooses it. */
+/** The theme, whether the time of day chooses it, and whether pets sleep. */
 @Composable
 private fun PreferencesPage() {
     val model = LocalModel.current
@@ -434,6 +434,7 @@ private fun PreferencesPage() {
         Box(Modifier.padding(top = 8.dp)) {
             SwitchRow(lang.t("prefs.byTime"), lang.t("prefs.byTimeHint"), model.themeByTime) { model.themeByTime = it }
         }
+        SwitchRow(lang.t("prefs.petsSleep"), lang.t("prefs.petsSleepHint"), model.petsSleep) { model.petsSleep = it }
     }
 }
 

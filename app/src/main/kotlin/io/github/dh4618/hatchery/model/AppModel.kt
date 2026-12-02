@@ -154,6 +154,7 @@ class AppModel(
 
     private var themeChoice by mutableStateOf(ThemeId.of(prefs.getString(THEME_KEY, null)) ?: ThemeId.fallback)
     private var themeByTimeChoice by mutableStateOf(prefs.getBoolean(THEME_BY_TIME_KEY, false))
+    private var petsSleepChoice by mutableStateOf(prefs.getBoolean(PETS_SLEEP_KEY, false))
     private var streakReminderChoice by mutableStateOf(prefs.getBoolean(STREAK_REMINDER_KEY, false))
     private var languageChoice by mutableStateOf(Language.of(prefs.getString(LANGUAGE_KEY, null)) ?: Language.fallback)
     /** Set from the demo's launch: shown, never written down. */
@@ -182,6 +183,14 @@ class AppModel(
         set(value) {
             themeByTimeChoice = value
             if (!keepChoices) prefs.edit { putBoolean(THEME_BY_TIME_KEY, value) }
+        }
+
+    /** Pets sleep through their sleeping hours (Sleep in core) when this is on. */
+    var petsSleep: Boolean
+        get() = petsSleepChoice
+        set(value) {
+            petsSleepChoice = value
+            if (!keepChoices) prefs.edit { putBoolean(PETS_SLEEP_KEY, value) }
         }
 
     // ---- notifications ----
@@ -728,6 +737,7 @@ class AppModel(
     companion object {
         const val THEME_KEY = "theme"
         const val THEME_BY_TIME_KEY = "themeByTime"
+        const val PETS_SLEEP_KEY = "petsSleep"
         const val STREAK_REMINDER_KEY = "notify.streak"
 
         /** The hour of a moment, by the phone's clock and time zone. */

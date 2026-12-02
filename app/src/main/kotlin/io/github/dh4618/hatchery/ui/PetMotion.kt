@@ -66,6 +66,20 @@ object PetMotion {
         return x
     }
 
+    /** Asleep: up one sprite pixel for the second half of every 2.5 seconds — breathing. */
+    fun breathe(seed: UInt, t: Double): Int = if (phase(t, 2.5, seconds(seed, 8, 16u)) >= 0.5) -1 else 0
+
+    /** The zzz of a pet asleep (art/effects/zzz.png): four 16x16 frames side by side, half a
+     *  second each; its top-left one right of the head's centre and fourteen above the top of
+     *  the head, from the same anchor as the heart. Reduced motion holds frame 2. */
+    const val ZZZ_FRAME = 16
+    const val ZZZ_FRAMES = 4
+    const val ZZZ_SECONDS = 0.5
+    const val ZZZ_DX = 1
+    const val ZZZ_DY = -14
+    const val ZZZ_STILL = 2
+    fun zzzFrame(t: Double): Int = (t / ZZZ_SECONDS).toInt().mod(ZZZ_FRAMES)
+
     /** The heart's rise over 1.1 seconds, in sprite pixels, and whether it is still showing. */
     fun heart(elapsed: Double): Pair<Int, Boolean> {
         val p = elapsed / 1.1
@@ -92,12 +106,18 @@ fun rememberClock(): State<Double> {
 
 /** A pet at one moment. `size` is its whole 24-pixel canvas. */
 @Composable
-fun PetSprite(sprite: Sprite, size: Dp, seed: UInt, isEgg: Boolean, now: Double, modifier: Modifier = Modifier, pettedAt: Double? = null) {
+fun PetSprite(
+    sprite: Sprite, size: Dp, seed: UInt, isEgg: Boolean, now: Double, modifier: Modifier = Modifier,
+    pettedAt: Double? = null,
+    /** Asleep: its blink frame and nothing else, breathing, with the zzz; never petted. */
+    asleep: Boolean = false,
+) {
     val reduce = LocalModel.current.reduceMotion
     val u = size / sprite.w
-    val elapsed = pettedAt?.let { now - it }
+    val elapsed = if (asleep) null else pettedAt?.let { now - it }
     val happy = elapsed != null
     val frame = when {
+        asleep -> if (sprite.hasAltFrame) Frame.ALT else Frame.STILL
         happy && !isEgg && sprite.happy != null -> Frame.HAPPY
         !happy && !reduce && sprite.hasAltFrame && PetMotion.blinking(seed, now) -> Frame.ALT
         else -> Frame.STILL
@@ -105,6 +125,7 @@ fun PetSprite(sprite: Sprite, size: Dp, seed: UInt, isEgg: Boolean, now: Double,
     val dx = if (reduce || !happy || !isEgg) 0 else PetMotion.shake(elapsed)
     val dy = when {
         reduce -> 0
+        asleep -> PetMotion.breathe(seed, now)
         happy -> if (isEgg) 0 else PetMotion.hop(elapsed)
         else -> PetMotion.bob(seed, now)
     }
@@ -112,6 +133,13 @@ fun PetSprite(sprite: Sprite, size: Dp, seed: UInt, isEgg: Boolean, now: Double,
     val head = Sprites.headAnchor(sprite)
     Box(modifier.size(size, u * sprite.h)) {
         PixelImage(sprite, size, Modifier.offset(u * dx, u * dy), fit = PixelFit.CANVAS, frame = frame)
+        // Outside what breathes, so it stays put: one 16x16 frame of the four.
+        if (asleep) {
+            ArtFrame(
+                "zzz", PetMotion.ZZZ_FRAME, if (reduce) PetMotion.ZZZ_STILL else PetMotion.zzzFrame(now), u,
+                Modifier.offset(u * (head.x + PetMotion.ZZZ_DX), u * (head.y + PetMotion.ZZZ_DY)),
+            )
+        }
         // Outside what hops, so it rises straight up rather than hopping along.
         if (happy && visible) ArtImage("heart", 7, 6, u, Modifier.offset(u * (head.x - 3), u * (head.y - 8 + rise)))
     }
