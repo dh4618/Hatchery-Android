@@ -1,5 +1,9 @@
 package io.github.dh4618.hatchery.ui
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import io.github.dh4618.hatchery.core.Owned
+import io.github.dh4618.hatchery.core.Achievements
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -154,12 +158,39 @@ private fun CollectionGrid() {
     val game = world.game
     val rows = game.collection
     if (rows.isEmpty()) EmptyNote(lang.t("game.collectionEmpty")) else Hint(lang.t("game.collectionHint"), Modifier.padding(bottom = 8.dp))
+    // An earned egg with no space for it yet. It arrives, with its popup, when a hatch makes room.
+    if (world.gift != null && !world.giftFits) {
+        Text(
+            lang.t("gift.doorstep"),
+            Modifier.fillMaxWidth().padding(bottom = 10.dp).background(p.accentSoft, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+            style = p.ui(13, FontWeight.SemiBold).copy(color = p.accentColor),
+        )
+    }
+    // The greyed-out pet whose card is open, if any.
+    var peek by remember { mutableStateOf<Achievements.Unmet?>(null) }
+    // What you own, then every pet not yet met.
+    val cells: List<Any> = rows + world.dex
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (line in rows.chunked(3)) {
+        for (line in cells.chunked(3)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (row in line) {
-                    val species = row.species
+                for (cell in line) {
                     val shape = RoundedCornerShape(18.dp)
+                    if (cell is Achievements.Unmet) {
+                        // Greyed out: its shape and nothing else. Tapping says only what it would
+                        // take to meet it — for a pet from a hidden achievement, a hint.
+                        Box(
+                            Modifier.weight(1f).heightIn(min = 110.dp).clip(shape).background(p.surfaceColor).border(1.dp, p.lineColor, shape)
+                                .clickable { peek = cell }
+                                .clearAndSetSemantics { contentDescription = lang.t("dex.unknown") }
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            PixelImage(Sprites.sprite(cell.species, Stage.ADULT).silhouette, 72.dp, Modifier.alpha(0.45f), fit = PixelFit.CANVAS, tint = p.muted)
+                        }
+                        continue
+                    }
+                    val row = cell as Owned
+                    val species = row.species
                     if (species != null) {
                         // The card is the button: tapping a pet puts it on show.
                         val on = game.activeId == row.id
@@ -198,6 +229,22 @@ private fun CollectionGrid() {
                 repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+    peek?.let { unmet ->
+        AlertDialog(
+            onDismissRequest = { peek = null },
+            confirmButton = { TextButton({ peek = null }) { Text(lang.t("common.close"), style = p.ui(14, FontWeight.SemiBold).copy(color = p.accentColor)) } },
+            containerColor = p.surfaceColor,
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    PixelImage(Sprites.sprite(unmet.species, Stage.ADULT).silhouette, 72.dp, fit = PixelFit.CANVAS, tint = p.muted)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(lang.t("game.unknownName"), style = p.ui(16, FontWeight.SemiBold))
+                        Text(lang.t(unmet.from?.let { "hint.$it" } ?: "dex.fromEgg"), style = p.ui(14))
+                    }
+                }
+            },
+        )
     }
 }
 

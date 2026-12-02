@@ -13,6 +13,10 @@ internal object CreatureArt {
         "inky" to "common",
     )
 
+    /** The hidden achievement a pet comes from, for a pet that never comes out of a store egg. */
+    val from: Map<String, String> = mapOf(
+    )
+
     /** Every creature at every stage. */
     val creatures: Map<String, Map<Stage, Sprite>> = mapOf(
         "fox" to mapOf(Stage.EGG to foxEgg(), Stage.KID to foxKid(), Stage.YOUNG to foxYoung(), Stage.ADULT to foxAdult()),
