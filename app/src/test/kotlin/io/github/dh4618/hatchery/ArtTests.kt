@@ -20,12 +20,14 @@ class ArtTests {
         for (name in names) assertNotNull(artDrawable(name), "no picture named $name")
     }
 
-    // Every pet has a name and a line about it, in both languages: the Feeding card shows the
-    // line once a pet has hatched.
+    // Every pet has a line about it in both languages (the Feeding card shows it once a pet
+    // has hatched), and a name in English only: a pet's name is its name in every language.
     @Test
     fun everyPetHasANameAndALineAboutIt() {
-        for (species in Sprites.speciesIds) for (key in listOf("species.$species", "about.$species")) {
-            assertTrue(key in Strings.en && key in Strings.zhCN, "$key is said in both languages")
+        for (species in Sprites.speciesIds) {
+            assertTrue("about.$species" in Strings.en && "about.$species" in Strings.zhCN, "about.$species is said in both languages")
+            assertTrue("species.$species" in Strings.en, "species.$species has an English name")
+            assertTrue("species.$species" !in Strings.zhCN, "species.$species is not translated")
         }
     }
 }

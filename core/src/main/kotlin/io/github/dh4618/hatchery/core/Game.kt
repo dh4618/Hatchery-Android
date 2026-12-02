@@ -228,9 +228,10 @@ data class Game(
             .stableSorted { a, b -> a.progress > b.progress }
     }
 
-    /** Which species you can put a name to: one of them has been out of its shell. */
+    /** Which species you can put a name to: one of them is fully grown. The name is the payoff
+     *  for raising it, so until then — egg, kid, young adult — the app shows ???. */
     val knownSpecies: Set<String>
-        get() = collection.mapNotNull { if (it.stage != Stage.EGG) it.species else null }.toSet()
+        get() = collection.mapNotNull { if (it.stage == Stage.ADULT) it.species else null }.toSet()
 
     /** Every picture collected, by species in sprite order, stages in growth order. Progress
      *  only goes up, so the stages a creature has been through are implied by where it is. */
