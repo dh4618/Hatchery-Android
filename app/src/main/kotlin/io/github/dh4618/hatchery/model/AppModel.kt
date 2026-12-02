@@ -24,6 +24,7 @@ import io.github.dh4618.hatchery.core.OneOffTask
 import io.github.dh4618.hatchery.core.Preset
 import io.github.dh4618.hatchery.core.RepeatingTask
 import io.github.dh4618.hatchery.core.Records
+import io.github.dh4618.hatchery.core.Reminders
 import io.github.dh4618.hatchery.core.Snapshot
 import io.github.dh4618.hatchery.core.Stage
 import io.github.dh4618.hatchery.core.TaskForm
@@ -152,16 +153,78 @@ class AppModel(
     var saveError: String? by mutableStateOf(null)
 
     private var themeChoice by mutableStateOf(ThemeId.of(prefs.getString(THEME_KEY, null)) ?: ThemeId.fallback)
+    private var themeByTimeChoice by mutableStateOf(prefs.getBoolean(THEME_BY_TIME_KEY, false))
+    private var streakReminderChoice by mutableStateOf(prefs.getBoolean(STREAK_REMINDER_KEY, false))
     private var languageChoice by mutableStateOf(Language.of(prefs.getString(LANGUAGE_KEY, null)) ?: Language.fallback)
     /** Set from the demo's launch: shown, never written down. */
     private var keepChoices = false
 
+    /** The hour now, by the phone's clock: what the time-of-day theme and the reminders go by.
+     *  Kept up to date by refreshToday, which the screen calls each minute. */
+    var hour by mutableIntStateOf(hourAt(clock()))
+        private set
+
+    /** The theme on screen: the one chosen, or with the time of day if that is on. Setting it
+     *  sets the one chosen. */
     var theme: ThemeId
-        get() = themeChoice
+        get() = if (themeByTime) ThemeId.forHour(hour) else themeChoice
         set(value) {
             themeChoice = value
             if (!keepChoices) prefs.edit { putString(THEME_KEY, value.raw) }
         }
+
+    /** The theme picked by hand, kept while the time of day decides, for when it stops. */
+    val chosenTheme: ThemeId get() = themeChoice
+
+    /** Light by day and dark by night, by the phone's clock (ThemeId.forHour). */
+    var themeByTime: Boolean
+        get() = themeByTimeChoice
+        set(value) {
+            themeByTimeChoice = value
+            if (!keepChoices) prefs.edit { putBoolean(THEME_BY_TIME_KEY, value) }
+        }
+
+    // ---- notifications ----
+
+    /** The 3pm streak reminder (Reminders.nextStreak). Turning it on asks the phone first, from
+     *  the Notifications page; refused, it stays off and the page says where to change that. */
+    val streakReminder: Boolean get() = streakReminderChoice
+    /** The phone has said no to notifications from the app. */
+    var notificationsDenied by mutableStateOf(false)
+        private set
+
+    /** On only with the phone's leave: `permitted` is what the permission asked for came back as. */
+    fun setStreakReminder(on: Boolean, permitted: Boolean = StreakAlarm.permitted(context)) {
+        val value = on && permitted
+        notificationsDenied = on && !permitted
+        streakReminderChoice = value
+        prefs.edit { putBoolean(STREAK_REMINDER_KEY, value) }
+        scheduleReminders()
+    }
+
+    /** Whether the phone still lets the app notify, for the Notifications page to say so. */
+    fun checkNotificationPermission() {
+        notificationsDenied = streakReminder && !StreakAlarm.permitted(context)
+    }
+
+    /** Leaves the one streak reminder the log calls for waiting with the phone, replacing any
+     *  left before: asked again on every change, so ticking something moves it to tomorrow. */
+    fun scheduleReminders() {
+        if (keepChoices) return
+        val next = if (streakReminder) Reminders.nextStreak(snapshot.days, today, hour) else null
+        if (next == null) {
+            StreakAlarm.cancel(context)
+            return
+        }
+        val l = lang
+        val at = java.time.LocalDate.parse(next.day).atTime(Reminders.STREAK_HOUR, 0)
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        StreakAlarm.schedule(
+            context, at, l.t("notify.streakTitle"),
+            if (next.streak == 1) l.t("notify.streakBodyOne") else l.t("notify.streakBody", next.streak),
+            l.t("notify.streak"),
+        )
+    }
 
     var language: Language
         get() = languageChoice
@@ -197,6 +260,7 @@ class AppModel(
     fun refresh() {
         snapshot = Snapshot.of(store.records)
         settleStars()
+        scheduleReminders()
     }
 
     /** Starting the daily quest (and, on a new account, the baseline), and letting off a task
@@ -228,11 +292,15 @@ class AppModel(
 
     /** Midnight, or coming back to the app on another day. If you were looking at today, you
      *  still are. */
+    /** The hour moves on too, for the time-of-day theme and the reminders. */
     fun refreshToday() {
+        val h = hourAt(clock())
+        if (h != hour) hour = h
         val key = Dates.keyAt(clock() / 1000.0)
         if (key == today) return
         if (selectedDate == today) selectedDate = key
         today = key
+        scheduleReminders()
     }
 
     /** Writes down anything the rules brought up to date on reading — an old save's growth,
@@ -659,6 +727,12 @@ class AppModel(
 
     companion object {
         const val THEME_KEY = "theme"
+        const val THEME_BY_TIME_KEY = "themeByTime"
+        const val STREAK_REMINDER_KEY = "notify.streak"
+
+        /** The hour of a moment, by the phone's clock and time zone. */
+        fun hourAt(millis: Long): Int =
+            java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).hour
         const val LANGUAGE_KEY = "language"
         const val DEVICE_KEY = "deviceId"
     }

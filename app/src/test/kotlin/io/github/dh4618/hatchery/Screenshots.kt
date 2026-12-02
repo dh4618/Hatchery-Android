@@ -48,15 +48,17 @@ class Screenshots {
     }
 
     @Test fun day() = shoot("day", Demo.Options())
-    @Test fun dayDracula() = shoot("day-dracula", Demo.Options(theme = "dracula"))
-    @Test fun dayChinese() = shoot("day-zh", Demo.Options(language = "zh-CN", theme = "wa-iro"))
+    @Test fun dayDark() = shoot("day-dark", Demo.Options(theme = "dark"))
+    @Test fun dayChinese() = shoot("day-zh", Demo.Options(language = "zh-CN"))
     @Test fun form() = shoot("form", Demo.Options(form = "add"))
     @Test fun pet() = shoot("pet", Demo.Options(tab = "pet"))
-    @Test fun petSwiss() = shoot("pet-swiss", Demo.Options(tab = "pet", theme = "swiss"))
+    @Test fun petDark() = shoot("pet-dark", Demo.Options(tab = "pet", theme = "dark"))
     @Test fun store() = shoot("store", Demo.Options(tab = "store"))
     @Test fun progress() = shoot("progress", Demo.Options(tab = "progress"))
     @Test fun settings() = shoot("settings", Demo.Options(settings = true))
     @Test fun goal() = shoot("goal", Demo.Options(goal = "g-fitness"))
+    @Test fun preferences() = shoot("preferences", Demo.Options(goal = io.github.dh4618.hatchery.ui.PREFERENCES_ROUTE))
+    @Test fun notifications() = shoot("notifications", Demo.Options(goal = io.github.dh4618.hatchery.ui.NOTIFICATIONS_ROUTE))
     @Test fun account() = shoot("account", Demo.Options(settings = true, signedOut = true)) {
         compose.onNodeWithText("Forgotten your password?").performScrollTo()
     }

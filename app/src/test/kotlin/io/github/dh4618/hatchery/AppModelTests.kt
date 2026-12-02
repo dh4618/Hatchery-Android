@@ -146,12 +146,77 @@ class AppModelTests {
     @Test
     fun theThemeAndLanguageAreRemembered() {
         val m = model()
-        m.theme = ThemeId.DRACULA
+        m.theme = ThemeId.DARK
         m.language = io.github.dh4618.hatchery.ui.Language.ZH_CN
         val again = model()
-        assertEquals(ThemeId.DRACULA, again.theme)
+        assertEquals(ThemeId.DARK, again.theme)
         assertEquals(io.github.dh4618.hatchery.ui.Language.ZH_CN, again.language)
         assertEquals(m.deviceId, again.deviceId)
+    }
+
+    // Four themes became two: what was saved before carries over, Dracula as Dark, the rest as Light.
+    @Test
+    fun anOldThemeCarriesOver() {
+        val prefs = app.getSharedPreferences("hatchery", 0)
+        for ((old, now) in listOf("dracula" to ThemeId.DARK, "swiss" to ThemeId.LIGHT, "wa-iro" to ThemeId.LIGHT, "rose-pine-dawn" to ThemeId.LIGHT)) {
+            prefs.edit().putString(AppModel.THEME_KEY, old).commit()
+            assertEquals(now, model().theme, old)
+        }
+    }
+
+    // With the time of day: light from 7 until 19, dark otherwise, the hand-picked one kept aside.
+    @Test
+    fun theTimeOfDayChoosesTheThemeWhenAsked() {
+        var now = noon
+        val m = AppModel(app, LocalStore(null), accounts = null, clock = { now })
+        m.theme = ThemeId.DARK
+        m.themeByTime = true
+        assertEquals(ThemeId.LIGHT, m.theme, "at noon")
+        now = LocalDate.of(2026, 11, 18).atTime(19, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        m.refreshToday()
+        assertEquals(ThemeId.DARK, m.theme, "at seven in the evening")
+        now = LocalDate.of(2026, 11, 19).atTime(6, 59).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        m.refreshToday()
+        assertEquals(ThemeId.DARK, m.theme, "until seven in the morning")
+        now = LocalDate.of(2026, 11, 19).atTime(7, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        m.refreshToday()
+        assertEquals(ThemeId.LIGHT, m.theme)
+        assertTrue(AppModel(app, LocalStore(null), accounts = null, clock = { now }).themeByTime, "it is remembered")
+        m.themeByTime = false
+        assertEquals(ThemeId.DARK, m.theme, "off again, the one picked by hand")
+    }
+
+    // The streak reminder: one alarm, for today at 3pm while a streak is at stake, moved to
+    // tomorrow by a tick, and none without the phone's leave.
+    @Test
+    fun theStreakReminderWaitsForThreeOClock() {
+        val store = LocalStore(file)
+        val m = AppModel(app, store, accounts = null, clock = { noon })
+        val yesterday = Dates.addDays(today, -1)
+        assertTrue(m.save(TaskForm.adding(date = yesterday, today = today).copy(name = "Walk")))
+        m.toggle(world(m).log.tasksOn(yesterday).single().id, yesterday)
+        assertNull(io.github.dh4618.hatchery.model.StreakAlarm.waiting(app), "off until turned on")
+
+        m.setStreakReminder(true, permitted = false)
+        assertFalse(m.streakReminder)
+        assertTrue(m.notificationsDenied, "refused: off, and the page says so")
+        assertNull(io.github.dh4618.hatchery.model.StreakAlarm.waiting(app))
+
+        m.setStreakReminder(true, permitted = true)
+        assertTrue(m.streakReminder)
+        val three = LocalDate.of(2026, 11, 18).atTime(15, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val (at, _, body) = assertNotNull(io.github.dh4618.hatchery.model.StreakAlarm.waiting(app))
+        assertEquals(three, at, "today at three")
+        assertTrue("streak ends tonight" in body, body)
+
+        assertTrue(m.save(TaskForm.adding(date = today, today = today).copy(name = "Read")))
+        m.toggle(world(m).log.tasksOn(today).single { it.name == "Read" }.id, today)
+        val (tomorrow, _, kept) = assertNotNull(io.github.dh4618.hatchery.model.StreakAlarm.waiting(app))
+        assertEquals(three + 24 * 3600 * 1000L, tomorrow, "ticked today: tomorrow at three")
+        assertTrue("2-day streak" in kept, kept)
+
+        m.setStreakReminder(false)
+        assertNull(io.github.dh4618.hatchery.model.StreakAlarm.waiting(app), "off: nothing waiting")
     }
 
     @Test

@@ -27,8 +27,9 @@ Everything the iOS app has:
   quick add from a goal's presets, or save one as a preset.
 - **Settings** (the gear) — goals: add, rename, recolour, pick an icon, delete, and the
   achieved ones folded away; a goal's page with its kind, its repeats, its presets with
-  one-tap *add to today*, and its whole history. Then language, the four colour themes,
-  backup (export as text or a file, restore from either), and the account: sign in with
+  one-tap *add to today*, and its whole history. Then language; **Preferences** — Light or
+  Dark, or switch with the time of day (light 7:00–19:00); **Notifications** — the streak
+  reminder; backup (export as text or a file, restore from either), and the account: sign in with
   Google, Apple, or an email address and password to sync — or make an account with your
   email, or have a reset link emailed if you've forgotten the password — sign out, or delete
   the account.
@@ -53,8 +54,19 @@ language. Some pets come from **hidden achievements** instead of store eggs — 
 arrive as an egg of their own (or wait on the doorstep while the shelf is full). The collection
 ends with every pet not yet met, greyed out, with a hint for those. The iOS repository's art
 says which pet comes from which; the rules are in `Achievements.kt`. The words, both languages, the
-four themes and the pixel art are the iOS app's, key for key and pixel for pixel. A backup
+two themes and the pixel art are the iOS app's, key for key and pixel for pixel. A backup
 file from one app restores in the other.
+
+**Two themes, Light and Dark**: Light grew from Swiss's whites and Dark from Dracula's greys,
+sharing the rose accent (brighter in the dark), the goal colours' order and serif headings. A
+theme saved before carries over — Dracula as Dark, the rest as Light. With **switch with the
+time of day** on, it is Light from 7:00 to 19:00 by the phone's clock and Dark otherwise.
+
+**The streak reminder** (Notifications; off until turned on, which asks for the notification
+permission on Android 13 and later) goes off at 3pm when a streak would end at midnight because
+nothing is ticked yet today; no streak, no reminder. The app works out the next one whenever the
+log changes (`Reminders.nextStreak` in core) and sets one alarm for it — `StreakAlarm`, which
+the phone may deliver a few minutes late while dozing, and which is set again after a restart.
 
 Every pet is **Common, Rare or Legendary**, shown as one to three sparkles in the
 collection, the album, the feeding card and on hatch. The tier is set beside the drawings, in
@@ -72,13 +84,14 @@ rules are in `Rarity.kt`, held to the web app's by the parity cases.
     <td><img src="docs/screenshots/progress.png" width="200" alt="The Progress tab"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/day-dracula.png" width="200" alt="The Day tab in Dracula"></td>
+    <td><img src="docs/screenshots/day-dark.png" width="200" alt="The Day tab in Dark"></td>
     <td><img src="docs/screenshots/settings.png" width="200" alt="Settings"></td>
     <td><img src="docs/screenshots/day-zh.png" width="200" alt="The Day tab in Chinese"></td>
   </tr>
 </table>
 
-The rest — the task form, a goal's page, the store, the room in Swiss — are in
+The rest — the task form, a goal's page, the store, the room in Dark, Preferences and
+Notifications — are in
 [`docs/screenshots/`](docs/screenshots).
 
 ### Where it differs from the iOS app
@@ -166,7 +179,7 @@ never touches what you have saved — the same week as the iOS app's demo:
 adb shell am start -n io.github.dh4618.hatchery/.MainActivity --ez demo true
 ```
 
-Other extras open it on a particular screen — `--es tab pet`, `--es theme dracula`,
+Other extras open it on a particular screen — `--es tab pet`, `--es theme dark`,
 `--es language zh-CN`, `--ez settings true`, `--es goal g-fitness`, `--es form add`. Stop
 the app first (`adb shell am force-stop io.github.dh4618.hatchery`) so it starts afresh.
 See `model/Demo.kt`.

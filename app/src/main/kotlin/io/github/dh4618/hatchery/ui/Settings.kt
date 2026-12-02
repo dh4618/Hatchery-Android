@@ -1,5 +1,7 @@
 package io.github.dh4618.hatchery.ui
 
+import io.github.dh4618.hatchery.model.StreakAlarm
+import androidx.compose.foundation.selection.toggleable
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,8 +74,8 @@ import io.github.dh4618.hatchery.model.BackupSheet
 import io.github.dh4618.hatchery.model.LocalWorld
 import io.github.dh4618.hatchery.sync.Accounts
 
-/** Settings, behind the header gear: the goals, then language, appearance, backup and the
- *  account. Opening a goal goes to that goal's page; back comes back. */
+/** Settings, behind the header gear: the goals, then language, preferences, notifications,
+ *  backup and the account. Opening a goal goes to that goal's page; back comes back. */
 @Composable
 fun SettingsScreen() {
     val model = LocalModel.current
@@ -86,6 +88,8 @@ fun SettingsScreen() {
         title = when (goalId) {
             null -> lang.t("manage.title")
             LANGUAGE_ROUTE -> lang.t("manage.language")
+            PREFERENCES_ROUTE -> lang.t("manage.preferences")
+            NOTIFICATIONS_ROUTE -> lang.t("manage.notifications")
             else -> ""
         },
         onClose = { model.showSettings = false },
@@ -96,6 +100,8 @@ fun SettingsScreen() {
         when (goalId) {
             null -> SettingsList()
             LANGUAGE_ROUTE -> LanguagePage()
+            PREFERENCES_ROUTE -> PreferencesPage()
+            NOTIFICATIONS_ROUTE -> NotificationsPage()
             else -> GoalDetail(goalId)
         }
     }
@@ -152,25 +158,14 @@ private fun SettingsList() {
         // A row that opens a page of every language, rather than a button each: a row of
         // buttons held two; a list holds however many there come to be.
         SettingsSection(lang.t("manage.language")) {
-            val shape = RoundedCornerShape(12.dp)
-            Row(
-                Modifier.fillMaxWidth().clip(shape).border(1.dp, p.lineColor, shape)
-                    .clickable { model.settingsPath = listOf(LANGUAGE_ROUTE) }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(lang.t("manage.language"), Modifier.weight(1f), style = p.ui(15, FontWeight.SemiBold))
-                Text(model.language.nativeName, style = p.ui(14).copy(color = p.mutedColor))
-                Icon(Icons.Outlined.ChevronRight, null, tint = p.mutedColor, modifier = Modifier.padding(start = 4.dp).size(18.dp))
-            }
+            PageRow(lang.t("manage.language"), model.language.nativeName, LANGUAGE_ROUTE)
         }
-        SettingsSection(lang.t("manage.appearance")) {
-            Text(lang.t("manage.colourTheme"), Modifier.padding(bottom = 8.dp), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
-            for (pair in ThemeId.entries.chunked(2)) {
-                Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (theme in pair) ThemeCard(theme, Modifier.weight(1f))
-                }
-            }
+        // Each a page of its own, as the language is: room for more as they come.
+        SettingsSection(lang.t("manage.preferences")) {
+            PageRow(lang.t("manage.preferences"), lang.t(model.theme.nameKey), PREFERENCES_ROUTE)
+        }
+        SettingsSection(lang.t("manage.notifications")) {
+            PageRow(lang.t("manage.notifications"), lang.t(if (model.streakReminder) "notify.on" else "notify.off"), NOTIFICATIONS_ROUTE)
         }
         SettingsSection(lang.t("manage.backup")) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -377,7 +372,106 @@ fun ReadyChip() {
     }
 }
 
-/** A theme, drawn in its own colours. */
+/** A row that opens a page of Settings, with what is set there beside it. */
+@Composable
+private fun PageRow(title: String, value: String, route: String) {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).border(1.dp, p.lineColor, shape)
+            .clickable { model.settingsPath = listOf(route) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.weight(1f), style = p.ui(15, FontWeight.SemiBold))
+        Text(value, style = p.ui(14).copy(color = p.mutedColor))
+        Icon(Icons.Outlined.ChevronRight, null, tint = p.mutedColor, modifier = Modifier.padding(start = 4.dp).size(18.dp))
+    }
+}
+
+/** A switch with its words, and a line saying what it does. */
+@Composable
+private fun SwitchRow(title: String, hint: String, on: Boolean, set: (Boolean) -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).border(1.dp, p.lineColor, shape)
+            .toggleable(value = on, role = Role.Switch, onValueChange = set)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = p.ui(15, FontWeight.SemiBold))
+            androidx.compose.material3.Switch(
+                checked = on, onCheckedChange = null,
+                colors = androidx.compose.material3.SwitchDefaults.colors(
+                    checkedTrackColor = p.accentColor, checkedThumbColor = p.onAccentColor,
+                    uncheckedTrackColor = p.lineColor, uncheckedThumbColor = p.mutedColor, uncheckedBorderColor = p.lineColor,
+                ),
+            )
+        }
+        Text(hint, style = p.ui(12).copy(color = p.mutedColor))
+    }
+}
+
+/** The route of the preferences page in Settings' path; no goal id looks like it. */
+const val PREFERENCES_ROUTE = "~preferences"
+/** The route of the notifications page. */
+const val NOTIFICATIONS_ROUTE = "~notifications"
+
+/** The theme, and whether the time of day chooses it. */
+@Composable
+private fun PreferencesPage() {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(lang.t("prefs.theme").uppercase(), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (theme in ThemeId.entries) ThemeCard(theme, Modifier.weight(1f))
+        }
+        Box(Modifier.padding(top = 8.dp)) {
+            SwitchRow(lang.t("prefs.byTime"), lang.t("prefs.byTimeHint"), model.themeByTime) { model.themeByTime = it }
+        }
+    }
+}
+
+/** What the app may tell you about, each on or off. The streak reminder, for now. Turning it on
+ *  asks the phone's leave first, where the phone wants asking (Android 13 and later). */
+@Composable
+private fun NotificationsPage() {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> model.setStreakReminder(true, permitted = granted) }
+    LaunchedEffect(Unit) { model.checkNotificationPermission() }
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SwitchRow(lang.t("notify.streak"), lang.t("notify.streakHint"), model.streakReminder) { on ->
+            if (on && StreakAlarm.needsAsking && !StreakAlarm.permitted(context)) {
+                ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                model.setStreakReminder(on)
+            }
+        }
+        if (model.notificationsDenied) {
+            // The phone said no, and only its own settings can change that.
+            Text(lang.t("notify.denied"), Modifier.padding(top = 4.dp), style = p.ui(13).copy(color = p.mutedColor))
+            QuietButton(lang.t("notify.openSettings"), {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+                )
+            })
+        }
+    }
+}
+
+/** A theme, drawn in its own colours. With the time of day choosing, the cards show which it
+ *  has chosen and can't be picked. */
 @Composable
 private fun ThemeCard(theme: ThemeId, modifier: Modifier) {
     val model = LocalModel.current
@@ -387,8 +481,9 @@ private fun ThemeCard(theme: ThemeId, modifier: Modifier) {
     val on = model.theme == theme
     val outer = RoundedCornerShape(18.dp)
     Column(
-        modifier.clip(outer).background(p.surfaceColor).border(if (on) 2.dp else 1.dp, if (on) p.accentColor else p.lineColor, outer)
-            .clickable(role = Role.RadioButton) { model.theme = theme }.padding(10.dp),
+        modifier.alpha(if (model.themeByTime && !on) 0.55f else 1f)
+            .clip(outer).background(p.surfaceColor).border(if (on) 2.dp else 1.dp, if (on) p.accentColor else p.lineColor, outer)
+            .clickable(enabled = !model.themeByTime, role = Role.RadioButton) { model.theme = theme }.padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val inner = RoundedCornerShape(8.dp)
