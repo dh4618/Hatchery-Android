@@ -119,19 +119,21 @@ object Demo {
         store.apply { Ledger.skip(it, "r-run", day(-11)) }
 
         // A roomful: three creatures at three stages, an egg in the nest, one unopened, a
-        // cushion bought, and the fox pinned as the app's face.
+        // cushion bought, and the dumpling pinned as the app's face. The streak above earned
+        // Ember's egg, long since taken in and hatched, so no visitor covers the screens.
         val game = Game(
             baseline = 0,
             spent = 14,
             eggs = listOf(Entry("e-inky", "inky", 0), Entry("e-new")),
-            creatures = listOf(Entry("c-fox", "fox", 3), Entry("c-frog", "frog", 2), Entry("c-cat", "cat", 1)),
-            activeId = "c-frog",
-            icon = Icon("fox", Stage.ADULT),
+            creatures = listOf(Entry("c-dumpling", "dumpling", 3), Entry("c-sprig", "sprig", 2), Entry("c-ember", "ember", 1)),
+            activeId = "c-sprig",
+            icon = Icon("dumpling", Stage.ADULT),
             owned = listOf("cushion"),
             // The quest began today and today's first reward is collected, so the screens open
             // on the week rather than on a reward waiting to be collected.
             questFrom = today,
             claims = mapOf(today to listOf(1)),
+            gifts = listOf("streak-5"),
         )
         store.apply { Ledger.saveGame(it, game, device, at) }
     }

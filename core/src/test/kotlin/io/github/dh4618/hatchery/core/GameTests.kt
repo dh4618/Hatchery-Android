@@ -217,7 +217,7 @@ class AlbumAndRoomTests {
         val twins = Game(baseline = 0, creatures = listOf(Entry("c1", "fox", adultAt), Entry("c2", "fox")))
         assertTrue(twins.album.size == 1 && twins.album[0].stages.size == 4, "two of a species share a row at the furthest reach")
         val mixed = Game(baseline = 0, creatures = listOf(Entry("c1", "inky", kidAt), Entry("c2", "fox")))
-        assertEquals(listOf("fox", "inky"), mixed.album.map { it.species }, "sprite-sheet order, not creature order")
+        assertEquals(listOf("inky", "fox"), mixed.album.map { it.species }, "sprite-sheet order, not creature order")
         assertTrue(young.hasPicture("frog", Stage.KID) && !young.hasPicture("frog", Stage.ADULT) && !young.hasPicture("cat", Stage.EGG))
     }
 
@@ -428,7 +428,7 @@ class ArtTests {
     // Cheap to check, and easy to get wrong when the art is regenerated from the drawings.
     @Test
     fun everySpriteIsWhole() {
-        assertEquals(4, Sprites.speciesIds.size)
+        assertEquals(listOf("dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "fox", "frog", "cat"), Sprites.speciesIds)
         assertEquals(Sprites.speciesIds.toSet(), Sprites.creatures.keys, "drawings for every species, and no more")
         val hex = Regex("^#[0-9A-F]{6}$")
         for (species in Sprites.speciesIds) {
@@ -444,7 +444,8 @@ class ArtTests {
                 val used = frames.flatten().joinToString("").toSet() - '.'
                 assertTrue(used.all { ch -> Sprites.ALPHABET.indexOf(ch).let { it >= 0 && it < s.palette.size } }, "$label: every palette index resolves")
                 assertTrue(s.palette.all { hex.matches(it) }, "$label: plain hex")
-                assertTrue(s.rows.last().any { it != '.' }, "$label: stands on the last row")
+                // Except a pet the art says floats (Cloudlet), drawn a pixel or so up on purpose.
+                assertTrue(species == "cloudlet" || s.rows.last().any { it != '.' }, "$label: stands on the last row")
                 val head = Sprites.headAnchor(s)
                 assertTrue(s.rows[head.y].any { it != '.' } && s.rows.take(head.y).all { r -> r.all { it == '.' } }, "$label: the heart is on the top row it draws")
             }
