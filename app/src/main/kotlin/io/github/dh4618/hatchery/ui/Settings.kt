@@ -155,17 +155,15 @@ private fun SettingsList() {
                 }
             }
         }
-        // A row that opens a page of every language, rather than a button each: a row of
-        // buttons held two; a list holds however many there come to be.
-        SettingsSection(lang.t("manage.language")) {
-            PageRow(lang.t("manage.language"), model.language.nativeName, LANGUAGE_ROUTE)
-        }
-        // Each a page of its own, as the language is: room for more as they come.
-        SettingsSection(lang.t("manage.preferences")) {
-            PageRow(lang.t("manage.preferences"), lang.t(model.theme.nameKey), PREFERENCES_ROUTE)
-        }
-        SettingsSection(lang.t("manage.notifications")) {
-            PageRow(lang.t("manage.notifications"), lang.t(if (model.streakReminder) "notify.on" else "notify.off"), NOTIFICATIONS_ROUTE)
+        // Rows that each open a page of their own, so there is room for more settings as they
+        // come. Together under no title: each row's name already says what it is. Preferences
+        // shows no value beside it, since it holds several.
+        SettingsSection(null) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PageRow(lang.t("manage.language"), model.language.nativeName, LANGUAGE_ROUTE)
+                PageRow(lang.t("manage.preferences"), null, PREFERENCES_ROUTE)
+                PageRow(lang.t("manage.notifications"), lang.t(if (model.streakReminder) "notify.on" else "notify.off"), NOTIFICATIONS_ROUTE)
+            }
         }
         SettingsSection(lang.t("manage.backup")) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -178,14 +176,14 @@ private fun SettingsList() {
 }
 
 @Composable
-private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingsSection(title: String?, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
     Column(
         Modifier.padding(top = 22.dp).fillMaxWidth().drawBehind {
             drawRect(p.lineColor, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
         }.padding(top = 16.dp),
     ) {
-        FieldLabel(title, Modifier.padding(bottom = 10.dp))
+        if (title != null) FieldLabel(title, Modifier.padding(bottom = 10.dp))
         content()
     }
 }
@@ -372,9 +370,9 @@ fun ReadyChip() {
     }
 }
 
-/** A row that opens a page of Settings, with what is set there beside it. */
+/** A row that opens a page of Settings, with what is set there beside it, if one thing is. */
 @Composable
-private fun PageRow(title: String, value: String, route: String) {
+private fun PageRow(title: String, value: String?, route: String) {
     val model = LocalModel.current
     val p = LocalPalette.current
     val shape = RoundedCornerShape(12.dp)
@@ -385,7 +383,7 @@ private fun PageRow(title: String, value: String, route: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, Modifier.weight(1f), style = p.ui(15, FontWeight.SemiBold))
-        Text(value, style = p.ui(14).copy(color = p.mutedColor))
+        if (value != null) Text(value, style = p.ui(14).copy(color = p.mutedColor))
         Icon(Icons.Outlined.ChevronRight, null, tint = p.mutedColor, modifier = Modifier.padding(start = 4.dp).size(18.dp))
     }
 }

@@ -162,7 +162,7 @@ private fun CollectionGrid() {
     val lang = LocalLang.current
     val game = world.game
     val rows = game.collection
-    if (rows.isEmpty()) EmptyNote(lang.t("game.collectionEmpty")) else Hint(lang.t("game.collectionHint"), Modifier.padding(bottom = 8.dp))
+    if (rows.isNotEmpty()) Hint(lang.t("game.collectionHint"), Modifier.padding(bottom = 8.dp))
     // An earned egg with no space for it yet. It arrives, with its popup, when a hatch makes room.
     if (world.gift != null && !world.giftFits) {
         Text(
