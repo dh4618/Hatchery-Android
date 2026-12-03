@@ -16,10 +16,8 @@ fun artDrawable(name: String): Int? = when (name) {
     "heart" -> R.drawable.heart
     "nest_back" -> R.drawable.nest_back
     "nest_front" -> R.drawable.nest_front
-    "room_tile_dracula" -> R.drawable.room_tile_dracula
-    "room_tile_rose_pine_dawn" -> R.drawable.room_tile_rose_pine_dawn
-    "room_tile_swiss" -> R.drawable.room_tile_swiss
-    "room_tile_wa_iro" -> R.drawable.room_tile_wa_iro
+    "room_tile_dark" -> R.drawable.room_tile_dark
+    "room_tile_light" -> R.drawable.room_tile_light
     "shadow" -> R.drawable.shadow
     "zzz" -> R.drawable.zzz
     else -> null
