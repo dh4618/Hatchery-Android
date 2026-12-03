@@ -14,7 +14,8 @@ class RarityTests {
     private val from = mapOf(
         "ember" to "streak-5", "moonmoth" to "daily-30", "sprig" to "streak-10", "puddi" to "project",
         "starling" to "project", "duo" to "project", "wobbly" to "project", "cap" to "project", "lotl" to "project",
-        "pip" to "project", "toast" to "project",
+        "pip" to "project", "toast" to "project", "blip" to "project", "puff" to "project", "lumi" to "project",
+        "lune" to "project",
     )
 
     private fun raised(start: Game, id: String): Game {

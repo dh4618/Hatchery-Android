@@ -178,7 +178,10 @@ private fun ResidentView(who: Resident, s: Dp, now: Double, pettedAt: Double?, a
     val box = Sprites.contentBox(sprite.rows, sprite.w, sprite.h)
     val name = world.creatureName(who.species, lang)
     Box(modifier.size(s * sprite.w, s * sprite.h)) {
-        PetSprite(sprite, s * sprite.w, who.seed, who.stage == Stage.EGG, now, pettedAt = pettedAt, asleep = asleep)
+        PetSprite(
+            sprite, s * sprite.w, who.seed, who.stage == Stage.EGG, now, pettedAt = pettedAt, asleep = asleep,
+            floats = who.species in Sprites.floating,
+        )
         // What a tap lands on: the pixels it draws, not the empty corners of its canvas — in
         // the nest the eggs' boxes overlap almost completely.
         Box(

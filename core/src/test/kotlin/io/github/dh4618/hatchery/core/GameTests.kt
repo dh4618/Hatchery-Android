@@ -430,7 +430,7 @@ class ArtTests {
     // Cheap to check, and easy to get wrong when the art is regenerated from the drawings.
     @Test
     fun everySpriteIsWhole() {
-        assertEquals(listOf("dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "fox", "frog", "cat"), Sprites.speciesIds)
+        assertEquals(listOf("dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "fox", "frog", "cat"), Sprites.speciesIds)
         assertEquals(Sprites.speciesIds.toSet(), Sprites.creatures.keys, "drawings for every species, and no more")
         val hex = Regex("^#[0-9A-F]{6}$")
         for (species in Sprites.speciesIds) {
@@ -449,8 +449,8 @@ class ArtTests {
                 val used = frames.flatten().joinToString("").toSet() - '.'
                 assertTrue(used.all { ch -> Sprites.ALPHABET.indexOf(ch).let { it >= 0 && it < s.palette.size } }, "$label: every palette index resolves")
                 assertTrue(s.palette.all { hex.matches(it) }, "$label: plain hex")
-                // Except a pet the art says floats (Cloudlet), drawn a pixel or so up on purpose.
-                assertTrue(species == "cloudlet" || s.rows.last().any { it != '.' }, "$label: stands on the last row")
+                // Except a pet the art says floats (Cloudlet, Puff…), drawn a pixel or so up on purpose.
+                assertTrue(species in Sprites.floating || s.rows.last().any { it != '.' }, "$label: stands on the last row")
                 val head = Sprites.headAnchor(s)
                 assertTrue(s.rows[head.y].any { it != '.' } && s.rows.take(head.y).all { r -> r.all { it == '.' } }, "$label: the heart is on the top row it draws")
             }
