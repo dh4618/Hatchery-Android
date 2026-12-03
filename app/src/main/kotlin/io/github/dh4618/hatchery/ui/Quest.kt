@@ -39,6 +39,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -151,27 +152,31 @@ fun QuestSheet() {
                     name = lang.t(if (step.at == 1) "quest.tickOne" else "quest.tickN", step.at),
                     stars = step.stars, state = state,
                     status = if (step.reached) null else lang.t("quest.toGo", step.at - quest.ticked),
+                    progress = if (step.reached) 1f else quest.ticked.toFloat() / step.at,
                 ) { from -> model.collect(Quest.Reward(quest.date, step.at, step.stars), from) }
             }
             QuestRow(
                 name = lang.t("quest.bonus"), stars = Quest.BONUS_STARS, state = world.bonus, status = null,
                 chest = true,
             ) { from -> model.collectBonus(from) }
-            Hint(lang.t("quest.hint"), Modifier.padding(top = 8.dp))
         }
     }
 }
 
+/** A milestone's row is shaded from the left as far as today's ticks have taken it: with one
+ *  of three ticked, a third. The bonus chest has no shading. */
 @Composable
 private fun QuestRow(
-    name: String, stars: Int, state: BonusState, status: String?, chest: Boolean = false, note: String? = null,
-    onCollect: (Offset?) -> Unit,
+    name: String, stars: Int, state: BonusState, status: String?, progress: Float = 0f, chest: Boolean = false,
+    note: String? = null, onCollect: (Offset?) -> Unit,
 ) {
     val p = LocalPalette.current
     val lang = LocalLang.current
+    val shade = p.accentColor.copy(alpha = 0.14f)
     Row(
         Modifier.fillMaxWidth().alpha(if (state == BonusState.CLAIMED) 0.6f else 1f)
             .pixelCard(p, on = state == BonusState.READY)
+            .drawBehind { drawRect(shade, size = Size(size.width * progress.coerceIn(0f, 1f), size.height)) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

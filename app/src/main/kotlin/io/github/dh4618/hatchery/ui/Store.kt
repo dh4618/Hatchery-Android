@@ -66,21 +66,18 @@ fun StorePage() {
                     StarPrice(Game.EGG_PRICE, p.onAccentColor, tint = p.onAccent)
                 }
             }
-            // Three reasons the button can be off, and they want different words: no new pet
-            // for an egg to hold, a full shelf, or too few stars — in that order, since neither
-            // room nor stars help the first. It says how to find more.
+            // Two reasons the button can be off that need words: no new pet for an egg to hold,
+            // or a full shelf — in that order, since room doesn't help the first. Too few stars
+            // needs none: the greyed price says it.
             if (block != null) {
                 Hint(blockText(block, lang), Modifier.padding(top = 6.dp))
             } else if (spaces == 0) {
                 Hint(lang.t("game.eggsFull", mapOf("max" to "${Game.MAX_EGGS}")), Modifier.padding(top = 6.dp))
-            } else if (balance < Game.EGG_PRICE) {
-                Hint(lang.t("game.needMore", Game.EGG_PRICE - balance), Modifier.padding(top = 6.dp))
             }
             Hint(lang.t("game.storeHint"), Modifier.padding(top = 14.dp))
 
             if (Catalogue.forSale.isNotEmpty()) {
-                FieldLabel(lang.t("game.furniture"), Modifier.padding(top = 20.dp, bottom = 6.dp))
-                Hint(lang.t("game.furnitureHint"), Modifier.padding(bottom = 10.dp))
+                FieldLabel(lang.t("game.furniture"), Modifier.padding(top = 20.dp, bottom = 10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (item in Catalogue.forSale) ItemRow(item, balance)
                 }
