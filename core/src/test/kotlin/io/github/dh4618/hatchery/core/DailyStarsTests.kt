@@ -173,3 +173,16 @@ class DailyStarsTests {
         assertEquals(4, joined.forgiven)
     }
 }
+
+class BonusMinimumTests {
+    @kotlin.test.Test
+    fun aDayNeedsThreeTasksAllTicked() {
+        kotlin.test.assertEquals(3, Quest.BONUS_MINIMUM)
+        kotlin.test.assertFalse(Quest.earnsBonus(0, 0))
+        kotlin.test.assertFalse(Quest.earnsBonus(1, 1))
+        kotlin.test.assertFalse(Quest.earnsBonus(2, 2))
+        kotlin.test.assertTrue(Quest.earnsBonus(3, 3))
+        kotlin.test.assertFalse(Quest.earnsBonus(4, 3))
+        kotlin.test.assertTrue(Quest.earnsBonus(6, 6))
+    }
+}
