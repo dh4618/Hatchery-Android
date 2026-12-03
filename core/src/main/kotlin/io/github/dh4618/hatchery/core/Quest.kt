@@ -11,8 +11,10 @@ package io.github.dh4618.hatchery.core
 // doesn't pay it twice: what was collected is written down per day (`Game.claims`), and the
 // stars are worked out from that list, so two devices collecting the same reward pay once.
 //
-// The all-done bonus: finish every task on today's page and a chest pays `Quest.BONUS_STARS`
-// more. Today's or nothing — not collected by midnight, it's gone. Whether today is all done is
+// The all-done bonus: finish every task on today's page — at least `Quest.BONUS_MINIMUM` of
+// them, so one small task can't earn it — and a chest pays `Quest.BONUS_STARS` more. Once
+// collected it is kept, even if more tasks are added to the day after. Today's or nothing —
+// not collected by midnight, it's gone. Whether today is all done is
 // the caller's to say, since which tasks a day has is the schedule's business.
 
 data class Milestone(val at: Int, val stars: Int)
@@ -23,6 +25,11 @@ object Quest {
     val MAX = milestones.sumOf { it.stars }
     /** What the all-done bonus pays. */
     const val BONUS_STARS = 1
+    /** How many tasks a day needs for its all-done bonus: the second milestone's count. */
+    const val BONUS_MINIMUM = 3
+
+    /** Whether a day with `tasks` tasks, `done` of them ticked, has earned its bonus. */
+    fun earnsBonus(tasks: Int, done: Int): Boolean = tasks >= BONUS_MINIMUM && done >= tasks
 
     /** One milestone of one day: reached, and collected. */
     data class Step(val milestone: Milestone, val reached: Boolean, val claimed: Boolean) {

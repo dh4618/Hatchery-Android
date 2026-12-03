@@ -42,10 +42,11 @@ class World(val snapshot: Snapshot, val today: DateKey) {
     /** Today's quest, and every reward reached and not yet collected, oldest first. */
     val quest: Quest.DayQuest = Quest.day(snapshot.days, game, today)
     val pending: List<Quest.Reward> = Quest.pending(snapshot.days, game, today)
-    /** Every task on today's page ticked: the whole day, not a goal filter's view of it. */
+    /** Every task on today's page ticked — the whole day, not a goal filter's view of it —
+     *  and enough of them for the bonus (`Quest.earnsBonus`). */
     val allDone: Boolean = log.tasksOn(today).let { todays ->
         val done = log.day(today).completed
-        todays.isNotEmpty() && todays.all { done[it.id] == true }
+        Quest.earnsBonus(todays.size, todays.count { done[it.id] == true })
     }
     /** Today's all-done bonus. */
     val bonus: BonusState = game.bonusState(today, allDone)

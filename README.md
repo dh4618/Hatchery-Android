@@ -44,8 +44,9 @@ Everything the iOS app has:
 Stars come from a **daily quest**: ticking 1, 3 and 5 tasks in a day pays 1, 2 and 2 stars,
 each collected from a popup that stays until you tap Collect, and the stars fly to the counter
 in the header. The ring round the counter's star is today's progress; tapping it opens the
-quest. Finish every task on today's page and a chest at the end of the progress bar shakes —
-tap it for a bonus star, before midnight. A task counts on the day you tick it, collected
+quest. Finish every task on today's page — at least 3 of them — and a chest at the end of the
+progress bar shakes: tap it for a bonus star, before midnight. Once collected it is kept, even
+if more tasks are added to the day afterwards. A task counts on the day you tick it, collected
 rewards are kept when tasks are unticked, and stars from before the quest are kept. The rules
 are in `Quest.kt` (and `DailyStars.kt` for the stars from before it), held to the web app's by
 the parity cases, as the iOS app's are. Settings → Language opens a page listing every
