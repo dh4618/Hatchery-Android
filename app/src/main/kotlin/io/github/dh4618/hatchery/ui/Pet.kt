@@ -121,7 +121,7 @@ private fun FeedingCard() {
     val canFeed = step != null && balance >= Game.FEED_COST
     val now by rememberClock()
     val name = world.creatureName(species, lang)
-    Row(Modifier.fillMaxWidth().pixelCard(p, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().tierCard(p, tier, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         PetSprite(Sprites.sprite(species, stage), 96.dp, Seeds.fromId(active.id), stage == Stage.EGG, now, modifier = Modifier.semantics { contentDescription = name })
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -146,7 +146,6 @@ private fun FeedingCard() {
                     FilledText(lang.t(if (stage == Stage.EGG) "game.hatch" else "game.feed"), 14, pixel = true)
                     StarPrice(Game.FEED_COST, p.onAccentColor, tint = p.onAccent)
                 }
-                if (!canFeed) Text(lang.t("game.needMore", Game.FEED_COST - balance), Modifier.padding(top = 5.dp), style = p.ui(12).copy(color = p.mutedColor))
             } else {
                 Text(lang.t("game.fullyGrown"), Modifier.padding(top = 5.dp), style = p.ui(12).copy(color = p.mutedColor))
             }
@@ -199,7 +198,7 @@ private fun CollectionGrid() {
                         // The card is the button: tapping a pet puts it on show.
                         val on = game.activeId == row.id
                         Column(
-                            Modifier.weight(1f).pixelCard(p, on = on).aspectRatio(1f)
+                            Modifier.weight(1f).tierCard(p, row.tier, on = on).aspectRatio(1f)
                                 .clickable(role = Role.RadioButton) { model.select(row.id) }
                                 .semantics {
                                     selected = on
@@ -315,14 +314,17 @@ private fun TadaView(tada: Tada, close: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(120.dp).scale(pop(e)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(128.dp).scale(pop(e)), contentAlignment = Alignment.Center) {
             val spark = spark(e)
             for (i in 0 until 8) {
-                Box(Modifier.size(120.dp).rotate(i * 45f), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(128.dp).rotate(i * 45f), contentAlignment = Alignment.Center) {
                     Box(Modifier.offset(y = spark.first.dp).size(6.dp).scale(spark.second).alpha(spark.third).background(p.accentColor))
                 }
             }
-            PixelImage(Sprites.sprite(tada.species, tada.stage), 96.dp)
+            // On a card dressed for its tier, so a rare hatch looks the part.
+            Box(Modifier.tierCard(p, Tier.of(tada.species)).padding(14.dp)) {
+                PixelImage(Sprites.sprite(tada.species, tada.stage), 96.dp)
+            }
         }
         val (wordScale, wordAlpha) = word(e)
         Text(lang.t("game.tada"), Modifier.padding(top = 12.dp).scale(wordScale).alpha(wordAlpha), style = p.pixel(32, FontWeight.Bold).copy(color = p.accentColor))

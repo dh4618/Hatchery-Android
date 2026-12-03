@@ -123,15 +123,15 @@ object Demo {
         done("t-milk", today)
         store.apply { Ledger.skip(it, "r-run", day(-11)) }
 
-        // A roomful: three creatures at three stages, an egg in the nest, one unopened, a
+        // A roomful: three creatures at three stages, one of them Rare, an egg in the nest, one unopened, a
         // cushion bought, and the dumpling pinned as the app's face. The streak above earned
         // Ember's egg, long since taken in and hatched, so no visitor covers the screens.
         val game = Game(
             baseline = 0,
             spent = 14,
             eggs = listOf(Entry("e-inky", "inky", 0), Entry("e-new")),
-            creatures = listOf(Entry("c-dumpling", "dumpling", 3), Entry("c-sprig", "sprig", 2), Entry("c-ember", "ember", 1)),
-            activeId = "c-sprig",
+            creatures = listOf(Entry("c-dumpling", "dumpling", 3), Entry("c-cloudlet", "cloudlet", 2), Entry("c-ember", "ember", 1)),
+            activeId = "c-cloudlet",
             icon = Icon("dumpling", Stage.ADULT),
             owned = listOf("cushion"),
             // The quest began today and today's first reward is collected, so the screens open
