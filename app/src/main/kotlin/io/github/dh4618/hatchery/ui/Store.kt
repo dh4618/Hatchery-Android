@@ -49,7 +49,6 @@ fun StorePage() {
                 Text("$balance", style = p.pixel(28, FontWeight.SemiBold).copy(color = p.accentColor))
                 Text(lang.t("game.starsLabel"), style = p.ui(12).copy(color = p.mutedColor))
             }
-            Hint(lang.t("game.starsHint"), Modifier.padding(top = 4.dp))
 
             FieldLabel(lang.t("game.store"), Modifier.padding(top = 20.dp, bottom = 6.dp))
             Row(Modifier.fillMaxWidth().pixelCard(p, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
