@@ -577,7 +577,7 @@ class AppModel(
         account = AccountState.SignedIn(user)
         if (cloud?.uid != user.uid) {
             cloud?.stop()
-            val next = CloudStore(user.uid, deviceId)
+            val next = CloudStore(user.uid, deviceId, prefs)
             next.onChange = { storeChanged(next) }
             next.onError = { message -> saveError = lang.t("error.saveFailedApp", mapOf("detail" to message)) }
             cloud = next

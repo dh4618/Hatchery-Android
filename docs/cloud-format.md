@@ -25,6 +25,10 @@ Firestore timestamps or references. Times are seconds since 1970 as numbers. Dat
 | `skips` | `{date}_{repeatId}` | `date`, `repeatId` |
 | `games` | the device's id | the hatchery — `baseline`, `spent`, `eggs`, `creatures`, `activeId`, `icon`, `owned`, `room`, and once anything is owed **`debts`** (`{date: stars}`) and **`forgiven`** — and `at` |
 
+Every document also carries **`updated`**, when it was written (seconds since 1970, the
+writing device's clock), and a deleted record is a **tombstone**, `{deleted: true,
+updated}`, in place of its document. Readers skip tombstones.
+
 Empty optional fields are left out of goals, repeats, presets and tasks; the hatchery
 writes them as null. Readers must be forgiving: a field of the wrong
 type is treated as absent, and a document that isn't a record is skipped — never fail the
@@ -42,7 +46,16 @@ rest because of one.
   unticked after its star was spent leaves the balance at zero and owes the star from
   tomorrow: `debts[tomorrow] += 1` and `forgiven += 1`, carried on past tomorrow if more
   than five are owed. The rules are `DailyStars` in the core, held to the web app's.
-- **Deleting a task** deletes its document and its tick on the day it is stored on.
+- **Deleting** anything writes a tombstone over its document rather than deleting it, so
+  a device that only asks what changed hears of it. Deleting a task tombstones its
+  document and its tick on the day it is stored on. Only deleting the account deletes
+  documents outright.
+- **Reading only what changed.** Once a device has read the whole account from the
+  server, it remembers when. On later launches it starts from Firestore's copy on the
+  phone and listens only to documents with `updated` from a day before its last sync —
+  the day covers clocks that disagree. It reads everything again every week, and whenever
+  its copy is empty. Keep Firestore's copy unlimited in size, so nothing is trimmed from
+  it. The rules are `Sync` in the core, tested in `IncrementalSyncTests`.
 - **The hatchery** is one document per device. A device writes only its own, built on the
   merge of all of them; readers merge every copy with `Game.merging`: every egg and
   creature at its furthest progress, the most spent, the earliest baseline, the most owed

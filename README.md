@@ -217,6 +217,9 @@ The same design as the iOS app. Two stores behind one door (`RecordStore`, in
 - **The account**, once someone is: Firestore, under `users/{their id}`, through
   `CloudStore` in `sync/`. Firestore keeps a copy on the phone, so the app works offline and
   catches up when it is back online, and every device hears every change as it lands.
+  It reads the whole account from the server only on a phone's first sync and once a week;
+  otherwise it starts from that copy and asks only for what changed, so a long history
+  costs no more to open than a new one (see `docs/cloud-format.md`).
 
 Every change is the same edit in either store: `Ledger` in the core works out what a change
 does to the records and which documents it writes, and the phone keeps the records while the

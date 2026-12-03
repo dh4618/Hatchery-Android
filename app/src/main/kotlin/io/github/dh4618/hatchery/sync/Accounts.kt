@@ -11,6 +11,9 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.AuthCredential
@@ -158,7 +161,27 @@ class Accounts private constructor(private val context: Context) {
         /** Null when this build has no Firebase settings. */
         fun start(context: Context): Accounts? {
             val app = FirebaseApp.getApps(context).firstOrNull() ?: FirebaseApp.initializeApp(context)
+            if (app != null) keepWholeAccountOnPhone()
             return if (app == null) null else Accounts(context.applicationContext)
+        }
+
+        /** Keep the whole account in Firestore's copy on the phone, never trimmed to make
+         *  room: the app reads it from there and asks the server only for what changed (see
+         *  CloudStore). Settings can only be set before Firestore is first used, so once. */
+        private var cacheSet = false
+
+        private fun keepWholeAccountOnPhone() {
+            if (cacheSet) return
+            cacheSet = true
+            try {
+                FirebaseFirestore.getInstance().firestoreSettings = FirebaseFirestoreSettings.Builder()
+                    .setLocalCacheSettings(
+                        PersistentCacheSettings.newBuilder().setSizeBytes(FirebaseFirestoreSettings.CACHE_SIZE_UNLIMITED).build(),
+                    )
+                    .build()
+            } catch (_: IllegalStateException) {
+                // Firestore was already in use: it keeps the settings it started with.
+            }
         }
 
         fun describe(user: FirebaseUser): AccountUser {
