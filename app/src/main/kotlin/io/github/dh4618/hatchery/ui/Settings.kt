@@ -156,14 +156,13 @@ private fun SettingsList() {
             }
         }
         // Rows that each open a page of their own, so there is room for more settings as they
-        // come. Together under no title: each row's name already says what it is. Preferences
-        // shows no value beside it, since it holds several.
+        // come. Together under no title: each row's name already says what it is. Plain rows
+        // with a line between, as a list. Preferences shows no value beside it, since it holds
+        // several.
         SettingsSection(null) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PageRow(lang.t("manage.language"), model.language.nativeName, LANGUAGE_ROUTE)
-                PageRow(lang.t("manage.preferences"), null, PREFERENCES_ROUTE)
-                PageRow(lang.t("manage.notifications"), lang.t(if (model.streakReminder) "notify.on" else "notify.off"), NOTIFICATIONS_ROUTE)
-            }
+            PageRow(lang.t("manage.language"), model.language.nativeName, LANGUAGE_ROUTE, Modifier.hairline(p))
+            PageRow(lang.t("manage.preferences"), null, PREFERENCES_ROUTE, Modifier.hairline(p))
+            PageRow(lang.t("manage.notifications"), lang.t(if (model.streakReminder) "notify.on" else "notify.off"), NOTIFICATIONS_ROUTE)
         }
         SettingsSection(lang.t("manage.backup")) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,7 +180,8 @@ private fun SettingsSection(title: String?, content: @Composable ColumnScope.() 
     Column(
         Modifier.padding(top = 22.dp).fillMaxWidth().drawBehind {
             drawRect(p.lineColor, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
-        }.padding(top = 16.dp),
+        // A list of rows under no title starts right under the line, as its rows are spaced.
+        }.padding(top = if (title == null) 0.dp else 16.dp),
     ) {
         if (title != null) FieldLabel(title, Modifier.padding(bottom = 10.dp))
         content()
@@ -372,14 +372,13 @@ fun ReadyChip() {
 
 /** A row that opens a page of Settings, with what is set there beside it, if one thing is. */
 @Composable
-private fun PageRow(title: String, value: String?, route: String) {
+private fun PageRow(title: String, value: String?, route: String, modifier: Modifier = Modifier) {
     val model = LocalModel.current
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).border(1.dp, p.lineColor, shape)
+        modifier.fillMaxWidth()
             .clickable { model.settingsPath = listOf(route) }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 4.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, Modifier.weight(1f), style = p.ui(15, FontWeight.SemiBold))
@@ -388,15 +387,15 @@ private fun PageRow(title: String, value: String?, route: String) {
     }
 }
 
-/** A switch with its words, and a line saying what it does. */
+/** A switch with its words, and a line saying what it does when it needs one: a plain row with
+ *  a line under it, as the rest of Settings. */
 @Composable
-private fun SwitchRow(title: String, hint: String, on: Boolean, set: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, hint: String?, on: Boolean, set: (Boolean) -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
     Column(
-        Modifier.fillMaxWidth().clip(shape).border(1.dp, p.lineColor, shape)
+        Modifier.fillMaxWidth().hairline(p)
             .toggleable(value = on, role = Role.Switch, onValueChange = set)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 4.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -409,7 +408,7 @@ private fun SwitchRow(title: String, hint: String, on: Boolean, set: (Boolean) -
                 ),
             )
         }
-        Text(hint, style = p.ui(12).copy(color = p.mutedColor))
+        if (hint != null) Text(hint, style = p.ui(12).copy(color = p.mutedColor))
     }
 }
 
@@ -429,10 +428,10 @@ private fun PreferencesPage() {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (theme in ThemeId.entries) ThemeCard(theme, Modifier.weight(1f))
         }
-        Box(Modifier.padding(top = 8.dp)) {
+        Column(Modifier.padding(top = 8.dp)) {
             SwitchRow(lang.t("prefs.byTime"), lang.t("prefs.byTimeHint"), model.themeByTime) { model.themeByTime = it }
+            SwitchRow(lang.t("prefs.petsSleep"), lang.t("prefs.petsSleepHint"), model.petsSleep) { model.petsSleep = it }
         }
-        SwitchRow(lang.t("prefs.petsSleep"), lang.t("prefs.petsSleepHint"), model.petsSleep) { model.petsSleep = it }
     }
 }
 
@@ -449,7 +448,7 @@ private fun NotificationsPage() {
     ) { granted -> model.setStreakReminder(true, permitted = granted) }
     LaunchedEffect(Unit) { model.checkNotificationPermission() }
     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SwitchRow(lang.t("notify.streak"), lang.t("notify.streakHint"), model.streakReminder) { on ->
+        SwitchRow(lang.t("notify.streak"), null, model.streakReminder) { on ->
             if (on && StreakAlarm.needsAsking && !StreakAlarm.permitted(context)) {
                 ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             } else {
