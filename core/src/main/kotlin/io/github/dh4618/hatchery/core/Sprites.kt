@@ -61,6 +61,9 @@ object Sprites {
     /** The pets that sleep by day rather than by night (Sleep.kt). */
     val nocturnal: List<String> get() = CreatureArt.nocturnal
 
+    /** The pets that float: they hover in place of the idle bob, and never hop (PetMotion). */
+    val floating: List<String> get() = CreatureArt.floating
+
     /** Each species' tier, as animations.json names it (Rarity.kt). */
     val tiers: Map<String, String> get() = CreatureArt.tiers
 

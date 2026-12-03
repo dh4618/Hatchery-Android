@@ -122,7 +122,10 @@ private fun FeedingCard() {
     val now by rememberClock()
     val name = world.creatureName(species, lang)
     Row(Modifier.fillMaxWidth().tierCard(p, tier, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        PetSprite(Sprites.sprite(species, stage), 96.dp, Seeds.fromId(active.id), stage == Stage.EGG, now, modifier = Modifier.semantics { contentDescription = name })
+        PetSprite(
+            Sprites.sprite(species, stage), 96.dp, Seeds.fromId(active.id), stage == Stage.EGG, now,
+            modifier = Modifier.semantics { contentDescription = name }, floats = species in Sprites.floating,
+        )
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(name, style = p.pixel(17, FontWeight.SemiBold))

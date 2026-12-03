@@ -50,6 +50,11 @@ object PetMotion {
         return if (p >= 0.55 && p < 0.75) -1 else 0
     }
 
+    /** A pet that floats (Sprites.floating) hovers instead of bobbing: 0, up one, up two, up
+     *  one, a step every 0.4 seconds. It is drawn above the floor already, and never hops. */
+    fun hover(seed: UInt, t: Double): Int =
+        listOf(0, -1, -2, -1)[minOf(3, (phase(t, 1.6, seconds(seed, 8, 16u)) * 4).toInt())]
+
     /** Two hops over 0.8 seconds, in sprite pixels. */
     fun hop(elapsed: Double): Int {
         val p = elapsed / 0.8
@@ -111,6 +116,8 @@ fun PetSprite(
     pettedAt: Double? = null,
     /** Asleep: its blink frame and nothing else, breathing, with the zzz; never petted. */
     asleep: Boolean = false,
+    /** Hovers rather than bobs, and is not hopped when petted. */
+    floats: Boolean = false,
 ) {
     val reduce = LocalModel.current.reduceMotion
     val u = size / sprite.w
@@ -126,6 +133,7 @@ fun PetSprite(
     val dy = when {
         reduce -> 0
         asleep -> PetMotion.breathe(seed, now)
+        floats && !isEgg -> PetMotion.hover(seed, now)
         happy -> if (isEgg) 0 else PetMotion.hop(elapsed)
         else -> PetMotion.bob(seed, now)
     }
