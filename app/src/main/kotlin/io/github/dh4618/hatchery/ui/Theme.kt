@@ -38,11 +38,12 @@ enum class ThemeId(val raw: String, val nameKey: String) {
             )
         }
 
-    /** The room's plain wall: the tiles drawn for Swiss and Dracula, which these grew from. */
+    /** The room's plain wall and floor: one neutral room, by day for Light and by night for
+     *  Dark (art/room/room_tile_light.png, room_tile_dark.png in the iOS repository). */
     val roomTile: String
         get() = when (this) {
-            LIGHT -> "room_tile_swiss"
-            DARK -> "room_tile_dracula"
+            LIGHT -> "room_tile_light"
+            DARK -> "room_tile_dark"
         }
 
     companion object {

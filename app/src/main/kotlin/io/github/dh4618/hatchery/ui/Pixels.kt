@@ -127,7 +127,7 @@ fun ArtFrame(name: String, frameSize: Int, frame: Int, scale: Dp, modifier: Modi
 /** The drawable for an art name the catalogue uses (the list is ArtDrawables.kt, made from the
  *  art itself). A name with no picture shows the plain wall rather than nothing at all. */
 @DrawableRes
-fun art(name: String): Int = artDrawable(name) ?: R.drawable.room_tile_rose_pine_dawn
+fun art(name: String): Int = artDrawable(name) ?: R.drawable.room_tile_light
 
 /** How big one pixel of art can be drawn so that `base` of them fit in `box`: a whole number
  *  of the screen's own pixels, at least one, so every art pixel is the same size. */
