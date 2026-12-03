@@ -30,6 +30,7 @@ import io.github.dh4618.hatchery.ui.ThemeId
  *          --es goal g-fitness       Settings open on a goal (or __no_goal__)
  *          --es form add             the task form open, adding
  *          --ez signedOut true       the account section signed out (its buttons do nothing)
+ *          --ez petsSleep true       pets sleep through their hours, by the phone's clock
  *
  *  Theme and language are shown, never written down. */
 object Demo {
@@ -43,6 +44,8 @@ object Demo {
         val form: String? = null,
         /** The account section as it looks signed out, with nobody's account behind it. */
         val signedOut: Boolean = false,
+        /** Pets sleep through their hours, by the demo's clock. */
+        val petsSleep: Boolean = false,
     )
 
     fun isOn(intent: Intent?): Boolean = BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true
@@ -55,6 +58,7 @@ object Demo {
         goal = intent.getStringExtra("goal"),
         form = intent.getStringExtra("form"),
         signedOut = intent.getBooleanExtra("signedOut", false),
+        petsSleep = intent.getBooleanExtra("petsSleep", false),
     )
 
     fun prepare(model: AppModel, options: Options) {
@@ -75,6 +79,7 @@ object Demo {
         }
         if (options.form == "add") model.openAddTask(goalId = "g-home")
         if (options.signedOut) model.showSignedOut()
+        if (options.petsSleep) model.petsSleep = true
     }
 
     private fun seed(store: LocalStore, today: String, device: String, at: Double) {

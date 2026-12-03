@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -182,13 +183,13 @@ private fun CollectionGrid() {
                         // Greyed out: its shape and nothing else. Tapping says only what it would
                         // take to meet it — for a pet from a hidden achievement, a hint.
                         Box(
-                            Modifier.weight(1f).pixelCard(p).heightIn(min = 110.dp)
+                            Modifier.weight(1f).pixelCard(p).aspectRatio(1f)
                                 .clickable { peek = cell }
                                 .clearAndSetSemantics { contentDescription = lang.t("dex.unknown") }
-                                .padding(vertical = 14.dp, horizontal = 10.dp),
-                            contentAlignment = Alignment.TopCenter,
+                                .padding(6.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            PixelImage(Sprites.sprite(cell.species, Stage.ADULT).silhouette, 72.dp, Modifier.alpha(0.45f), fit = PixelFit.CANVAS, tint = p.muted)
+                            PixelImage(Sprites.sprite(cell.species, Stage.ADULT).silhouette, 56.dp, Modifier.alpha(0.45f), fit = PixelFit.CANVAS, tint = p.muted)
                         }
                         continue
                     }
@@ -198,17 +199,17 @@ private fun CollectionGrid() {
                         // The card is the button: tapping a pet puts it on show.
                         val on = game.activeId == row.id
                         Column(
-                            Modifier.weight(1f).pixelCard(p, on = on).heightIn(min = 110.dp)
+                            Modifier.weight(1f).pixelCard(p, on = on).aspectRatio(1f)
                                 .clickable(role = Role.RadioButton) { model.select(row.id) }
                                 .semantics {
                                     selected = on
                                     contentDescription = "${world.creatureName(species, lang)} · ${lang.t("tier.${(row.tier ?: Tier.COMMON).raw}")} · ${lang.t("stage.${row.stage.raw}")}"
                                 }
-                                .padding(vertical = 14.dp, horizontal = 10.dp),
+                                .padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                         ) {
-                            PixelImage(Sprites.sprite(species, row.stage), 72.dp, fit = PixelFit.CANVAS)
+                            PixelImage(Sprites.sprite(species, row.stage), 56.dp, fit = PixelFit.CANVAS)
                             // Rarity shows as soon as the egg is opened, before the name does.
                             row.tier?.let { TierBadge(it) }
                             if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON)) Text(lang.t("game.fullyGrown"), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor))
@@ -217,13 +218,13 @@ private fun CollectionGrid() {
                         // Holds the Open button, so it is a plain card: a button inside a button
                         // is not a thing.
                         Column(
-                            Modifier.weight(1f).pixelCard(p).heightIn(min = 110.dp)
+                            Modifier.weight(1f).pixelCard(p).aspectRatio(1f)
                                 .semantics(mergeDescendants = false) { contentDescription = lang.t("game.unopened") }
-                                .padding(vertical = 14.dp, horizontal = 10.dp),
+                                .padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                         ) {
-                            PixelImage(Sprites.mysteryEgg, 72.dp, fit = PixelFit.CANVAS)
+                            PixelImage(Sprites.mysteryEgg, 56.dp, fit = PixelFit.CANVAS)
                             QuietButton(lang.t("game.open"), { model.open(row.id) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.AutoAwesome)
                         }
                     }

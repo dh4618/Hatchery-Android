@@ -40,6 +40,7 @@ import io.github.dh4618.hatchery.core.Resident
 import io.github.dh4618.hatchery.core.Room
 import io.github.dh4618.hatchery.core.Seeds
 import io.github.dh4618.hatchery.core.Sprites
+import io.github.dh4618.hatchery.core.Sleep
 import io.github.dh4618.hatchery.core.Stage
 import io.github.dh4618.hatchery.model.LocalWorld
 import kotlinx.coroutines.delay
@@ -125,12 +126,15 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
         for (who in residents) {
             val place = spot(who, clutch, spots, nest, if (onCarpet) carpet else null, floorSpots)
             val half = Room.SPRITE * sPx / 2
-            val walks = who.stage != Stage.EGG && !who.isActive && !model.reduceMotion
+            // Asleep, with "Pets can sleep" on, in its sleeping hours (Sleep in core): it stays
+            // where it stands, and a tap does nothing.
+            val asleep = model.petsSleep && Sleep.isAsleep(who.species, who.stage, model.hour)
+            val walks = who.stage != Stage.EGG && !who.isActive && !model.reduceMotion && !asleep
             val (wx, wy) = if (walks) wander(who.seed, sPx, now) else 0 to 0
             val x = (place.centre * widthPx).roundToInt() - half + place.dx * sPx + wx
             val y = place.top * sPx + wy
             ResidentView(
-                who, s, now, petted?.takeIf { it.first == who.id }?.second,
+                who, s, now, petted?.takeIf { it.first == who.id }?.second, asleep,
                 Modifier.zIndex(place.depth).offset { IntOffset(x, y) },
             ) { petted = who.id to model.clock() / 1000.0 }
         }
@@ -166,20 +170,20 @@ private fun spot(who: Resident, clutch: List<Resident>, spots: List<ClutchSpot>,
 }
 
 @Composable
-private fun ResidentView(who: Resident, s: Dp, now: Double, pettedAt: Double?, modifier: Modifier, pet: () -> Unit) {
+private fun ResidentView(who: Resident, s: Dp, now: Double, pettedAt: Double?, asleep: Boolean, modifier: Modifier, pet: () -> Unit) {
     val world = LocalWorld.current
     val lang = LocalLang.current
     val sprite = Sprites.sprite(who.species, who.stage)
     val box = Sprites.contentBox(sprite.rows, sprite.w, sprite.h)
     val name = world.creatureName(who.species, lang)
     Box(modifier.size(s * sprite.w, s * sprite.h)) {
-        PetSprite(sprite, s * sprite.w, who.seed, who.stage == Stage.EGG, now, pettedAt = pettedAt)
+        PetSprite(sprite, s * sprite.w, who.seed, who.stage == Stage.EGG, now, pettedAt = pettedAt, asleep = asleep)
         // What a tap lands on: the pixels it draws, not the empty corners of its canvas — in
         // the nest the eggs' boxes overlap almost completely.
         Box(
             Modifier.offset(s * box.x, s * box.y).size(s * box.w, s * box.h)
-                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = pet)
-                .semantics { contentDescription = lang.t("game.petAria", mapOf("name" to name)) },
+                .clickable(remember { MutableInteractionSource() }, indication = null, enabled = !asleep, role = Role.Button, onClick = pet)
+                .semantics { contentDescription = lang.t(if (asleep) "game.asleepAria" else "game.petAria", mapOf("name" to name)) },
         )
     }
 }

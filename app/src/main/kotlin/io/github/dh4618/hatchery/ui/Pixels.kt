@@ -112,6 +112,18 @@ fun ArtImage(name: String, w: Int, h: Int, scale: Dp, modifier: Modifier = Modif
     }
 }
 
+/** One square frame of a strip of them, side by side in one picture: the zzz's four. */
+@Composable
+fun ArtFrame(name: String, frameSize: Int, frame: Int, scale: Dp, modifier: Modifier = Modifier) {
+    val image = ImageBitmap.imageResource(art(name))
+    Canvas(modifier.size(scale * frameSize, scale * frameSize)) {
+        drawImage(
+            image, srcOffset = IntOffset(frame * frameSize, 0), srcSize = IntSize(frameSize, frameSize),
+            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.None,
+        )
+    }
+}
+
 /** The drawable for an art name the catalogue uses (the list is ArtDrawables.kt, made from the
  *  art itself). A name with no picture shows the plain wall rather than nothing at all. */
 @DrawableRes

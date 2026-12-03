@@ -21,5 +21,6 @@ fun artDrawable(name: String): Int? = when (name) {
     "room_tile_swiss" -> R.drawable.room_tile_swiss
     "room_tile_wa_iro" -> R.drawable.room_tile_wa_iro
     "shadow" -> R.drawable.shadow
+    "zzz" -> R.drawable.zzz
     else -> null
 }

@@ -62,6 +62,11 @@ sharing the rose accent (brighter in the dark), the goal colours' order and seri
 theme saved before carries over — Dracula as Dark, the rest as Light. With **switch with the
 time of day** on, it is Light from 7:00 to 19:00 by the phone's clock and Dark otherwise.
 
+**Pets can sleep** (Preferences, off until turned on): a pet sleeps through its sleeping
+hours — a daytime pet 21:00–7:00, a nocturnal one (the art says which; Moonmoth) 9:00–17:00,
+`Sleep` in core — showing its blink frame, breathing rather than walking, with the zzz above its
+head (four 16×16 frames, half a second each); a tap does nothing. Eggs never sleep.
+
 **The streak reminder** (Notifications; off until turned on, which asks for the notification
 permission on Android 13 and later) goes off at 3pm when a streak would end at midnight because
 nothing is ticked yet today; no streak, no reminder. The app works out the next one whenever the
