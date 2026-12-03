@@ -14,7 +14,7 @@ class SleepTests {
 
     @Test
     fun nocturnalPetsSleepByDay() {
-        assertEquals(listOf("moonmoth"), Sprites.nocturnal)
+        assertEquals(listOf("moonmoth", "starling", "wobbly", "lotl"), Sprites.nocturnal)
         for (h in listOf(9, 16)) assertTrue(Sleep.isAsleep("moonmoth", Stage.ADULT, h), "$h")
         for (h in listOf(8, 17, 23)) assertFalse(Sleep.isAsleep("moonmoth", Stage.ADULT, h), "$h")
     }

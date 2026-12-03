@@ -430,7 +430,7 @@ class ArtTests {
     // Cheap to check, and easy to get wrong when the art is regenerated from the drawings.
     @Test
     fun everySpriteIsWhole() {
-        assertEquals(listOf("dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "fox", "frog", "cat"), Sprites.speciesIds)
+        assertEquals(listOf("dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "fox", "frog", "cat"), Sprites.speciesIds)
         assertEquals(Sprites.speciesIds.toSet(), Sprites.creatures.keys, "drawings for every species, and no more")
         val hex = Regex("^#[0-9A-F]{6}$")
         for (species in Sprites.speciesIds) {
@@ -442,7 +442,10 @@ class ArtTests {
                 val frames = s.animations.values.flatten()
                 assertTrue(s.w == 24 && s.h == 24, "$label: one canvas")
                 assertTrue(frames.all { f -> f.size == s.h && f.all { it.length == s.w } }, "$label: every frame the same shape")
-                assertEquals(frames.size, frames.map { it.joinToString("") }.toSet().size, "$label: no two frames the same")
+                // No two frames the same — except a blink, which a pet drawn with eyes too small to
+                // shut (the newer pets as kids) may draw just like its open face.
+                val distinct = s.animations.filterKeys { it != "blink" }.values.flatten()
+                assertEquals(distinct.size, distinct.map { it.joinToString("") }.toSet().size, "$label: no two frames the same")
                 val used = frames.flatten().joinToString("").toSet() - '.'
                 assertTrue(used.all { ch -> Sprites.ALPHABET.indexOf(ch).let { it >= 0 && it < s.palette.size } }, "$label: every palette index resolves")
                 assertTrue(s.palette.all { hex.matches(it) }, "$label: plain hex")
