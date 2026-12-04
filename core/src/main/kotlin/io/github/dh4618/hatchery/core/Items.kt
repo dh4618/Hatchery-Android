@@ -139,6 +139,17 @@ data class Span(val lo: Double, val hi: Double)
 object Placement {
     enum class Lane(val raw: String) { BACK("back"), FRONT("front") }
 
+    /** Who sits on the carpet. The pet you have chosen, once it has hatched. An egg stays in
+     *  the nest, so choosing one leaves whoever was on the carpet where they are, rather than
+     *  sending them off to the floor; with nobody there before (a fresh launch), the first
+     *  hatched pet in the collection takes it. Null with no hatched pet at all. */
+    fun onCarpet(residents: List<Resident>, previous: String?): String? {
+        val walkers = residents.filter { it.stage != Stage.EGG }
+        walkers.firstOrNull { it.isActive }?.let { return it.id }
+        if (previous != null && walkers.any { it.id == previous }) return previous
+        return walkers.firstOrNull()?.id
+    }
+
     /** The play area, as shares of the room's width: from just past the nest to the far
      *  wall, never so near a wall that a pet's walk takes it through it. */
     fun playArea(nestAt: Double?, nestWidth: Int, roomWidth: Double = Room.BASE_WIDTH.toDouble()): Span {

@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +84,8 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
     val lang = LocalLang.current
     val density = LocalDensity.current
     val now by rememberClock()
+    // Who sat on the carpet last, so choosing an egg leaves them there.
+    var lastOnCarpet by rememberSaveable { mutableStateOf<String?>(null) }
     var petted by remember { mutableStateOf<Pair<String, Double>?>(null) }
     LaunchedEffect(petted) {
         val at = petted ?: return@LaunchedEffect
@@ -99,10 +102,12 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
     val clutch = residents.filter { it.stage == Stage.EGG }.sortedBy { it.id }
     val spots = Placement.clutchSpots(nest, clutch.size)
     val walkers = residents.filter { it.stage != Stage.EGG }
-    val onCarpet = walkers.any { it.isActive } && carpet != null
-    val others = walkers.filter { !it.isActive }.map { it.id }.sorted()
+    val shown = if (carpet != null) Placement.onCarpet(residents, lastOnCarpet) else null
+    LaunchedEffect(shown) { lastOnCarpet = shown }
+    val onCarpet = shown != null
+    val others = walkers.filter { it.id != shown }.map { it.id }.sorted()
     val roomW = widthPx.toDouble() / sPx
-    val fixed = if (onCarpet) carpet.at else null
+    val fixed = if (onCarpet) carpet?.at else null
     val xs = Placement.spreadOut(others.size, Placement.playArea(nest?.at, nest?.pieces?.firstOrNull()?.w ?: 0, roomW), fixed)
     val lanes = Placement.lanes(xs, fixed)
     val floorSpots = others.indices.associate { others[it] to (xs[it] to if (lanes[it] == Placement.Lane.BACK) Room.BACK_LANE else Room.FRONT_LANE) }
@@ -118,19 +123,19 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
             ArtImage(piece.art, piece.w, piece.h, s, Modifier.zIndex(piece.layer.toFloat()).offset { IntOffset(x, piece.y * sPx) })
         }
         val shadow = carpet?.shadow
-        if (onCarpet && shadow != null) {
+        if (onCarpet && carpet != null && shadow != null) {
             val x = ((carpet.at ?: 0.5) * widthPx - shadow.w * sPx / 2.0).roundToInt()
             ArtImage(shadow.art, shadow.w, shadow.h, s, Modifier.zIndex(Layer.FLOOR.toFloat()).offset { IntOffset(x, shadow.y * sPx) })
         }
         // Siblings of the furniture, so one table of depths orders the lot: an egg goes under
         // the nest's near rim, and every pet stands in front of the furniture.
         for (who in residents) {
-            val place = spot(who, clutch, spots, nest, if (onCarpet) carpet else null, floorSpots)
+            val place = spot(who, clutch, spots, nest, if (who.id == shown) carpet else null, floorSpots)
             val half = Room.SPRITE * sPx / 2
             // Asleep, with "Pets can sleep" on, in its sleeping hours (Sleep in core): it stays
             // where it stands, and a tap does nothing.
             val asleep = model.petsSleep && Sleep.isAsleep(who.species, who.stage, model.hour)
-            val walks = who.stage != Stage.EGG && !who.isActive && !model.reduceMotion && !asleep
+            val walks = who.stage != Stage.EGG && who.id != shown && !model.reduceMotion && !asleep
             val (wx, wy) = if (walks) wander(who.seed, sPx, now) else 0 to 0
             val x = (place.centre * widthPx).roundToInt() - half + place.dx * sPx + wx
             val y = place.top * sPx + wy
@@ -151,7 +156,7 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
 }
 
 /** Where someone is, and how far forward. Eggs are in the nest, at their place in the
- *  clutch, under its near rim; the one on show stands on the carpet; everyone else is spread
+ *  clutch, under its near rim; `carpet` is passed for the one on it; everyone else is spread
  *  over the floor at alternating depths. On the floor, whoever stands further down the room
  *  is nearer, so they overlap the ones behind. */
 private fun spot(who: Resident, clutch: List<Resident>, spots: List<ClutchSpot>, nest: Item?, carpet: Item?, floor: Map<String, Pair<Double, Int>>): Spot {
@@ -162,7 +167,7 @@ private fun spot(who: Resident, clutch: List<Resident>, spots: List<ClutchSpot>,
     }
     val place = floor[who.id]
     val (top, centre) = when {
-        who.isActive && carpet != null -> (carpet.seatY ?: Room.FRONT_LANE) to (carpet.at ?: 0.5)
+        carpet != null -> (carpet.seatY ?: Room.FRONT_LANE) to (carpet.at ?: 0.5)
         place != null -> place.second to place.first
         else -> Room.FRONT_LANE to 0.5
     }
