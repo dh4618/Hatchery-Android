@@ -21,7 +21,7 @@ data class Achievement(
 
 object Achievements {
     val STREAK_EGGS = listOf(5, 10)
-    /** A project goal with more than this many of its tasks ticked. */
+    /** A project goal achieved with at least this many of its tasks ticked. */
     const val PROJECT_TASKS = 5
     /** Days running that an every-day repeating task is done. */
     const val DAILY_RUN = 30
@@ -79,7 +79,7 @@ object Achievements {
     fun earned(facts: Facts): List<String> = all.filter {
         when (it.kind) {
             Achievement.Kind.STREAK -> facts.streak >= it.at
-            Achievement.Kind.PROJECT -> facts.project > it.at
+            Achievement.Kind.PROJECT -> facts.project >= it.at
             Achievement.Kind.DAILY -> facts.daily >= it.at
         }
     }.map { it.id }
