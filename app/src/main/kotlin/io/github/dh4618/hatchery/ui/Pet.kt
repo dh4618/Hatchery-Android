@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -132,25 +133,34 @@ private fun FeedingCard() {
                 TierBadge(tier, 14.dp)
             }
             Text(lang.t("stage.${stage.raw}"), Modifier.padding(top = 1.dp), style = p.pixel(12).copy(color = p.accentColor))
+            // Every pet's card is the same size, whatever it shows, so choosing another pet never
+            // moves what is under it: two lines are kept for the line about the pet, and room for
+            // the bar and the button once it is fully grown.
+            //
             // A line about the pet, once it has hatched: an opened egg is not named yet, and
             // this would name it. A pet drawn without one has none.
             val about = if (stage != Stage.EGG) lang.maybe("about.$species") else null
-            if (about != null) Text(about, Modifier.padding(top = 4.dp), style = p.ui(12).copy(color = p.mutedColor))
-            if (step != null) {
-                Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(p.lineColor)) {
-                    Box(Modifier.fillMaxWidth(step.done.toFloat() / maxOf(1, step.need)).height(6.dp).clip(CircleShape).background(p.accentColor))
-                }
-                Text(
-                    lang.t("game.toNext", mapOf("done" to "${step.done}", "need" to "${step.need}", "stage" to lang.t("stage.${step.into.raw}"))),
-                    Modifier.padding(top = 5.dp), style = p.ui(12).copy(color = p.mutedColor),
-                )
-                // An egg is not fed, it is hatched: same star, same step, the right verb.
-                FilledButton({ model.feed() }, Modifier.padding(top = 10.dp).fillMaxWidth(), enabled = canFeed) {
-                    FilledText(lang.t(if (stage == Stage.EGG) "game.hatch" else "game.feed"), 14, pixel = true)
-                    StarPrice(Game.FEED_COST, p.onAccentColor, tint = p.onAccent)
-                }
-            } else {
-                Text(lang.t("game.fullyGrown"), Modifier.padding(top = 5.dp), style = p.ui(12).copy(color = p.mutedColor))
+            Text(
+                about ?: "", Modifier.padding(top = 4.dp).then(if (about == null) Modifier.clearAndSetSemantics {} else Modifier),
+                style = p.ui(12).copy(color = p.mutedColor), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            val grown = step == null
+            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).alpha(if (grown) 0f else 1f).clip(CircleShape).background(p.lineColor)) {
+                Box(Modifier.fillMaxWidth((step?.done ?: 0).toFloat() / maxOf(1, step?.need ?: 1)).height(6.dp).clip(CircleShape).background(p.accentColor))
+            }
+            Text(
+                if (step != null) lang.t("game.toNext", mapOf("done" to "${step.done}", "need" to "${step.need}", "stage" to lang.t("stage.${step.into.raw}")))
+                else lang.t("game.fullyGrown"),
+                Modifier.padding(top = 5.dp), style = p.ui(12).copy(color = p.mutedColor),
+            )
+            // An egg is not fed, it is hatched: same star, same step, the right verb.
+            FilledButton(
+                { model.feed() },
+                Modifier.padding(top = 10.dp).fillMaxWidth().alpha(if (grown) 0f else 1f).then(if (grown) Modifier.clearAndSetSemantics {} else Modifier),
+                enabled = canFeed,
+            ) {
+                FilledText(lang.t(if (stage == Stage.EGG) "game.hatch" else "game.feed"), 14, pixel = true)
+                StarPrice(Game.FEED_COST, p.onAccentColor, tint = p.onAccent)
             }
         }
     }
