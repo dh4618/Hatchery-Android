@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 // The walk the web and iOS suites take, with a `from` map of the test's own — the same as the
 // shipped one today: Ember from a 5-day streak, Moonmoth from 30 days of an every-day task.
 class AchievementsTests {
-    private val from = mapOf("ember" to "streak-5", "moonmoth" to "daily-30")
+    private val from = mapOf("ember" to "streak-5", "pebble" to "project", "moonmoth" to "daily-30")
     private val t = "2026-12-01"
 
     private fun run(n: Int, endingDaysAgo: Int = 0, id: String = "x"): Map<DateKey, Day> =
@@ -44,7 +44,7 @@ class AchievementsTests {
 
     @Test
     fun achievementPetsNeverComeFromTheStore() {
-        val store = listOf("dumpling", "cloudlet", "pebble", "sprig", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo")
+        val store = listOf("dumpling", "cloudlet", "sprig", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo")
         assertEquals(store, storePets(from))
         assertEquals(store, Game(baseline = 0).eggPool(emptyMap(), from))
     }
