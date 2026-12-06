@@ -373,20 +373,28 @@ class PlacementTests {
         Resident(id, "dumpling", stage, stage != Stage.EGG, shown, 0u)
 
     @Test
-    fun theChosenPetSitsOnTheCarpetOnceHatched() {
-        val room = listOf(resident("a", Stage.KID), resident("b", Stage.ADULT, shown = true), resident("e", Stage.EGG))
-        assertEquals("b", Placement.onCarpet(room, "a"))
+    fun theFirstPetToHatchSitsOnTheCarpet() {
+        // In the room by how grown they are; on the carpet by when they hatched.
+        val room = listOf(resident("b", Stage.ADULT), resident("a", Stage.KID), resident("e", Stage.EGG))
+        assertEquals("a", Placement.onCarpet(room, listOf("a", "b")))
+        assertNull(Placement.onCarpet(listOf(resident("e", Stage.EGG)), emptyList()))
+        assertNull(Placement.onCarpet(emptyList(), listOf("a")), "nobody in the room")
     }
 
     @Test
-    fun choosingAnEggLeavesTheCarpetAsItWas() {
-        val room = listOf(resident("a", Stage.KID), resident("b", Stage.ADULT), resident("e", Stage.EGG, shown = true))
-        assertEquals("b", Placement.onCarpet(room, "b"), "b stays where it was")
-        assertEquals("a", Placement.onCarpet(room, null), "a fresh launch seats the first hatched pet")
-        assertEquals("a", Placement.onCarpet(room, "e"), "an egg is never seated")
-        assertEquals("a", Placement.onCarpet(room, "gone"), "nor someone no longer in the room")
-        assertNull(Placement.onCarpet(listOf(resident("e", Stage.EGG, shown = true)), null))
-        assertNull(Placement.onCarpet(emptyList(), "a"))
+    fun choosingAPetMovesNobody() {
+        val hatched = listOf("a", "b")
+        val choices = listOf(
+            listOf(resident("a", Stage.KID, shown = true), resident("b", Stage.ADULT), resident("e", Stage.EGG)),
+            listOf(resident("a", Stage.KID), resident("b", Stage.ADULT, shown = true), resident("e", Stage.EGG)),
+            listOf(resident("a", Stage.KID), resident("b", Stage.ADULT), resident("e", Stage.EGG, shown = true)),
+        )
+        assertTrue(choices.all { Placement.onCarpet(it, hatched) == "a" })
+    }
+
+    @Test
+    fun theCarpetPassesOnOnlyWhenItsPetLeaves() {
+        assertEquals("b", Placement.onCarpet(listOf(resident("b", Stage.ADULT), resident("c", Stage.KID)), listOf("a", "b", "c")))
     }
 
     @Test

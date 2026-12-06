@@ -18,7 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,8 +83,6 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
     val lang = LocalLang.current
     val density = LocalDensity.current
     val now by rememberClock()
-    // Who sat on the carpet last, so choosing an egg leaves them there.
-    var lastOnCarpet by rememberSaveable { mutableStateOf<String?>(null) }
     var petted by remember { mutableStateOf<Pair<String, Double>?>(null) }
     LaunchedEffect(petted) {
         val at = petted ?: return@LaunchedEffect
@@ -102,10 +99,9 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
     val clutch = residents.filter { it.stage == Stage.EGG }.sortedBy { it.id }
     val spots = Placement.clutchSpots(nest, clutch.size)
     val walkers = residents.filter { it.stage != Stage.EGG }
-    val shown = if (carpet != null) Placement.onCarpet(residents, lastOnCarpet) else null
-    LaunchedEffect(shown) { lastOnCarpet = shown }
-    val onCarpet = shown != null
-    val others = walkers.filter { it.id != shown }.map { it.id }.sorted()
+    val seated = if (carpet != null) Placement.onCarpet(residents, game.creatures.map { it.id }) else null
+    val onCarpet = seated != null
+    val others = walkers.filter { it.id != seated }.map { it.id }.sorted()
     val roomW = widthPx.toDouble() / sPx
     val fixed = if (onCarpet) carpet?.at else null
     val xs = Placement.spreadOut(others.size, Placement.playArea(nest?.at, nest?.pieces?.firstOrNull()?.w ?: 0, roomW), fixed)
@@ -130,12 +126,12 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
         // Siblings of the furniture, so one table of depths orders the lot: an egg goes under
         // the nest's near rim, and every pet stands in front of the furniture.
         for (who in residents) {
-            val place = spot(who, clutch, spots, nest, if (who.id == shown) carpet else null, floorSpots)
+            val place = spot(who, clutch, spots, nest, if (who.id == seated) carpet else null, floorSpots)
             val half = Room.SPRITE * sPx / 2
             // Asleep, with "Pets can sleep" on, in its sleeping hours (Sleep in core): it stays
             // where it stands, and a tap does nothing.
             val asleep = model.petsSleep && Sleep.isAsleep(who.species, who.stage, model.hour)
-            val walks = who.stage != Stage.EGG && who.id != shown && !model.reduceMotion && !asleep
+            val walks = who.stage != Stage.EGG && who.id != seated && !model.reduceMotion && !asleep
             val (wx, wy) = if (walks) wander(who.seed, sPx, now) else 0 to 0
             val x = (place.centre * widthPx).roundToInt() - half + place.dx * sPx + wx
             val y = place.top * sPx + wy

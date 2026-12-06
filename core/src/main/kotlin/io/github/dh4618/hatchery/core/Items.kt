@@ -15,7 +15,7 @@ object Room {
     const val FLOOR_TOP_Y = 46
     /** How big a creature is, and so the unit the floor is measured in. */
     const val SPRITE = 24
-    /** The two depths the pets not on show stand at: the top of the sprite's box. */
+    /** The two depths the pets not on the carpet stand at: the top of the sprite's box. */
     const val BACK_LANE = 33
     const val FRONT_LANE = 44
 
@@ -129,9 +129,9 @@ object Catalogue {
 
 // ---- where a pet stands ----
 //
-// The one on show stands where its furniture seats it. Everyone else spreads over the play
+// The pet on the carpet sits where the carpet seats it. Everyone else spreads over the play
 // area — the floor that is not the nest's end of the room — as far from each other, and from
-// the one on show, as that floor allows. Everything takes the room's real width in base
+// the one on the carpet, as that floor allows. Everything takes the room's real width in base
 // pixels.
 
 data class Span(val lo: Double, val hi: Double)
@@ -139,15 +139,13 @@ data class Span(val lo: Double, val hi: Double)
 object Placement {
     enum class Lane(val raw: String) { BACK("back"), FRONT("front") }
 
-    /** Who sits on the carpet. The pet you have chosen, once it has hatched. An egg stays in
-     *  the nest, so choosing one leaves whoever was on the carpet where they are, rather than
-     *  sending them off to the floor; with nobody there before (a fresh launch), the first
-     *  hatched pet in the collection takes it. Null with no hatched pet at all. */
-    fun onCarpet(residents: List<Resident>, previous: String?): String? {
-        val walkers = residents.filter { it.stage != Stage.EGG }
-        walkers.firstOrNull { it.isActive }?.let { return it.id }
-        if (previous != null && walkers.any { it.id == previous }) return previous
-        return walkers.firstOrNull()?.id
+    /** Who sits on the carpet: the pet that hatched first, of those in the room. Choosing a
+     *  pet moves nobody, and neither does feeding one; the carpet changes hands only when its
+     *  pet leaves. `hatched` is the creatures in the order they hatched. Null with no hatched
+     *  pet in the room. */
+    fun onCarpet(residents: List<Resident>, hatched: List<String>): String? {
+        val walkers = residents.filter { it.stage != Stage.EGG }.map { it.id }.toSet()
+        return hatched.firstOrNull { it in walkers }
     }
 
     /** The play area, as shares of the room's width: from just past the nest to the far
@@ -159,7 +157,7 @@ object Placement {
     }
 
     /** Where `count` pets stand in [lo, hi], ascending: as far apart as it allows. With
-     *  someone on show at `fixed`, every split of the others between its two sides is tried,
+     *  someone on the carpet at `fixed`, every split of the others between its two sides is tried,
      *  and the one whose closest pair is furthest apart wins. */
     fun spreadOut(count: Int, area: Span, fixed: Double? = null): List<Double> {
         val (lo, hi) = area
@@ -188,7 +186,7 @@ object Placement {
         return xs
     }
 
-    /** Which depth each pet stands at, alternating outward from the one on show, nearest
+    /** Which depth each pet stands at, alternating outward from the one on the carpet, nearest
      *  first and starting at the back — so neighbours never share a depth. */
     fun lanes(xs: List<Double>, fixed: Double? = null): List<Lane> {
         val lane = MutableList(xs.size) { Lane.BACK }
