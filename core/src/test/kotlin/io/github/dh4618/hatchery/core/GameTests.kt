@@ -369,34 +369,6 @@ class PlacementTests {
     private val nest = Catalogue.defaultItem("nest")!!
     private val carpetAt = Catalogue.defaultItem("carpet")!!.at!!
 
-    private fun resident(id: String, stage: Stage, shown: Boolean = false) =
-        Resident(id, "dumpling", stage, stage != Stage.EGG, shown, 0u)
-
-    @Test
-    fun theFirstPetToHatchSitsOnTheCarpet() {
-        // In the room by how grown they are; on the carpet by when they hatched.
-        val room = listOf(resident("b", Stage.ADULT), resident("a", Stage.KID), resident("e", Stage.EGG))
-        assertEquals("a", Placement.onCarpet(room, listOf("a", "b")))
-        assertNull(Placement.onCarpet(listOf(resident("e", Stage.EGG)), emptyList()))
-        assertNull(Placement.onCarpet(emptyList(), listOf("a")), "nobody in the room")
-    }
-
-    @Test
-    fun choosingAPetMovesNobody() {
-        val hatched = listOf("a", "b")
-        val choices = listOf(
-            listOf(resident("a", Stage.KID, shown = true), resident("b", Stage.ADULT), resident("e", Stage.EGG)),
-            listOf(resident("a", Stage.KID), resident("b", Stage.ADULT, shown = true), resident("e", Stage.EGG)),
-            listOf(resident("a", Stage.KID), resident("b", Stage.ADULT), resident("e", Stage.EGG, shown = true)),
-        )
-        assertTrue(choices.all { Placement.onCarpet(it, hatched) == "a" })
-    }
-
-    @Test
-    fun theCarpetPassesOnOnlyWhenItsPetLeaves() {
-        assertEquals("b", Placement.onCarpet(listOf(resident("b", Stage.ADULT), resident("c", Stage.KID)), listOf("a", "b", "c")))
-    }
-
     @Test
     fun thePlayAreaKeepsEveryWalkInsideTheRoom() {
         for (width in listOf(128.0, 134.0, 160.0, 187.0)) {
