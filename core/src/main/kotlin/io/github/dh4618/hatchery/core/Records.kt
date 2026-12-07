@@ -8,26 +8,42 @@ package io.github.dh4618.hatchery.core
 //
 // Written back out, an absent optional is left out rather than written as null.
 
-/** A task on one day. `carryOver` is "keep until complete": it moves forward until done. */
+/** A task on one day. `carryOver` is "keep until complete": it moves forward until done.
+ *  `goalId` is its category, or the mission it is part of (Missions.kt). */
 data class OneOffTask(
     val id: String,
     val name: String,
     val time: String? = null,
     val goalId: String? = null,
     val carryOver: Boolean = false,
+    /** When it must be done by, if anything. Not the day it is on, which is when it is planned for. */
+    val deadline: DateKey? = null,
+    /** The day it first went on a list with no day (a mission or Someday), for a task that came
+     *  from one; it goes back there if its day passes undone (Missions.kt). */
+    val addedOn: DateKey? = null,
+    /** Ticked straight from a list rather than planned: done today, but not one of today's
+     *  tasks, so it counts neither way towards the all-done chest. */
+    val fromList: Boolean = false,
 ) {
+    /** As it was written before missions, with the new fields only when they say something. */
     fun toJson(): JsonObject = buildMap {
         put("id", id); put("name", name)
         time?.let { put("time", it) }
         goalId?.let { put("goalId", it) }
         put("carryOver", carryOver)
+        deadline?.let { put("deadline", it) }
+        addedOn?.let { put("addedOn", it) }
+        if (fromList) put("fromList", true)
     }
 
     companion object {
         fun read(v: Any?): OneOffTask? {
             val o = asObject(v) ?: return null
             val id = o.string("id") ?: return null
-            return OneOffTask(id, o.string("name") ?: "", o.nonEmptyString("time"), o.nonEmptyString("goalId"), o.truthy("carryOver"))
+            return OneOffTask(
+                id, o.string("name") ?: "", o.nonEmptyString("time"), o.nonEmptyString("goalId"), o.truthy("carryOver"),
+                o.nonEmptyString("deadline"), o.nonEmptyString("addedOn"), o.truthy("fromList"),
+            )
         }
     }
 }
@@ -176,6 +192,10 @@ data class Goal(
     /** A colour chosen by hand. Absent means the goal's place in the list. */
     val colorSlot: Int? = null,
     val icon: String? = null,
+    /** For a mission (`kind` "project"): the category it sits under, if any. */
+    val parentId: String? = null,
+    /** For a mission: when it must be finished by, if anything. */
+    val deadline: DateKey? = null,
 ) {
     /** Durable: the date is what drives the achieved badge, so an achievement survives tasks
      *  added under the goal later. */
@@ -191,13 +211,18 @@ data class Goal(
         achievedDate?.let { put("achievedDate", it) }
         colorSlot?.let { put("colorSlot", it) }
         icon?.let { put("icon", it) }
+        parentId?.let { put("parentId", it) }
+        deadline?.let { put("deadline", it) }
     }
 
     companion object {
         fun read(v: Any?): Goal? {
             val o = asObject(v) ?: return null
             val id = o.string("id") ?: return null
-            return Goal(id, o.string("name") ?: "", o.string("kind"), o.nonEmptyString("achievedDate"), o.int("colorSlot"), o.nonEmptyString("icon"))
+            return Goal(
+                id, o.string("name") ?: "", o.string("kind"), o.nonEmptyString("achievedDate"), o.int("colorSlot"),
+                o.nonEmptyString("icon"), o.nonEmptyString("parentId"), o.nonEmptyString("deadline"),
+            )
         }
     }
 }

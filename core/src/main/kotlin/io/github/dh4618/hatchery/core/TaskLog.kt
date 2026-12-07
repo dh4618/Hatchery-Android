@@ -16,13 +16,23 @@ data class TaskInstance(
     val carryOver: Boolean,
     /** The day a carried task is stored on, when that is not the day showing it. */
     val carriedFrom: DateKey?,
+    /** When it must be done by, if anything (its own; a mission's is added by `Missions`). */
+    val deadline: DateKey? = null,
+    /** Ticked straight from a list rather than planned for the day. */
+    val fromList: Boolean = false,
 ) {
     val isRecurring: Boolean get() = repeating != null
+
+    /** Whether it is one of the day's own tasks for the all-done chest. A keep-until-complete
+     *  task carried from an earlier day is not: it counted on its own day, and missing it once
+     *  shouldn't cost every chest after. Nor is a task ticked straight from a list, which was
+     *  never planned for the day. Neither blocks the chest nor helps reach its minimum. */
+    val countsForChest: Boolean get() = carriedFrom == null && !fromList
 
     companion object {
         fun of(r: RepeatingTask) = TaskInstance(r.id, r.name, r.time, r.goalId, r, false, null)
         fun of(t: OneOffTask, carriedFrom: DateKey? = null) =
-            TaskInstance(t.id, t.name, t.time, t.goalId, null, t.carryOver, carriedFrom)
+            TaskInstance(t.id, t.name, t.time, t.goalId, null, t.carryOver, carriedFrom, t.deadline, t.fromList)
     }
 }
 
