@@ -120,6 +120,9 @@ data class Game(
     /** The day this account's achievable goals became missions (Missions.kt): set by the
      *  one-off conversion, so it runs once per account, whichever phone gets there first. */
     val missionsFrom: DateKey? = null,
+    /** The mission chests collected (MissionExtras.kt): what each mission's paid, by its id.
+     *  Kept as paid, so deleting a mission's tasks afterwards doesn't change it. */
+    val missionChests: Map<String, Int> = emptyMap(),
 ) {
     /** Written in the shape it is read in, so a save round-trips exactly. */
     fun toJson(): JsonObject = buildMap {
@@ -139,6 +142,7 @@ data class Game(
         if (bonus.isNotEmpty()) put("bonus", bonus)
         if (gifts.isNotEmpty()) put("gifts", gifts)
         missionsFrom?.let { put("missionsFrom", it) }
+        if (missionChests.isNotEmpty()) put("missionChests", missionChests)
     }
 
     // ---- stars ----
@@ -390,6 +394,9 @@ data class Game(
                 bonus = (o["bonus"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.takeIf { d -> DATE_KEY.matches(d) } }
                     .distinct().sorted(),
                 missionsFrom = o.nonEmptyString("missionsFrom")?.takeIf { DATE_KEY.matches(it) },
+                missionChests = asObject(o["missionChests"])
+                    ?.mapNotNull { (id, n) -> wholeNumber(n)?.takeIf { id.isNotEmpty() && it in 1..Missions.CHEST_MAX }?.let { id to it } }
+                    ?.toMap() ?: emptyMap(),
             )
         }
     }

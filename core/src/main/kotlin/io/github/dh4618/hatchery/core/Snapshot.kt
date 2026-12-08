@@ -168,6 +168,7 @@ fun Game.Companion.merging(copies: List<SavedGame>): Game {
         bonus = copies.flatMap { it.game.bonus }.distinct().sorted(),
         gifts = copies.flatMap { it.game.gifts }.distinct(),
         missionsFrom = copies.mapNotNull { it.game.missionsFrom }.minOrNull(),
+        missionChests = mostOf(copies.map { it.game.missionChests }),
         owned = owned,
         activeFrom = null,
     ).settled()
