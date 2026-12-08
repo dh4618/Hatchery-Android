@@ -30,6 +30,10 @@ import io.github.dh4618.hatchery.core.UndatedTask
 import io.github.dh4618.hatchery.core.Waiting
 import io.github.dh4618.hatchery.core.chestTasks
 import io.github.dh4618.hatchery.core.isMission
+import io.github.dh4618.hatchery.core.MissionChest
+import io.github.dh4618.hatchery.core.Stage
+import io.github.dh4618.hatchery.core.Tier
+import io.github.dh4618.hatchery.core.chestsWaiting
 import io.github.dh4618.hatchery.ui.Lang
 
 /** Everything the screens show, worked out once per change from what is saved: the
@@ -75,6 +79,29 @@ class World(val snapshot: Snapshot, val today: DateKey) {
      *  and when each mission was last ticked, which breaks Up next's ties. */
     val waiting: List<Waiting> = Missions.waiting(snapshot.undated, log, snapshot.goals)
     val lastTicked: Map<String, DateKey> = Missions.lastTicked(log, snapshot.goals)
+    /** Missions achieved whose chest is waiting to be collected (MissionExtras.kt). */
+    val chests: List<MissionChest> = Missions.chestsWaiting(snapshot.goals, log, snapshot.undated, game)
+    /** Something on the Missions tab wants a look: a task missed, or a mission gone quiet. A dot
+     *  on the tab says so. */
+    val missionsNeedLook: Boolean
+        get() = waiting.any { it.missedOn != null } ||
+            missions.any { !it.isAchieved && Missions.isQuiet(it.id, log, undated) }
+    /** Plan today's list and which are ticked to start with. */
+    val planToday: Missions.PlanToday get() = Missions.planToday(waiting, lastTicked, today)
+    /** The pet that remembers, on the Pet tab: one whose name you know (the one on show if so),
+     *  else the one on show if it has hatched, else the first hatched. Null with none hatched: an
+     *  egg remembers nothing. */
+    val rememberingPet: Pair<String, Stage>?
+        get() {
+            val known = game.knownSpecies
+            val hatched = game.creatures.filter { it.species != null }
+            val pet = hatched.firstOrNull { it.id == game.activeId && it.species in known }
+                ?: hatched.firstOrNull { it.species in known }
+                ?: hatched.firstOrNull { it.id == game.activeId } ?: hatched.firstOrNull() ?: return null
+            val species = pet.species ?: return null
+            val stage = Game.stage(pet.progress, Tier.of(species))
+            return if (stage == Stage.EGG) null else species to stage
+        }
     /** Up next, on today's page: the few waiting tasks with the closest deadlines. */
     val upNext: List<Waiting> get() = Missions.upNext(waiting, lastTicked)
     /** Everything waiting, in Up next's order. */

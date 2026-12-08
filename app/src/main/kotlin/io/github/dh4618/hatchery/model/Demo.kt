@@ -27,6 +27,8 @@ import io.github.dh4618.hatchery.ui.ThemeId
  *          --es tab pet              day · missions · pet · store · progress
  *          --es mission m-hall       the Missions tab open on a mission (or someday)
  *          --es plan u-paint         the plan sheet open on a waiting task
+ *          --ez planDay true         Plan today open
+ *          --ez chest true           a mission just achieved, its chest waiting
  *          --es theme dark           light · dark
  *          --es language zh-CN       en · zh-CN
  *          --ez settings true        Settings open
@@ -53,6 +55,10 @@ object Demo {
         val mission: String? = null,
         /** The plan sheet open on a waiting task's id. */
         val plan: String? = null,
+        /** Plan today open. */
+        val planDay: Boolean = false,
+        /** A mission just achieved, its chest waiting. */
+        val chest: Boolean = false,
     )
 
     fun isOn(intent: Intent?): Boolean = BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true
@@ -68,10 +74,14 @@ object Demo {
         petsSleep = intent.getBooleanExtra("petsSleep", false),
         mission = intent.getStringExtra("mission"),
         plan = intent.getStringExtra("plan"),
+        planDay = intent.getBooleanExtra("planDay", false),
+        chest = intent.getBooleanExtra("chest", false),
     )
 
     fun prepare(model: AppModel, options: Options) {
+        model.isDemo = true
         seed(model.local, model.today, model.deviceId, model.clock() / 1000.0)
+        if (options.chest) seedChest(model.local, model.today, model.clock() / 1000.0)
         model.refresh()
         model.showOnly(ThemeId.of(options.theme), Language.of(options.language))
         model.tab = when (options.tab) {
@@ -92,9 +102,21 @@ object Demo {
             model.tab = AppTab.MISSIONS
             model.missionRoute = if (it == "someday") SOMEDAY else it
         }
+        if (options.planDay) model.showPlanDay = true
         options.plan?.let { id -> model.planning = model.world().waiting.firstOrNull { it.id == id } }
         if (options.signedOut) model.showSignedOut()
         if (options.petsSleep) model.petsSleep = true
+    }
+
+    /** A third mission, its four tasks done and achieved today: its chest waits. */
+    private fun seedChest(store: LocalStore, today: String, at: Double) {
+        val day = { n: Int -> Dates.addDays(today, n) }
+        store.apply { Ledger.saveGoal(it, Goal("m-bulbs", "Plant the bulbs", kind = "project", achievedDate = today, parentId = "g-home")) }
+        listOf("Buy bulbs", "Dig the bed", "Plant tulips", "Plant crocuses").forEachIndexed { i, name ->
+            val date = day(i - 6)
+            store.apply { Ledger.saveTask(it, OneOffTask("t-bulb$i", name, goalId = "m-bulbs", addedOn = day(-9)), date) }
+            store.apply { Ledger.setDone(it, true, "t-bulb$i", date, at, date) }
+        }
     }
 
     private fun seed(store: LocalStore, today: String, device: String, at: Double) {

@@ -164,7 +164,7 @@ private fun SettingsList() {
         SettingsSection(null) {
             PageRow(lang.t("manage.language"), model.language.nativeName, LANGUAGE_ROUTE, Modifier.hairline(p))
             PageRow(lang.t("manage.preferences"), null, PREFERENCES_ROUTE, Modifier.hairline(p))
-            PageRow(lang.t("manage.notifications"), lang.t(if (model.streakReminder) "notify.on" else "notify.off"), NOTIFICATIONS_ROUTE)
+            PageRow(lang.t("manage.notifications"), lang.t(if (model.streakReminder || model.deadlineReminder || model.sundayNudge) "notify.on" else "notify.off"), NOTIFICATIONS_ROUTE)
         }
         SettingsSection(lang.t("manage.backup")) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -430,6 +430,7 @@ private fun PreferencesPage() {
         Column(Modifier.padding(top = 8.dp)) {
             SwitchRow(lang.t("prefs.byTime"), lang.t("prefs.byTimeHint"), model.themeByTime) { model.themeByTime = it }
             SwitchRow(lang.t("prefs.petsSleep"), lang.t("prefs.petsSleepHint"), model.petsSleep) { model.petsSleep = it }
+            SwitchRow(lang.t("prefs.planDay"), lang.t("prefs.planDayHint"), model.planDay) { model.planDay = it }
         }
     }
 }
@@ -442,16 +443,42 @@ private fun NotificationsPage() {
     val p = LocalPalette.current
     val lang = LocalLang.current
     val context = androidx.compose.ui.platform.LocalContext.current
+    // Which switch asked the phone, for the answer to go back to.
+    var asking by remember { mutableStateOf("streak") }
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { granted -> model.setStreakReminder(true, permitted = granted) }
+    ) { granted ->
+        when (asking) {
+            "deadline" -> model.setDeadlineReminder(true, permitted = granted)
+            "sunday" -> model.setSundayNudge(true, permitted = granted)
+            else -> model.setStreakReminder(true, permitted = granted)
+        }
+    }
+    val needsAsk = { StreakAlarm.needsAsking && !StreakAlarm.permitted(context) }
     LaunchedEffect(Unit) { model.checkNotificationPermission() }
     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SwitchRow(lang.t("notify.streak"), null, model.streakReminder) { on ->
-            if (on && StreakAlarm.needsAsking && !StreakAlarm.permitted(context)) {
+            if (on && needsAsk()) {
+                asking = "streak"
                 ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 model.setStreakReminder(on)
+            }
+        }
+        SwitchRow(lang.t("notify.deadlines"), lang.t("notify.deadlinesHint"), model.deadlineReminder) { on ->
+            if (on && needsAsk()) {
+                asking = "deadline"
+                ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                model.setDeadlineReminder(on)
+            }
+        }
+        SwitchRow(lang.t("notify.sunday"), lang.t("notify.sundayHint"), model.sundayNudge) { on ->
+            if (on && needsAsk()) {
+                asking = "sunday"
+                ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                model.setSundayNudge(on)
             }
         }
         if (model.notificationsDenied) {

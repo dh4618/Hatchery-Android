@@ -27,6 +27,8 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -86,7 +88,10 @@ fun AppShell() {
         if (model.isStoreComplete) {
             val reward = world.pending.firstOrNull()
             val gift = world.gift
+            val chest = world.chests.firstOrNull()
             if (reward != null) RewardPopup(reward)
+            // A finished mission's chest, after any quest reward.
+            else if (chest != null) MissionChestPopup(chest)
             // A hidden achievement's egg, after any quest reward, once there is room.
             else if (gift != null && world.giftFits) GiftPopup(gift)
         }
@@ -98,6 +103,7 @@ fun AppShell() {
     if (model.showCalendar) CalendarSheet()
     if (model.showSettings) SettingsScreen()
     model.backup?.let { BackupScreen(it) }
+    if (model.showPlanDay) PlanDaySheet()
     model.planning?.let { item -> key(item.id) { PlanSheet(item) } }
     model.editingMission?.let { draft -> key(draft.id) { MissionFormScreen(draft) } }
     model.taskDraft?.let { draft -> key(draft.id) { TaskFormScreen(draft) } }
@@ -107,6 +113,7 @@ fun AppShell() {
 @Composable
 private fun TabBar() {
     val model = LocalModel.current
+    val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
     Column {
@@ -127,6 +134,10 @@ private fun TabBar() {
                         when (tab) {
                             // The pet tab's icon is the pixel egg, in the bar's colour.
                             AppTab.PET -> Icon(egg, null, Modifier.size(24.dp))
+                            // A dot when something is missed or a mission has gone quiet.
+                            AppTab.MISSIONS -> BadgedBox(badge = { if (world.missionsNeedLook) Badge(containerColor = p.accentColor) }) {
+                                Icon(tabIcon(tab), null, Modifier.size(24.dp))
+                            }
                             else -> Icon(tabIcon(tab), null, Modifier.size(24.dp))
                         }
                     },
