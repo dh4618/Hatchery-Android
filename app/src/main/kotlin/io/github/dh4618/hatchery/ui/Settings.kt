@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.dh4618.hatchery.core.isMission
 import io.github.dh4618.hatchery.core.EmailSignIn
 import io.github.dh4618.hatchery.core.Goal
 import io.github.dh4618.hatchery.core.Goals
@@ -117,8 +118,9 @@ private fun SettingsList() {
     var renaming by remember { mutableStateOf<String?>(null) }
     var showAchieved by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 40.dp)) {
-        if (world.goals.isEmpty()) EmptyNote(lang.t("manage.noGoals"), padding = 20.dp)
-        for (goal in world.goals.filter { !it.isAchieved }) {
+        // Categories: missions are on their own tab.
+        if (world.categories.isEmpty()) EmptyNote(lang.t("manage.noGoals"), padding = 20.dp)
+        for (goal in world.categories.filter { !it.isAchieved }) {
             if (renaming == goal.id) {
                 RenameRow(goal) { renaming = null }
             } else {
@@ -128,7 +130,7 @@ private fun SettingsList() {
         }
         OthersRow(Modifier.padding(top = 8.dp))
         AddGoal(Modifier.padding(top = 12.dp))
-        val achieved = world.achievedGoals
+        val achieved = world.achievedGoals.filter { !it.isMission }
         if (achieved.isNotEmpty()) {
             Row(
                 Modifier.fillMaxWidth().clickable { showAchieved = !showAchieved }.padding(top = 18.dp, bottom = 8.dp),
@@ -309,7 +311,6 @@ private fun AddGoal(modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val lang = LocalLang.current
     var adding by remember { mutableStateOf(false) }
-    var kind by remember { mutableStateOf("ongoing") }
     val name = rememberTextFieldState()
     val focus = remember { FocusRequester() }
     if (!adding) {
@@ -317,15 +318,13 @@ private fun AddGoal(modifier: Modifier = Modifier) {
         return
     }
     val commit = {
-        if (model.addGoal(name.text.toString(), kind)) {
+        // A category: a mission is made on the Missions tab.
+        if (model.addGoal(name.text.toString(), "ongoing")) {
             name.setTextAndPlaceCursorAtEnd("")
-            kind = "ongoing"
             adding = false
         }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Segmented(listOf("ongoing" to lang.t("goal.kindOngoing"), "project" to lang.t("goal.kindProject")), kind, { kind = it })
-        Text(lang.t("goal.kindHint"), style = p.ui(12).copy(color = p.mutedColor))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             InputBox(name, lang.t("manage.newGoalName"), Modifier.weight(1f).focusRequester(focus), onDone = commit)
             Box(

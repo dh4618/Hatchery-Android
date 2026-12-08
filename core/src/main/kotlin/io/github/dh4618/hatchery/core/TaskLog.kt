@@ -20,6 +20,8 @@ data class TaskInstance(
     val deadline: DateKey? = null,
     /** Ticked straight from a list rather than planned for the day. */
     val fromList: Boolean = false,
+    /** The day it first went on a list with no day, for a task that came from one. */
+    val addedOn: DateKey? = null,
 ) {
     val isRecurring: Boolean get() = repeating != null
 
@@ -32,7 +34,7 @@ data class TaskInstance(
     companion object {
         fun of(r: RepeatingTask) = TaskInstance(r.id, r.name, r.time, r.goalId, r, false, null)
         fun of(t: OneOffTask, carriedFrom: DateKey? = null) =
-            TaskInstance(t.id, t.name, t.time, t.goalId, null, t.carryOver, carriedFrom, t.deadline, t.fromList)
+            TaskInstance(t.id, t.name, t.time, t.goalId, null, t.carryOver, carriedFrom, t.deadline, t.fromList, t.addedOn)
     }
 }
 

@@ -72,11 +72,6 @@ fun GoalDetail(goalId: String) {
     Column(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 40.dp)) {
         Head(goalId, Modifier.padding(bottom = 18.dp))
         if (goal != null) {
-            Segmented(
-                listOf("ongoing" to lang.t("goal.kindOngoing"), "project" to lang.t("goal.kindProject")),
-                if (goal.isProject) "project" else "ongoing", { model.setKind(goal.id, it) },
-            )
-            Text(lang.t("goal.kindHint"), Modifier.padding(top = 7.dp), style = p.ui(12).copy(color = p.mutedColor))
             // An offer that appears, not a button you can press at any time: achieving is
             // gated on there being nothing outstanding.
             if (world.log.canAchieve(goal)) {

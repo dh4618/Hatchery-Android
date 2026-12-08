@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
@@ -71,6 +72,7 @@ fun AppShell() {
             Box(Modifier.weight(1f)) {
                 when (model.tab) {
                     AppTab.DAY -> DayPage()
+                    AppTab.MISSIONS -> MissionsPage()
                     AppTab.PET -> PetPage()
                     AppTab.STORE -> StorePage()
                     AppTab.PROGRESS -> ProgressPage()
@@ -96,6 +98,8 @@ fun AppShell() {
     if (model.showCalendar) CalendarSheet()
     if (model.showSettings) SettingsScreen()
     model.backup?.let { BackupScreen(it) }
+    model.planning?.let { item -> key(item.id) { PlanSheet(item) } }
+    model.editingMission?.let { draft -> key(draft.id) { MissionFormScreen(draft) } }
     model.taskDraft?.let { draft -> key(draft.id) { TaskFormScreen(draft) } }
     model.confirm?.let { ConfirmDialog(it) }
 }
@@ -134,6 +138,7 @@ private fun TabBar() {
 
 private fun tabIcon(tab: AppTab): ImageVector = when (tab) {
     AppTab.DAY -> Icons.Outlined.CalendarMonth
+    AppTab.MISSIONS -> Icons.Outlined.Flag
     AppTab.STORE -> Icons.Outlined.Storefront
     else -> Icons.Outlined.BarChart
 }

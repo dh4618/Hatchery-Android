@@ -44,6 +44,17 @@ object Ledger {
     fun deletePreset(r: Records, id: String): Change =
         Change(r.copy(presets = r.presets.filterNot { it.value.id == id }), listOf(Write.Delete(Documents.Kind.PRESETS, id)))
 
+    // ---- tasks with no day ----
+
+    /** Saves a task with no day, at the end of its list when new. */
+    fun saveUndated(r: Records, task: UndatedTask): Change {
+        val p = Positioned(task, r.undated.firstOrNull { it.value.id == task.id }?.position ?: Snapshot.nextPosition(r.undated.map { it.position }))
+        return Change(r.copy(undated = upsert(r.undated, p) { it.value.id == task.id }), listOf(Write.Put(Documents.Kind.UNDATED, task.id, Documents.undated(p))))
+    }
+
+    fun deleteUndated(r: Records, id: String): Change =
+        Change(r.copy(undated = r.undated.filterNot { it.value.id == id }), listOf(Write.Delete(Documents.Kind.UNDATED, id)))
+
     // ---- tasks on days ----
 
     /** Puts a task on `date`, or — for one already saved — changes it and moves it there,
@@ -129,6 +140,12 @@ object Ledger {
             kinds.add(Documents.Kind.GAMES)
             replaced = replaced.copy(games = listOf(SavedGame(game, at, device)))
         }
+        // A backup's days hold every task with a day; one from before missions has no list, and
+        // restoring it clears the list too, so nothing waits that the backup never had.
+        if (backup.days != null || backup.undated != null) {
+            kinds.add(Documents.Kind.UNDATED)
+            replaced = replaced.copy(undated = (backup.undated ?: emptyList()).mapIndexed { i, u -> Positioned(u, i.toDouble()) })
+        }
 
         val writes = ArrayList<Write>()
         for (kind in kinds) for (id in Documents.ids(kind, r)) writes.add(Write.Delete(kind, id))
@@ -143,6 +160,7 @@ object Ledger {
                 Documents.Kind.TICKS -> next.copy(ticks = replaced.ticks)
                 Documents.Kind.SKIPS -> next.copy(skips = replaced.skips)
                 Documents.Kind.GAMES -> next.copy(games = replaced.games)
+                Documents.Kind.UNDATED -> next.copy(undated = replaced.undated)
             }
         }
         return Change(next, writes)
@@ -155,6 +173,7 @@ object Ledger {
         val next = r.copy(
             goals = r.goals + add.goals, repeats = r.repeats + add.repeats, presets = r.presets + add.presets,
             tasks = r.tasks + add.tasks, ticks = r.ticks + add.ticks, skips = r.skips + add.skips, games = games,
+            undated = r.undated + add.undated,
         )
         return Change(next, Documents.all(add).map { Write.Put(it.kind, it.id, it.data) })
     }

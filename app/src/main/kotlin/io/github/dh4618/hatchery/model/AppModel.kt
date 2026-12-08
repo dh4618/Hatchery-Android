@@ -36,6 +36,12 @@ import io.github.dh4618.hatchery.core.claimingReward
 import io.github.dh4618.hatchery.core.claimingBonus
 import io.github.dh4618.hatchery.core.Quest
 import io.github.dh4618.hatchery.core.acceptingGift
+import io.github.dh4618.hatchery.core.Change
+import io.github.dh4618.hatchery.core.Missions
+import io.github.dh4618.hatchery.core.UndatedTask
+import io.github.dh4618.hatchery.core.Waiting
+import io.github.dh4618.hatchery.core.Write
+import io.github.dh4618.hatchery.core.unplanned
 import io.github.dh4618.hatchery.sync.AccountUser
 import io.github.dh4618.hatchery.sync.Accounts
 import io.github.dh4618.hatchery.sync.CloudStore
@@ -52,7 +58,23 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-enum class AppTab { DAY, PET, STORE, PROGRESS }
+enum class AppTab { DAY, MISSIONS, PET, STORE, PROGRESS }
+
+/** The Missions tab's route to Someday; any other route is a mission's id. */
+const val SOMEDAY = "~someday"
+
+/** A mission being made or changed. */
+data class MissionDraft(
+    val missionId: String? = null,
+    val name: String = "",
+    val parentId: String? = null,
+    val deadline: DateKey? = null,
+    val id: String = UUID.randomUUID().toString(),
+) {
+    companion object {
+        fun of(m: Goal) = MissionDraft(m.id, m.name, m.parentId, m.deadline)
+    }
+}
 
 /** The task form, open: what it was opened with, and an identity of its own so opening it
  *  twice on the same task starts afresh. */
@@ -147,6 +169,13 @@ class AppModel(
     /** The goals open in Settings, by id; Goals.NO_GOAL_ID for "Others". */
     var settingsPath: List<String> by mutableStateOf(emptyList())
     var taskDraft: TaskDraft? by mutableStateOf(null)
+    /** A waiting task whose plan sheet is open. */
+    var planning: Waiting? by mutableStateOf(null)
+    /** A mission being made or changed. */
+    var editingMission: MissionDraft? by mutableStateOf(null)
+    /** What the Missions tab has open: a mission's id, `SOMEDAY`, or null for the list. Kept
+     *  here, so it is as you left it when you come back from another tab. */
+    var missionRoute: String? by mutableStateOf(null)
     var confirm: Confirmation? by mutableStateOf(null)
     var backup: BackupSheet? by mutableStateOf(null)
     /** Why the last change was not saved, until one is. */
@@ -281,6 +310,7 @@ class AppModel(
     private fun settleStars() {
         if (!store.isComplete) return
         val w = World(snapshot, today)
+        if (w.game.missionsFrom == null) { perform { convertToMissions(w) }; return }
         w.game.startingQuest(snapshot.days, today)?.let { next -> perform { saveGame(next) }; return }
         w.game.settlingDebt(w.total)?.let { next -> perform { saveGame(next) } }
     }
@@ -297,7 +327,7 @@ class AppModel(
     }
 
     /** What is saved right now. */
-    private fun world(): World = World(Snapshot.of(store.records), today)
+    internal fun world(): World = World(Snapshot.of(store.records), today)
 
     /** Midnight, or coming back to the app on another day. If you were looking at today, you
      *  still are. */
@@ -352,8 +382,13 @@ class AppModel(
 
     // ---- the task form ----
 
-    fun openAddTask(goalId: String? = null, repeats: Boolean = false, presetMode: Boolean = false, date: DateKey? = null) {
-        taskDraft = TaskDraft(TaskForm.adding(goalId, repeats, presetMode, date = date ?: selectedDate, today = today))
+    fun openAddTask(goalId: String? = null, repeats: Boolean = false, presetMode: Boolean = false, date: DateKey? = null, noDay: Boolean = false) {
+        taskDraft = TaskDraft(TaskForm.adding(goalId, repeats, presetMode, date = date ?: selectedDate, today = today, noDay = noDay))
+    }
+
+    /** A task with no day, in the form. */
+    fun openEdit(undated: UndatedTask) {
+        taskDraft = TaskDraft(TaskForm.editing(undated, today))
     }
 
     fun openEdit(task: TaskInstance, presetMode: Boolean = false, date: DateKey? = null) {
@@ -377,8 +412,17 @@ class AppModel(
                 is TaskForm.Outcome.Repeating -> store.apply { Ledger.saveRepeat(it, outcome.task) }
                 is TaskForm.Outcome.OfPreset -> store.apply { Ledger.savePreset(it, outcome.preset) }
                 is TaskForm.Outcome.Task -> {
-                    store.apply { Ledger.saveTask(it, outcome.task, outcome.on) }
+                    // Given a day in the form: off its list too.
+                    store.apply { r ->
+                        all(r, { Ledger.saveTask(it, outcome.task, outcome.on) },
+                            { if (it.undated.any { u -> u.value.id == outcome.task.id }) Ledger.deleteUndated(it, outcome.task.id) else Change(it, emptyList()) })
+                    }
                     outcome.alsoPreset?.let { p -> store.apply { Ledger.savePreset(it, p) } }
+                }
+                is TaskForm.Outcome.Undated -> store.apply { r ->
+                    // Given no day in the form: off the day it was on.
+                    all(r, { if (it.tasks.any { t -> t.task.id == outcome.task.id }) Ledger.deleteTask(it, outcome.task.id) else Change(it, emptyList()) },
+                        { Ledger.saveUndated(it, outcome.task) })
                 }
             }
             saved = true
@@ -450,6 +494,111 @@ class AppModel(
     /** The whole workflow for a template with no schedule, so it gets one tap. */
     fun addToToday(preset: Preset) = perform {
         store.apply { Ledger.saveTask(it, OneOffTask(newId(), preset.name, preset.time, preset.goalId, preset.carryOver), today) }
+    }
+
+    // ---- missions and Someday ----
+
+    /** Several edits as one change, so a store writes them together and redraws once. */
+    private fun all(r: Records, vararg edits: (Records) -> Change): Change {
+        var next = r
+        val writes = ArrayList<Write>()
+        for (edit in edits) {
+            val c = edit(next)
+            next = c.records
+            writes += c.writes
+        }
+        return Change(next, writes)
+    }
+
+    /** Plans a waiting task for a day: an undated one moves off its list onto the day; one whose
+     *  day passed moves to the new day. */
+    fun plan(item: Waiting, date: DateKey) = perform {
+        val w = world()
+        val undated = w.undated.firstOrNull { it.id == item.id }
+        if (undated != null) {
+            store.apply { r -> all(r, { Ledger.saveTask(it, undated.plannedOn(date), date) }, { Ledger.deleteUndated(it, undated.id) }) }
+        } else {
+            val stored = item.storedOn ?: return@perform
+            val task = w.log.day(stored).oneOff.firstOrNull { it.id == item.id } ?: return@perform
+            store.apply { Ledger.saveTask(it, task.copy(addedOn = task.addedOn ?: stored), date) }
+        }
+    }
+
+    /** Takes a task off its day and back to its list ("No day"). */
+    fun unplan(taskId: String) = perform {
+        val task = world().snapshot.days.values.firstNotNullOfOrNull { d -> d.oneOff.firstOrNull { it.id == taskId } } ?: return@perform
+        store.apply { r -> all(r, { Ledger.saveUndated(it, task.unplanned(today)) }, { Ledger.deleteTask(it, taskId) }) }
+    }
+
+    /** Ticks a waiting task straight from its list: done today, though it was never one of
+     *  today's tasks, so it counts for the daily quest and the streak but not the chest. */
+    fun tickFromList(item: Waiting) = perform {
+        val w = world()
+        val undated = w.undated.firstOrNull { it.id == item.id }
+        val task = undated?.doneFromList(today) ?: run {
+            val stored = item.storedOn ?: return@perform
+            val t = w.log.day(stored).oneOff.firstOrNull { it.id == item.id } ?: return@perform
+            t.copy(fromList = true, addedOn = t.addedOn ?: stored)
+        }
+        store.apply { r ->
+            all(r, { Ledger.saveTask(it, task, today) },
+                { if (undated != null) Ledger.deleteUndated(it, undated.id) else Change(it, emptyList()) },
+                { Ledger.setDone(it, true, item.id, today, nowSeconds(), today) })
+        }
+    }
+
+    /** Moves a keep-until-complete task off the days to a mission's list, or Someday for null:
+     *  the nudge on a task carried for a week. */
+    fun moveToList(taskId: String, missionId: String?) = perform {
+        val w = world()
+        val (date, task) = w.log.dates.firstNotNullOfOrNull { d -> w.log.day(d).oneOff.firstOrNull { it.id == taskId }?.let { d to it } } ?: return@perform
+        var undated = task.unplanned(today).copy(addedOn = task.addedOn ?: date)
+        if (missionId != null) undated = undated.copy(goalId = missionId)
+        store.apply { r -> all(r, { Ledger.saveUndated(it, undated) }, { Ledger.deleteTask(it, taskId) }) }
+    }
+
+    fun deleteUndated(id: String) = perform { store.apply { Ledger.deleteUndated(it, id) } }
+
+    /** Saves a mission from its sheet. False when it is not fit to save. */
+    fun saveMission(draft: MissionDraft): Boolean {
+        val name = draft.name.trim()
+        if (name.isEmpty()) return false
+        val id = draft.missionId
+        if (id != null) {
+            changeGoal(id) { it.copy(name = name, parentId = draft.parentId, deadline = draft.deadline) }
+        } else {
+            perform { store.apply { Ledger.saveGoal(it, Goal(newId(), name, "project", parentId = draft.parentId, deadline = draft.deadline)) } }
+        }
+        return true
+    }
+
+    /** A mission and everything waiting in it go; tasks done stay in the history, under no
+     *  category. */
+    fun deleteMission(id: String, then: () -> Unit) {
+        val mission = world().goal(id) ?: return
+        ask(lang.t("mission.deleteConfirm", mapOf("name" to mission.name))) {
+            perform {
+                val waiting = world().undated.filter { it.goalId == id }
+                store.apply { r ->
+                    all(r, *(waiting.map { u -> { x: Records -> Ledger.deleteUndated(x, u.id) } } + listOf({ x: Records -> Ledger.deleteGoal(x, id) })).toTypedArray())
+                }
+            }
+            then()
+        }
+    }
+
+    /** Once per account: achievable goals become missions (Missions.converting), and the
+     *  hatchery remembers the day, so no phone does it again — later keep-until-complete tasks
+     *  of missions stay as they are made. One change, written together. */
+    private fun convertToMissions(w: World) {
+        val c = Missions.converting(w.snapshot.days, w.recurring, w.presets, w.goals, today)
+        val edits = ArrayList<(Records) -> Change>()
+        for (r in c.repeats) edits += { x -> Ledger.saveRepeat(x, r) }
+        for (u in c.undated) edits += { x -> Ledger.saveUndated(x, u) }
+        for (t in c.removedTasks) edits += { x -> Ledger.deleteTask(x, t.taskId) }
+        for (p in c.removedPresets) edits += { x -> Ledger.deletePreset(x, p) }
+        edits += { x -> Ledger.saveGame(x, w.game.copy(missionsFrom = today), deviceId, nowSeconds()) }
+        store.apply { r -> all(r, *edits.toTypedArray()) }
     }
 
     // ---- goals ----

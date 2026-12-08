@@ -167,6 +167,7 @@ fun Game.Companion.merging(copies: List<SavedGame>): Game {
         claims = unionOfClaims(copies.map { it.game.claims }),
         bonus = copies.flatMap { it.game.bonus }.distinct().sorted(),
         gifts = copies.flatMap { it.game.gifts }.distinct(),
+        missionsFrom = copies.mapNotNull { it.game.missionsFrom }.minOrNull(),
         owned = owned,
         activeFrom = null,
     ).settled()

@@ -173,6 +173,7 @@ class CloudStore(
             Documents.Kind.TICKS -> records.copy(ticks = part.ticks)
             Documents.Kind.SKIPS -> records.copy(skips = part.skips)
             Documents.Kind.GAMES -> records.copy(games = part.games)
+            Documents.Kind.UNDATED -> records.copy(undated = part.undated)
         }
     }
 
