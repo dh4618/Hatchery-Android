@@ -25,6 +25,11 @@ import io.github.dh4618.hatchery.core.Achievements
 import io.github.dh4618.hatchery.core.giftsWaiting
 import io.github.dh4618.hatchery.core.undiscovered
 import io.github.dh4618.hatchery.core.stableSorted
+import io.github.dh4618.hatchery.core.Missions
+import io.github.dh4618.hatchery.core.UndatedTask
+import io.github.dh4618.hatchery.core.Waiting
+import io.github.dh4618.hatchery.core.chestTasks
+import io.github.dh4618.hatchery.core.isMission
 import io.github.dh4618.hatchery.ui.Lang
 
 /** Everything the screens show, worked out once per change from what is saved: the
@@ -44,7 +49,9 @@ class World(val snapshot: Snapshot, val today: DateKey) {
     val pending: List<Quest.Reward> = Quest.pending(snapshot.days, game, today)
     /** Every task on today's page ticked — the whole day, not a goal filter's view of it —
      *  and enough of them for the bonus (`Quest.earnsBonus`). */
-    val allDone: Boolean = log.tasksOn(today).let { todays ->
+    // The chest counts the day's own tasks: not keep-until-complete ones carried from earlier
+    // days, nor ones ticked straight from a list (Missions.kt).
+    val allDone: Boolean = Quest.chestTasks(log.tasksOn(today)).let { todays ->
         val done = log.day(today).completed
         Quest.earnsBonus(todays.size, todays.count { done[it.id] == true })
     }
@@ -58,6 +65,38 @@ class World(val snapshot: Snapshot, val today: DateKey) {
     val dex: List<Achievements.Unmet> = game.undiscovered()
 
     val goals: List<Goal> get() = snapshot.goals
+    /** Goals that never finish: Fitness, Home. What the pills, sections and pickers list. */
+    val categories: List<Goal> get() = goals.filter { !it.isMission }
+    /** Missions, in the order they were made. */
+    val missions: List<Goal> get() = goals.filter { it.isMission }
+    val undated: List<UndatedTask> get() = snapshot.undated
+
+    /** Everything waiting on a list with no day — in Someday and in missions not yet achieved —
+     *  and when each mission was last ticked, which breaks Up next's ties. */
+    val waiting: List<Waiting> = Missions.waiting(snapshot.undated, log, snapshot.goals)
+    val lastTicked: Map<String, DateKey> = Missions.lastTicked(log, snapshot.goals)
+    /** Up next, on today's page: the few waiting tasks with the closest deadlines. */
+    val upNext: List<Waiting> get() = Missions.upNext(waiting, lastTicked)
+    /** Everything waiting, in Up next's order. */
+    val waitingInOrder: List<Waiting> get() = Missions.ordered(waiting, lastTicked)
+    /** What is waiting in one mission, or in Someday for null. */
+    fun waitingIn(missionId: String?): List<Waiting> = waitingInOrder.filter { it.missionId == missionId }
+    /** A task's deadline as it reads: the earlier of its own and its mission's. */
+    fun deadline(own: DateKey?, goalId: String?): DateKey? = Missions.deadline(own, goalId, goals)
+    /** A mission's tasks done, of all of them. */
+    fun progress(missionId: String): Pair<Int, Int> = Missions.progress(missionId, log, undated)
+    /** The category a goal or mission sits under: a mission's parent, a category itself. */
+    fun categoryOf(goalId: String?): Goal? = goal(goalId)?.let { if (it.isMission) goal(it.parentId) else it }
+    /** A mission's tasks planned for today or later and not yet done, soonest first. */
+    fun plannedTasks(missionId: String): List<Pair<OneOffTask, DateKey>> =
+        log.dates.filter { it >= today }.flatMap { date ->
+            log.day(date).oneOff.filter { it.goalId == missionId && log.doneOn[it.id] == null }.map { it to date }
+        }
+    /** A mission's tasks done, newest first, with the day each was done. */
+    fun doneTasks(missionId: String): List<Pair<OneOffTask, DateKey>> =
+        log.dates.flatMap { date ->
+            log.day(date).oneOff.mapNotNull { t -> if (t.goalId == missionId) log.doneOn[t.id]?.let { t to it } else null }
+        }.sortedByDescending { it.second }
     val recurring: List<RepeatingTask> get() = snapshot.recurring
     val presets: List<Preset> get() = snapshot.presets
 
@@ -73,7 +112,7 @@ class World(val snapshot: Snapshot, val today: DateKey) {
     val balance: Int get() = game.stars(total).balance
 
     fun dayView(date: DateKey, filter: GoalFilter?): DayView =
-        DayView(log.tasksOn(date), log.day(date).completed, goals, filter)
+        DayView(log.tasksOn(date), log.day(date).completed, goals, filter, missions = true)
 
     /** The preset a task was made from, if one matches it exactly. */
     fun matchingPreset(task: OneOffTask): Preset? =

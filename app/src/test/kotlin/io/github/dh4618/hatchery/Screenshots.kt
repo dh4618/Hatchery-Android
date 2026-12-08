@@ -51,6 +51,11 @@ class Screenshots {
     @Test fun dayDark() = shoot("day-dark", Demo.Options(theme = "dark"))
     @Test fun dayChinese() = shoot("day-zh", Demo.Options(language = "zh-CN"))
     @Test fun form() = shoot("form", Demo.Options(form = "add"))
+    @Test fun missions() = shoot("missions", Demo.Options(tab = "missions"))
+    @Test fun missionsChinese() = shoot("missions-zh", Demo.Options(tab = "missions", language = "zh-CN"))
+    @Test fun mission() = shoot("mission", Demo.Options(mission = "m-hall"))
+    @Test fun someday() = shoot("someday", Demo.Options(mission = "someday"))
+    @Test fun plan() = shoot("plan", Demo.Options(plan = "u-paint"))
     @Test fun pet() = shoot("pet", Demo.Options(tab = "pet"))
     @Test fun petDark() = shoot("pet-dark", Demo.Options(tab = "pet", theme = "dark"))
     @Test fun petAsleep() = shoot(

@@ -46,9 +46,10 @@ import io.github.dh4618.hatchery.core.Sprites
 
 /** "TIMED", "REPEATED": small capitals over a group. */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, size: Int = 11) {
+fun SectionLabel(text: String, modifier: Modifier = Modifier, size: Int = 11, color: Color? = null) {
     val p = LocalPalette.current
-    Text(text.uppercase(), modifier, style = p.ui(size, FontWeight.SemiBold).copy(color = p.mutedColor, letterSpacing = 0.1.em), maxLines = 1)
+    // "From earlier" is in the accent; everything else in the muted colour.
+    Text(text.uppercase(), modifier, style = p.ui(size, FontWeight.SemiBold).copy(color = color ?: p.mutedColor, letterSpacing = 0.1.em), maxLines = 1)
 }
 
 /** The label over a field in a form. */

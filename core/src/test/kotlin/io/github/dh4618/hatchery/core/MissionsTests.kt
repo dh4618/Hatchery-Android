@@ -291,3 +291,60 @@ class MissionConversionTests {
         assertNotNull(Missions.converting(days, repeats, presets, listOf(home), TODAY).takeIf { it.isEmpty })
     }
 }
+
+class MissionScreenRuleTests {
+    @Test
+    fun theDayPageGroupsByCategoryWithEarlierFirst() {
+        val days = mapOf(
+            day(-2) to Day(oneOff = listOf(OneOffTask("parcel", "Parcel", goalId = "home", carryOver = true))),
+            TODAY to Day(
+                oneOff = listOf(
+                    OneOffTask("van", "Van", goalId = "move"), OneOffTask("plants", "Plants", goalId = "home"),
+                    OneOffTask("passport", "Passport", goalId = "trip"),
+                ),
+            ),
+        )
+        val l = log(days)
+        val view = DayView(l.tasksOn(TODAY), emptyMap(), goals, null, missions = true)
+        val shape = view.sections.map { s ->
+            when (val k = s.kind) {
+                DayView.SectionKind.Earlier -> "earlier:" + s.tasks.joinToString(",") { it.id }
+                DayView.SectionKind.Timed -> "timed"
+                is DayView.SectionKind.OfGoal -> k.goal.id + ":" + s.tasks.joinToString(",") { it.id }
+                DayView.SectionKind.Others -> "others:" + s.tasks.joinToString(",") { it.id }
+            }
+        }
+        assertEquals(listOf("earlier:parcel", "home:van,plants", "others:passport"), shape, "a mission's task under its category")
+        assertTrue(view.perGoal["home"]?.total == 3 && view.perGoal["move"] == null, "pills are categories")
+        val homeOnly = DayView(l.tasksOn(TODAY), emptyMap(), goals, GoalFilter.OfGoal("home"), missions = true)
+        assertEquals(listOf("parcel", "plants", "van"), homeOnly.tasks.map { it.id }.sorted())
+        val old = DayView(l.tasksOn(TODAY), emptyMap(), goals, null)
+        assertTrue(old.sections.none { it.kind == DayView.SectionKind.Earlier }, "the prototype's layout without missions")
+    }
+
+    @Test
+    fun theFormSavesATaskWithNoDayOrADeadline() {
+        val form = TaskForm.adding(goalId = "move", date = TODAY, today = TODAY, noDay = true).copy(name = " Boxes ", deadline = day(4))
+        assertEquals(TaskForm.Outcome.Undated(UndatedTask("n", "Boxes", "move", day(4), TODAY)), form.outcome(TODAY) { "n" })
+        val dated = form.copy(noDay = false, carryOver = true)
+        assertEquals(
+            TaskForm.Outcome.Task(OneOffTask("n", "Boxes", goalId = "move", carryOver = true, deadline = day(4)), TODAY, null),
+            dated.outcome(TODAY) { "n" },
+        )
+        val u = UndatedTask("u", "Oven", "move", day(9), day(-3))
+        val edit = TaskForm.editing(u, TODAY)
+        assertEquals(TaskForm.Outcome.Undated(u), edit.outcome(TODAY) { "x" }, "editing keeps the id and when it was added")
+        assertEquals(TaskForm.Outcome.Task(u.plannedOn(day(1)), day(1), null), edit.copy(noDay = false, date = day(1)).outcome(TODAY) { "x" })
+    }
+
+    @Test
+    fun theConversionMarkerIsKeptByMergingAndJoining() {
+        val a = SavedGame(Game(baseline = 0, missionsFrom = day(-1)), 1.0, null)
+        val b = SavedGame(Game(baseline = 0, missionsFrom = day(-3)), 2.0, null)
+        val c = SavedGame(Game(baseline = 0), 3.0, null)
+        assertEquals(day(-3), Game.merging(listOf(a, b, c)).missionsFrom)
+        assertEquals(TODAY, Game(baseline = 0).combining(Game(baseline = 0, missionsFrom = TODAY)).missionsFrom)
+        assertEquals(TODAY, Game.read(Json.parse(Json.write(Game(baseline = 0, missionsFrom = TODAY).toJson())))!!.missionsFrom)
+        assertFalse("missionsFrom" in Game(baseline = 0).toJson(), "written only once set")
+    }
+}

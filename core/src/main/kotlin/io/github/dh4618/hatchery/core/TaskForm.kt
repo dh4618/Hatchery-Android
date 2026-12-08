@@ -32,6 +32,15 @@ data class TaskForm(
     val endDate: DateKey,
     val saveAsPreset: Boolean,
     val carryOver: Boolean,
+    /** A one-off with no day: it waits in its mission, or in Someday (Missions.kt).
+     *  Keep-until-complete means nothing then — it already waits until done. */
+    val noDay: Boolean = false,
+    /** When it must be done by; blank for none. One-offs only. */
+    val deadline: DateKey = "",
+    /** Kept as they were when editing: the day it first went on a list, and whether it was
+     *  ticked straight from one. */
+    val addedOn: DateKey? = null,
+    val fromList: Boolean = false,
 ) {
     enum class Mode { ADD, EDIT }
 
@@ -41,6 +50,8 @@ data class TaskForm(
         data class OfPreset(val preset: Preset) : Outcome
         /** A task on a day, and the preset saved alongside it if that was asked for. */
         data class Task(val task: OneOffTask, val on: DateKey, val alsoPreset: Preset?) : Outcome
+        /** A task with no day, waiting in its mission or Someday. */
+        data class Undated(val task: UndatedTask) : Outcome
     }
 
     /** Whether the save button does anything: a name, and a repeat that does not end before
@@ -69,7 +80,10 @@ data class TaskForm(
             )
         }
         if (presetMode) return Outcome.OfPreset(Preset(ownId(), trimmed, whenTime, goalId, carryOver))
-        val task = OneOffTask(ownId(), trimmed, whenTime, goalId, carryOver)
+        val taskId = ownId()
+        val due = deadline.ifEmpty { null }
+        if (noDay) return Outcome.Undated(UndatedTask(taskId, trimmed, goalId, due, addedOn ?: today))
+        val task = OneOffTask(taskId, trimmed, whenTime, goalId, carryOver, due, addedOn, fromList)
         val preset = if (saveAsPreset) Preset(newId(), trimmed, whenTime, goalId, carryOver) else null
         return Outcome.Task(task, date, preset)
     }
@@ -92,9 +106,10 @@ data class TaskForm(
             lockRepeats: Boolean = false,
             date: DateKey,
             today: DateKey,
+            noDay: Boolean = false,
         ) = TaskForm(
             Mode.ADD, presetMode, lockRepeats, date, null, "", repeats, false, "09:00", goalId,
-            "weekly", Schedule.allDays, listOf(Dates.dayOfMonth(date)), today, "", false, false,
+            "weekly", Schedule.allDays, listOf(Dates.dayOfMonth(date)), today, "", false, false, noDay,
         )
 
         /** An existing task, repeat or preset, as the form shows it. */
@@ -105,8 +120,14 @@ data class TaskForm(
                 task.time ?: "09:00", task.goalId, if (r?.isMonthly == true) "monthly" else "weekly",
                 r?.days ?: Schedule.allDays, r?.monthDaysOrFirst ?: listOf(1),
                 r?.createdDate ?: "", r?.endDate ?: "", false, task.carryOver,
+                deadline = task.deadline ?: "", addedOn = task.addedOn, fromList = task.fromList,
             )
         }
+
+        /** A task with no day, as the form shows it. */
+        fun editing(u: UndatedTask, today: DateKey): TaskForm =
+            adding(goalId = u.goalId, date = today, today = today, noDay = true)
+                .copy(mode = Mode.EDIT, id = u.id, name = u.name, deadline = u.deadline ?: "", addedOn = u.addedOn)
 
         fun editing(r: RepeatingTask, date: DateKey): TaskForm = editing(TaskInstance.of(r), presetMode = true, date = date)
 

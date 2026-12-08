@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
@@ -46,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.dh4618.hatchery.core.isMission
 import io.github.dh4618.hatchery.core.DateKey
 import io.github.dh4618.hatchery.core.Dates
 import io.github.dh4618.hatchery.core.Schedule
@@ -86,16 +90,21 @@ fun TaskFormScreen(draft: TaskDraft) {
                 ScheduleField(form) { fields = it }
                 DatesField(form) { fields = it }
             }
-            TimeField(form) { fields = it }
+            val oneOff = !form.repeats && !form.presetMode
+            if (oneOff) WhenField(form) { fields = it }
+            if (!form.noDay) TimeField(form) { fields = it }
             GoalField(form) { fields = it }
+            if (oneOff) MissionField(form) { fields = it }
             val goalId = form.goalId
             if (!form.presetMode && form.mode == TaskForm.Mode.ADD && !form.repeats && goalId != null) QuickAdd(goalId) {
                 fields = form.using(it)
                 name.setTextAndPlaceCursorAtEnd(it.name)
             }
+            if (oneOff) DeadlineField(form) { fields = it }
             if (!form.repeats) {
                 Column {
-                    ToggleRow(lang.t("task.keepUntilComplete"), form.carryOver, { fields = form.copy(carryOver = it) })
+                    // A task with no day already waits until it is done.
+                    if (!form.noDay) ToggleRow(lang.t("task.keepUntilComplete"), form.carryOver, { fields = form.copy(carryOver = it) })
                     if (!form.presetMode) {
                         ToggleRow(
                             lang.t("task.saveAsPreset", mapOf("goal" to (world.goal(form.goalId)?.name ?: lang.t("common.others")))),
@@ -276,20 +285,88 @@ private fun TimeField(form: TaskForm, change: (TaskForm) -> Unit) {
     }
 }
 
+/** Today, another day, or no day at all — a one-off only. */
+@Composable
+private fun WhenField(form: TaskForm, change: (TaskForm) -> Unit) {
+    val world = LocalWorld.current
+    val lang = LocalLang.current
+    var picking by remember { mutableStateOf(false) }
+    Field(lang.t("task.when")) {
+        Segmented(
+            listOf(0 to lang.t("task.whenToday"), 1 to lang.t("task.whenPick"), 2 to lang.t("task.whenNoDay")),
+            if (form.noDay) 2 else if (form.date == world.today) 0 else 1,
+            { choice ->
+                val noDay = choice == 2
+                var date = form.date
+                if (choice == 0) date = world.today
+                if (choice == 1 && date == world.today) date = Dates.addDays(world.today, 1)
+                change(form.copy(noDay = noDay, date = date, carryOver = if (noDay) false else form.carryOver))
+            },
+        )
+        if (!form.noDay && form.date != world.today) PickerButton(lang.shortDate(form.date), { picking = true }, Modifier.padding(top = 4.dp))
+    }
+    if (picking) DayPicker(form.date, { picking = false }) { change(form.copy(date = it)) }
+}
+
+/** The mission a one-off is part of, if any. Picking one takes its category with it. */
+@Composable
+private fun MissionField(form: TaskForm, change: (TaskForm) -> Unit) {
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val missions = world.missions.filter { !it.isAchieved || form.goalId == it.id }
+    if (missions.isEmpty()) return
+    val current = world.goal(form.goalId)?.takeIf { it.isMission }
+    Field(lang.t("task.mission")) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(current == null, { if (current != null) change(form.copy(goalId = world.categoryOf(form.goalId)?.id)) }) { text ->
+                Text(lang.t("task.noMission"), style = p.ui(13, FontWeight.Medium).copy(color = text))
+            }
+            for (mission in missions) {
+                Pill(form.goalId == mission.id, { change(form.copy(goalId = mission.id)) }) { text ->
+                    Icon(Icons.Outlined.Flag, null, tint = text, modifier = Modifier.size(13.dp))
+                    Text(mission.name, style = p.ui(13, FontWeight.Medium).copy(color = text), maxLines = 1)
+                }
+            }
+        }
+        if (form.noDay) Hint(lang.t("task.noDayHint", mapOf("name" to (current?.name ?: lang.t("someday.title")))), Modifier.padding(top = 4.dp))
+    }
+}
+
+/** When it must be done by: none, or a date. */
+@Composable
+private fun DeadlineField(form: TaskForm, change: (TaskForm) -> Unit) {
+    val world = LocalWorld.current
+    val lang = LocalLang.current
+    var picking by remember { mutableStateOf(false) }
+    Field(lang.t("task.deadline")) {
+        Segmented(
+            listOf(false to lang.t("task.noDeadline"), true to lang.t("task.setDeadline")),
+            form.deadline.isNotEmpty(),
+            { on -> change(form.copy(deadline = if (on) form.deadline.ifEmpty { Dates.addDays(world.today, 7) } else "")) },
+        )
+        if (form.deadline.isNotEmpty()) PickerButton(lang.shortDate(form.deadline), { picking = true }, Modifier.padding(top = 4.dp))
+    }
+    if (picking) DayPicker(form.deadline.ifEmpty { world.today }, { picking = false }) { change(form.copy(deadline = it)) }
+}
+
 @Composable
 private fun GoalField(form: TaskForm, change: (TaskForm) -> Unit) {
     val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
+    // A mission's task is in the mission's category; picking a category takes it out of the
+    // mission.
+    val category = world.categoryOf(form.goalId)?.id
     Field(lang.t("task.goal")) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(form.goalId == null, { change(form.copy(goalId = null)) }) { text ->
+            Pill(category == null, { change(form.copy(goalId = null)) }) { text ->
                 Text(lang.t("common.others"), style = p.ui(13, FontWeight.Medium).copy(color = text))
             }
-            // An achieved goal takes no new work, but stays selectable for a task that already
-            // belongs to it, so editing can't silently strip its goal.
-            for (goal in world.goals.filter { !it.isAchieved || form.goalId == it.id }) {
-                val picked = form.goalId == goal.id
+            // An achieved category takes no new work, but stays selectable for a task that
+            // already belongs to it, so editing can't silently strip it.
+            for (goal in world.categories.filter { !it.isAchieved || category == it.id }) {
+                val picked = category == goal.id
                 Pill(picked, { change(form.copy(goalId = goal.id)) }) { text ->
                     GoalMark(goal.icon, if (picked) p.bgColor else p.goal(world.colorSlot(goal)), size = 13.dp, dot = 6.dp)
                     Text(goal.name, style = p.ui(13, FontWeight.Medium).copy(color = text), maxLines = 1)

@@ -23,7 +23,8 @@ data class DocumentRef(val kind: Documents.Kind, val id: String, val data: Docum
 
 object Documents {
     enum class Kind(val collection: String) {
-        GOALS("goals"), REPEATS("repeats"), PRESETS("presets"), TASKS("tasks"), TICKS("ticks"), SKIPS("skips"), GAMES("games")
+        GOALS("goals"), REPEATS("repeats"), PRESETS("presets"), TASKS("tasks"), TICKS("ticks"), SKIPS("skips"), GAMES("games"),
+        UNDATED("undated")
     }
 
     fun tickId(date: DateKey, taskId: String): String = "${date}_$taskId"
@@ -57,6 +58,7 @@ object Documents {
         for (t in r.ticks) add(DocumentRef(Kind.TICKS, tickId(t.date, t.taskId), tick(t)))
         for (s in r.skips) add(DocumentRef(Kind.SKIPS, skipId(s.date, s.repeatId), skip(s)))
         for (g in r.games) add(DocumentRef(Kind.GAMES, g.device ?: "unknown", game(g)))
+        for (u in r.undated) add(DocumentRef(Kind.UNDATED, u.value.id, undated(u)))
     }
 
     // ---- reading ----
@@ -107,6 +109,7 @@ object Documents {
         Kind.TICKS -> records.copy(ticks = docs.mapNotNull { tick(it.second) })
         Kind.SKIPS -> records.copy(skips = docs.mapNotNull { skip(it.second) })
         Kind.GAMES -> records.copy(games = docs.mapNotNull { game(it.first, it.second) })
+        Kind.UNDATED -> records.copy(undated = docs.mapNotNull { undated(it.first, it.second) })
     }
 
     /** The ids of what `records` holds of one kind, as its documents are named. */
@@ -118,5 +121,6 @@ object Documents {
         Kind.TICKS -> r.ticks.map { tickId(it.date, it.taskId) }
         Kind.SKIPS -> r.skips.map { skipId(it.date, it.repeatId) }
         Kind.GAMES -> r.games.map { it.device ?: "unknown" }
+        Kind.UNDATED -> r.undated.map { it.value.id }
     }
 }

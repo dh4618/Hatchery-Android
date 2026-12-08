@@ -117,6 +117,9 @@ data class Game(
     /** The hidden achievements whose egg has arrived (Achievements.kt). Any string is kept: an
      *  achievement from a later version is still one already paid. */
     val gifts: List<String> = emptyList(),
+    /** The day this account's achievable goals became missions (Missions.kt): set by the
+     *  one-off conversion, so it runs once per account, whichever phone gets there first. */
+    val missionsFrom: DateKey? = null,
 ) {
     /** Written in the shape it is read in, so a save round-trips exactly. */
     fun toJson(): JsonObject = buildMap {
@@ -135,6 +138,7 @@ data class Game(
         if (claims.isNotEmpty()) put("claims", claims)
         if (bonus.isNotEmpty()) put("bonus", bonus)
         if (gifts.isNotEmpty()) put("gifts", gifts)
+        missionsFrom?.let { put("missionsFrom", it) }
     }
 
     // ---- stars ----
@@ -385,6 +389,7 @@ data class Game(
                 gifts = (o["gifts"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.takeIf { g -> g.isNotEmpty() } }.distinct(),
                 bonus = (o["bonus"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.takeIf { d -> DATE_KEY.matches(d) } }
                     .distinct().sorted(),
+                missionsFrom = o.nonEmptyString("missionsFrom")?.takeIf { DATE_KEY.matches(it) },
             )
         }
     }

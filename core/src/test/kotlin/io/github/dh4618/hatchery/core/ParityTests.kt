@@ -115,6 +115,7 @@ class ParityTests {
                 assertEquals(v.strings("tasks"), view.tasks.map { it.id }, label)
                 val sections = view.sections.map { s ->
                     val key = when (val k = s.kind) {
+                        DayView.SectionKind.Earlier -> "__earlier__"
                         DayView.SectionKind.Timed -> "__timed__"
                         is DayView.SectionKind.OfGoal -> k.goal.id
                         DayView.SectionKind.Others -> Goals.NO_GOAL_ID

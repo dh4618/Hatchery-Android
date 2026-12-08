@@ -13,6 +13,7 @@ import io.github.dh4618.hatchery.core.Preset
 import io.github.dh4618.hatchery.core.RepeatingTask
 import io.github.dh4618.hatchery.core.Schedule
 import io.github.dh4618.hatchery.core.Stage
+import io.github.dh4618.hatchery.core.UndatedTask
 import io.github.dh4618.hatchery.ui.Language
 import io.github.dh4618.hatchery.ui.ThemeId
 
@@ -23,7 +24,9 @@ import io.github.dh4618.hatchery.ui.ThemeId
  *
  *      adb shell am start -n io.github.dh4618.hatchery/.MainActivity \
  *          --ez demo true            the made-up week, in memory
- *          --es tab pet              day · pet · store · progress
+ *          --es tab pet              day · missions · pet · store · progress
+ *          --es mission m-hall       the Missions tab open on a mission (or someday)
+ *          --es plan u-paint         the plan sheet open on a waiting task
  *          --es theme dark           light · dark
  *          --es language zh-CN       en · zh-CN
  *          --ez settings true        Settings open
@@ -46,6 +49,10 @@ object Demo {
         val signedOut: Boolean = false,
         /** Pets sleep through their hours, by the demo's clock. */
         val petsSleep: Boolean = false,
+        /** The Missions tab open on a mission's id, or "someday". */
+        val mission: String? = null,
+        /** The plan sheet open on a waiting task's id. */
+        val plan: String? = null,
     )
 
     fun isOn(intent: Intent?): Boolean = BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true
@@ -59,6 +66,8 @@ object Demo {
         form = intent.getStringExtra("form"),
         signedOut = intent.getBooleanExtra("signedOut", false),
         petsSleep = intent.getBooleanExtra("petsSleep", false),
+        mission = intent.getStringExtra("mission"),
+        plan = intent.getStringExtra("plan"),
     )
 
     fun prepare(model: AppModel, options: Options) {
@@ -66,6 +75,7 @@ object Demo {
         model.refresh()
         model.showOnly(ThemeId.of(options.theme), Language.of(options.language))
         model.tab = when (options.tab) {
+            "missions" -> AppTab.MISSIONS
             "pet" -> AppTab.PET
             "store" -> AppTab.STORE
             "progress" -> AppTab.PROGRESS
@@ -78,6 +88,11 @@ object Demo {
             model.showSettings = true
         }
         if (options.form == "add") model.openAddTask(goalId = "g-home")
+        options.mission?.let {
+            model.tab = AppTab.MISSIONS
+            model.missionRoute = if (it == "someday") SOMEDAY else it
+        }
+        options.plan?.let { id -> model.planning = model.world().waiting.firstOrNull { it.id == id } }
         if (options.signedOut) model.showSignedOut()
         if (options.petsSleep) model.petsSleep = true
     }
@@ -86,7 +101,10 @@ object Demo {
         val day = { n: Int -> Dates.addDays(today, n) }
         store.apply { Ledger.saveGoal(it, Goal("g-fitness", "Fitness", icon = "dumbbell")) }
         store.apply { Ledger.saveGoal(it, Goal("g-home", "Home", icon = "leaf")) }
-        store.apply { Ledger.saveGoal(it, Goal("g-reading", "Read Middlemarch", kind = "project", icon = "book")) }
+        store.apply { Ledger.saveGoal(it, Goal("g-learning", "Learning", icon = "book")) }
+        // Two missions, one under each of two categories, each with a deadline.
+        store.apply { Ledger.saveGoal(it, Goal("g-reading", "Read Middlemarch", kind = "project", icon = "book", parentId = "g-learning", deadline = day(12))) }
+        store.apply { Ledger.saveGoal(it, Goal("m-hall", "Repaint the hall", kind = "project", parentId = "g-home", deadline = day(5))) }
 
         val run = RepeatingTask("r-run", "Morning run", "07:00", "g-fitness", "weekly", listOf(1, 3, 5, 6), createdDate = day(-20))
         val water = RepeatingTask("r-water", "Water the plants", goalId = "g-home", freq = "weekly", days = Schedule.allDays, createdDate = day(-20))
@@ -106,6 +124,18 @@ object Demo {
             OneOffTask("t-laundry2", "Laundry", goalId = "g-home") to day(-2),
         )
         for ((task, date) in tasks) store.apply { Ledger.saveTask(it, task, date) }
+
+        // Waiting with no day: in the missions, and in Someday.
+        val undated = listOf(
+            UndatedTask("u-paint", "Buy paint", "m-hall", deadline = day(2), addedOn = day(-8)),
+            UndatedTask("u-tape", "Tape the edges", "m-hall", addedOn = day(-8)),
+            UndatedTask("u-ch3", "Chapters 11–15", "g-reading", addedOn = day(-10)),
+            UndatedTask("u-ch4", "Chapters 16–20", "g-reading", addedOn = day(-10)),
+            UndatedTask("u-juggle", "Learn to juggle", addedOn = day(-24)),
+            UndatedTask("u-photos", "Sort old photos", addedOn = day(-3)),
+        )
+        for (u in undated) store.apply { Ledger.saveUndated(it, u) }
+        store.apply { Ledger.saveTask(it, OneOffTask("t-sand", "Sand the skirting", goalId = "m-hall", addedOn = day(-8)), day(1)) }
 
         // Nine days in a row of something done, and today under way.
         // Each ticked on its own day, as someone keeping up would have.
@@ -139,6 +169,8 @@ object Demo {
             questFrom = today,
             claims = mapOf(today to listOf(1)),
             gifts = listOf("streak-5"),
+            // Already on missions: nothing to convert.
+            missionsFrom = day(-30),
         )
         store.apply { Ledger.saveGame(it, game, device, at) }
     }

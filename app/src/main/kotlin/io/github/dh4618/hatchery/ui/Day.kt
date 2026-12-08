@@ -71,12 +71,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import io.github.dh4618.hatchery.core.isMission
 import io.github.dh4618.hatchery.core.BonusState
 import io.github.dh4618.hatchery.core.DateKey
 import io.github.dh4618.hatchery.core.Dates
 import io.github.dh4618.hatchery.core.DayView
 import io.github.dh4618.hatchery.core.GoalFilter
 import io.github.dh4618.hatchery.core.Goals
+import io.github.dh4618.hatchery.core.Missions
 import io.github.dh4618.hatchery.core.Sprites
 import io.github.dh4618.hatchery.core.Streak
 import io.github.dh4618.hatchery.core.TaskInstance
@@ -130,7 +132,7 @@ private fun GoalPills(view: DayView) {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp).padding(bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (goal in world.goals) {
+        for (goal in world.categories) {
             if (view.perGoal[goal.id] == null && model.goalFilter != GoalFilter.OfGoal(goal.id)) continue
             FilterPill(GoalFilter.OfGoal(goal.id), goal.name, goal.icon, p.goal(world.colorSlot(goal)), view.perGoal[goal.id])
         }
@@ -304,6 +306,8 @@ private fun DayBody(view: DayView, date: DateKey) {
         Box(Modifier.padding(top = if (i == 0) 14.dp else 18.dp, bottom = 8.dp)) { SectionHeader(section.kind) }
         for (task in section.tasks) TaskRow(task, date, hideGoal = section.kind is DayView.SectionKind.OfGoal)
     }
+    // Up next: on today only, the few waiting tasks with the closest deadlines.
+    if (date == world.today) UpNextShelf(Modifier.padding(top = 18.dp))
 }
 
 @Composable
@@ -312,6 +316,7 @@ private fun SectionHeader(kind: DayView.SectionKind) {
     val p = LocalPalette.current
     val lang = LocalLang.current
     when (kind) {
+        DayView.SectionKind.Earlier -> SectionLabel(lang.t("day.fromEarlier"), color = p.accentColor)
         DayView.SectionKind.Timed -> SectionLabel(lang.t("task.timedSection"))
         is DayView.SectionKind.OfGoal -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GoalMark(kind.goal.icon, p.goal(world.colorSlot(kind.goal)), size = 12.dp, dot = 6.dp)
@@ -350,7 +355,8 @@ fun TaskRow(task: TaskInstance, date: DateKey, hideGoal: Boolean = false) {
     val done = world.log.isDone(date, task.id)
     var box by remember { mutableStateOf<Offset?>(null) }
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().hairline(p).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth().hairline(p)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             // The star flies from the box whichever part of the row you tapped.
             Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { model.toggle(task.id, date, box) }
@@ -367,7 +373,7 @@ fun TaskRow(task: TaskInstance, date: DateKey, hideGoal: Boolean = false) {
                         textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
                     ),
                 )
-                TaskMeta(task, hideGoal)
+                TaskMeta(task, hideGoal, done)
             }
         }
         Box {
@@ -382,7 +388,36 @@ fun TaskRow(task: TaskInstance, date: DateKey, hideGoal: Boolean = false) {
                     MenuItem(lang.t("task.skipToday")) { menu = false; model.skip(task.id, date) }
                     MenuItem(lang.t("task.stopRepeating"), danger = true) { menu = false; model.stopRepeating(task.id, date) }
                 } else {
+                    if (!done) MenuItem(lang.t("plan.noDay")) { menu = false; model.unplan(task.id) }
                     MenuItem(lang.t("common.delete"), danger = true) { menu = false; model.deleteTask(task.id) }
+                }
+            }
+        }
+    }
+    val from = task.carriedFrom
+    if (from != null && !done && Missions.needsNudge(from, date)) Nudge(task)
+    }
+}
+
+/** A keep-until-complete task carried for a week: move it somewhere it can wait. */
+@Composable
+private fun Nudge(task: TaskInstance) {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    var menu by remember { mutableStateOf(false) }
+    Column(Modifier.padding(start = 38.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(lang.t("nudge.text"), style = p.ui(12).copy(color = p.mutedColor))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuietButton(lang.t("someday.title"), { model.moveToList(task.id, null) }, accentText = true)
+            val missions = world.missions.filter { !it.isAchieved }
+            if (missions.isNotEmpty()) {
+                Box {
+                    QuietButton(lang.t("nudge.mission"), { menu = true }, accentText = true)
+                    DropdownMenu(menu, { menu = false }, containerColor = p.surfaceColor) {
+                        for (mission in missions) MenuItem(mission.name) { menu = false; model.moveToList(task.id, mission.id) }
+                    }
                 }
             }
         }
@@ -396,15 +431,20 @@ fun MenuItem(text: String, danger: Boolean = false, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TaskMeta(task: TaskInstance, hideGoal: Boolean) {
+private fun TaskMeta(task: TaskInstance, hideGoal: Boolean, done: Boolean) {
     val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    val goal = world.goal(task.goalId)
+    // The row names its category when the section doesn't, and always its mission.
+    val goal = world.categoryOf(task.goalId)
+    val mission = world.goal(task.goalId)?.takeIf { it.isMission }
     val showGoal = goal != null && !hideGoal
-    if (task.time == null && !showGoal && !task.isRecurring && !task.carryOver && task.carriedFrom == null) return
+    val deadline = world.deadline(task.deadline, task.goalId)
+    if (task.time == null && !showGoal && mission == null && deadline == null && !task.isRecurring && !task.carryOver && task.carriedFrom == null) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         task.time?.let { TimeBadge(it) }
+        mission?.let { MissionTag(it) }
+        if (deadline != null && !done) DeadlineText(deadline)
         if (goal != null && showGoal) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 GoalMark(goal.icon, p.goal(world.colorSlot(goal)), size = 12.dp, dot = 6.dp)
