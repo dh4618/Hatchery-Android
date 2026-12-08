@@ -130,12 +130,14 @@ fun Game.combining(other: Game): Game {
         // one entry once they are joined. Each side earned it on its own ticks, so the star the
         // union drops is let off instead, and neither side's balance shrinks.
         forgiven = forgiven + other.forgiven + questStars + other.questStars -
-            Game(claims = unionOfClaims(listOf(claims, other.claims)), bonus = (bonus + other.bonus).distinct()).questStars,
+            Game(claims = unionOfClaims(listOf(claims, other.claims)), bonus = (bonus + other.bonus).distinct(),
+                missionChests = mostOf(listOf(missionChests, other.missionChests))).questStars,
         questFrom = listOfNotNull(questFrom, other.questFrom).minOrNull(),
         claims = unionOfClaims(listOf(claims, other.claims)),
         bonus = (bonus + other.bonus).distinct().sorted(),
         gifts = (gifts + other.gifts).distinct(),
         missionsFrom = listOfNotNull(missionsFrom, other.missionsFrom).minOrNull(),
+        missionChests = mostOf(listOf(missionChests, other.missionChests)),
         creatures = order.filter { it in creature }.map { entries.getValue(it) },
         eggs = order.filter { it !in creature }.map { entries.getValue(it) },
         owned = owned,

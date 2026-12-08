@@ -103,7 +103,7 @@ fun QuestRing(ticked: Int, size: Dp = 28.dp, lineWidth: Dp = 2.dp, content: @Com
 
 /** A button that knows where it is on screen, so the stars it pays can be thrown from it. */
 @Composable
-private fun CollectButton(label: String, large: Boolean = false, onCollect: (Offset?) -> Unit) {
+internal fun CollectButton(label: String, large: Boolean = false, onCollect: (Offset?) -> Unit) {
     val p = LocalPalette.current
     var centre by remember { mutableStateOf<Offset?>(null) }
     Box(

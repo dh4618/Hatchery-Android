@@ -543,6 +543,9 @@ private fun MissionPage(mission: Goal) {
             }
         }
         ProgressBar(fraction(progress), color, Modifier.padding(top = 6.dp))
+        if (!mission.isAchieved && progress.second > 0 && progress.first == progress.second) {
+            MissionDoneOffer(mission.id, Modifier.padding(top = 14.dp))
+        }
 
         if (planned.isNotEmpty()) {
             SectionLabel(lang.t("mission.plannedSection"), Modifier.padding(top = 20.dp, bottom = 4.dp))

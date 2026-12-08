@@ -24,7 +24,7 @@ Firestore timestamps or references. Times are seconds since 1970 as numbers. Dat
 | `undated` | the task's id | a task with no day, waiting in a mission or Someday: `id`, `name`, `goalId` (its mission or category), `deadline`, `addedOn`, `missedOn`, **`position`**. Planning it moves it to `tasks` with the same id; a copy left behind by a sync is ignored while the task is on a day |
 | `ticks` | `{date}_{taskId}` | `date`, `taskId`, `done`, `at`, and **`on`** — the day the tick was made, for a tick (`done: true`) made since the daily limit |
 | `skips` | `{date}_{repeatId}` | `date`, `repeatId` |
-| `games` | the device's id | the hatchery — `baseline`, `spent`, `eggs`, `creatures`, `activeId`, `icon`, `owned`, `room`, and once anything is owed **`debts`** (`{date: stars}`) and **`forgiven`** — and `at` |
+| `games` | the device's id | the hatchery — `baseline`, `spent`, `eggs`, `creatures`, `activeId`, `icon`, `owned`, `room`, and once anything is owed **`debts`** (`{date: stars}`) and **`forgiven`**; **`missionsFrom`**, the day the account moved to missions; and once a finished mission's chest is collected **`missionChests`** (`{missionId: stars}`, 1–5, merged by the most any copy paid) — and `at` |
 
 Every document also carries **`updated`**, when it was written (seconds since 1970, the
 writing device's clock), and a deleted record is a **tombstone**, `{deleted: true,

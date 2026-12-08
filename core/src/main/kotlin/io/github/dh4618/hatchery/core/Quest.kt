@@ -66,10 +66,10 @@ object Quest {
 /** Today's all-done bonus. */
 enum class BonusState(val raw: String) { LOCKED("locked"), READY("ready"), CLAIMED("claimed") }
 
-/** Every star the quest has paid: its milestones, and the bonuses. */
+/** Every star the quest has paid: its milestones, the bonuses, and the mission chests. */
 val Game.questStars: Int
     get() = claims.values.sumOf { ats -> Quest.milestones.filter { it.at in ats }.sumOf { it.stars } } +
-        bonus.size * Quest.BONUS_STARS
+        bonus.size * Quest.BONUS_STARS + missionChests.values.sum()
 
 /** Collect one reward: null unless it is waiting. */
 fun Game.claimingReward(days: Map<DateKey, Day>, today: DateKey, date: DateKey, at: Int): Game? {

@@ -88,6 +88,7 @@ fun PetPage() {
         TabScaffold {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
                 RoomView()
+                PetNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
                 Column(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp)) {
                     FieldLabel(lang.t("game.raising"), Modifier.padding(top = 2.dp, bottom = 6.dp))
                     FeedingCard()

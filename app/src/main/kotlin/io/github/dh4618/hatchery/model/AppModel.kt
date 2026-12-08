@@ -38,6 +38,8 @@ import io.github.dh4618.hatchery.core.Quest
 import io.github.dh4618.hatchery.core.acceptingGift
 import io.github.dh4618.hatchery.core.Change
 import io.github.dh4618.hatchery.core.Missions
+import io.github.dh4618.hatchery.core.MissionChest
+import io.github.dh4618.hatchery.core.claimingMissionChest
 import io.github.dh4618.hatchery.core.UndatedTask
 import io.github.dh4618.hatchery.core.Waiting
 import io.github.dh4618.hatchery.core.Write
@@ -185,6 +187,16 @@ class AppModel(
     private var themeByTimeChoice by mutableStateOf(prefs.getBoolean(THEME_BY_TIME_KEY, false))
     private var petsSleepChoice by mutableStateOf(prefs.getBoolean(PETS_SLEEP_KEY, false))
     private var streakReminderChoice by mutableStateOf(prefs.getBoolean(STREAK_REMINDER_KEY, false))
+    private var planDayChoice by mutableStateOf(prefs.getBoolean(PLAN_DAY_KEY, true))
+    private var deadlineReminderChoice by mutableStateOf(prefs.getBoolean(DEADLINE_REMINDER_KEY, true))
+    private var sundayNudgeChoice by mutableStateOf(prefs.getBoolean(SUNDAY_NUDGE_KEY, false))
+    /** The day the pet's note was put away with Later: it stays away until tomorrow. */
+    var noteLaterDay: DateKey? by mutableStateOf(prefs.getString(NOTE_LATER_KEY, null))
+        private set
+    /** Plan today is open. */
+    var showPlanDay by mutableStateOf(false)
+    /** The made-up week (Demo): Plan today opens only when the demo asks. */
+    internal var isDemo = false
     private var languageChoice by mutableStateOf(Language.of(prefs.getString(LANGUAGE_KEY, null)) ?: Language.fallback)
     /** Set from the demo's launch: shown, never written down. */
     private var keepChoices = false
@@ -222,6 +234,15 @@ class AppModel(
             if (!keepChoices) prefs.edit { putBoolean(PETS_SLEEP_KEY, value) }
         }
 
+    /** Plan today, the first time the app opens each morning (Missions.planToday). On to start
+     *  with. */
+    var planDay: Boolean
+        get() = planDayChoice
+        set(value) {
+            planDayChoice = value
+            if (!keepChoices) prefs.edit { putBoolean(PLAN_DAY_KEY, value) }
+        }
+
     // ---- notifications ----
 
     /** The 3pm streak reminder (Reminders.nextStreak). Turning it on asks the phone first, from
@@ -240,28 +261,83 @@ class AppModel(
         scheduleReminders()
     }
 
+    /** The morning reminder of what is due (Reminders.nextDeadline). On to start with; it
+     *  is posted only once the phone lets the app notify. */
+    val deadlineReminder: Boolean get() = deadlineReminderChoice
+    /** The Sunday evening nudge to plan the week (Reminders.nextSunday). Off to start with. */
+    val sundayNudge: Boolean get() = sundayNudgeChoice
+
+    fun setDeadlineReminder(on: Boolean, permitted: Boolean = StreakAlarm.permitted(context)) {
+        notificationsDenied = on && !permitted
+        deadlineReminderChoice = on
+        prefs.edit { putBoolean(DEADLINE_REMINDER_KEY, on) }
+        scheduleReminders()
+    }
+
+    fun setSundayNudge(on: Boolean, permitted: Boolean = StreakAlarm.permitted(context)) {
+        val value = on && permitted
+        notificationsDenied = on && !permitted
+        sundayNudgeChoice = value
+        prefs.edit { putBoolean(SUNDAY_NUDGE_KEY, value) }
+        scheduleReminders()
+    }
+
     /** Whether the phone still lets the app notify, for the Notifications page to say so. */
     fun checkNotificationPermission() {
-        notificationsDenied = streakReminder && !StreakAlarm.permitted(context)
+        notificationsDenied = (streakReminder || deadlineReminder || sundayNudge) && !StreakAlarm.permitted(context)
     }
 
     /** Leaves the one streak reminder the log calls for waiting with the phone, replacing any
      *  left before: asked again on every change, so ticking something moves it to tomorrow. */
     fun scheduleReminders() {
         if (keepChoices) return
+        scheduleMissionReminders()
         val next = if (streakReminder) Reminders.nextStreak(snapshot.days, today, hour) else null
         if (next == null) {
             StreakAlarm.cancel(context)
             return
         }
         val l = lang
-        val at = java.time.LocalDate.parse(next.day).atTime(Reminders.STREAK_HOUR, 0)
-            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         StreakAlarm.schedule(
-            context, at, l.t("notify.streakTitle"),
+            context, epochAt(next.day, Reminders.STREAK_HOUR), l.t("notify.streakTitle"),
             if (next.streak == 1) l.t("notify.streakBodyOne") else l.t("notify.streakBody", next.streak),
             l.t("notify.streak"),
         )
+    }
+
+    private fun epochAt(day: DateKey, hour: Int): Long =
+        java.time.LocalDate.parse(day).atTime(hour, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /** The deadline reminder and the Sunday nudge, like the streak's: one of each left
+     *  waiting, replaced on every change. */
+    private fun scheduleMissionReminders() {
+        val w = World(snapshot, today)
+        val l = lang
+        val next = if (deadlineReminder) Reminders.nextDeadline(w.log, w.undated, w.goals, hour) else null
+        if (next == null) {
+            StreakAlarm.cancel(context, StreakAlarm.DEADLINE)
+        } else {
+            val lines = ArrayList<String>()
+            next.tasks.firstOrNull()?.let { first ->
+                lines += if (next.tasks.size == 1) l.t("notify.dueOne", mapOf("name" to first))
+                else l.t("notify.dueMany", mapOf("name" to first, "more" to "${next.tasks.size - 1}", "total" to "${next.tasks.size}"))
+            }
+            for (m in next.missions) lines += l.t("notify.missionBody", mapOf("name" to m.name, "date" to l.shortDate(m.deadline), "n" to "${m.left}"))
+            StreakAlarm.schedule(
+                context, epochAt(next.day, Reminders.DEADLINE_HOUR),
+                l.t(if (next.tasks.isEmpty()) "notify.missionTitle" else "notify.dueTitle"), lines.joinToString("\n"),
+                l.t("notify.deadlines"), StreakAlarm.DEADLINE,
+            )
+        }
+        if (sundayNudge && w.waiting.isNotEmpty()) {
+            StreakAlarm.schedule(
+                context, epochAt(Reminders.nextSunday(today, hour), Reminders.SUNDAY_HOUR),
+                l.t("notify.sundayTitle"), l.t("notify.sundayBody", mapOf("n" to "${w.waiting.size}")),
+                l.t("notify.sunday"), StreakAlarm.SUNDAY,
+            )
+        } else {
+            StreakAlarm.cancel(context, StreakAlarm.SUNDAY)
+        }
     }
 
     var language: Language
@@ -299,6 +375,7 @@ class AppModel(
         snapshot = Snapshot.of(store.records)
         settleStars()
         scheduleReminders()
+        offerPlanDay()
     }
 
     /** Starting the daily quest (and, on a new account, the baseline), and letting off a task
@@ -334,12 +411,44 @@ class AppModel(
     /** The hour moves on too, for the time-of-day theme and the reminders. */
     fun refreshToday() {
         val h = hourAt(clock())
-        if (h != hour) hour = h
+        if (h != hour) { hour = h; offerPlanDay() }
         val key = Dates.keyAt(clock() / 1000.0)
         if (key == today) return
         if (selectedDate == today) selectedDate = key
         today = key
         scheduleReminders()
+        offerPlanDay()
+    }
+
+    // ---- the don't-forget extras ----
+
+    /** Plan today opens the first time the app is open each day from 5am, if anything is
+     *  missed, due soon or waiting long — once a day at most, and not while the account is still
+     *  arriving. */
+    private fun offerPlanDay() {
+        if (!planDay || !store.isComplete || hour < 5 || keepChoices || isDemo || showPlanDay) return
+        if (prefs.getString(PLAN_DAY_SHOWN_KEY, null) == today) return
+        if (!World(snapshot, today).planToday.show) return
+        prefs.edit { putString(PLAN_DAY_SHOWN_KEY, today) }
+        showPlanDay = true
+    }
+
+    /** Plan today's "Add to today": each ticked task onto today. */
+    fun planAll(items: List<Waiting>) {
+        for (item in items) plan(item, today)
+        showPlanDay = false
+    }
+
+    /** The pet's note, put away until tomorrow. */
+    fun noteLater() {
+        noteLaterDay = today
+        if (!keepChoices) prefs.edit { putString(NOTE_LATER_KEY, today) }
+    }
+
+    /** A finished mission's chest: its stars thrown to the counter, as a reward's are. */
+    fun collect(chest: MissionChest, from: Offset?) {
+        play { game, _ -> game.claimingMissionChest(chest) }
+        if (from != null) repeat(chest.stars) { launchStar(from, it * 140L) }
     }
 
     /** Writes down anything the rules brought up to date on reading — an old save's growth,
@@ -888,6 +997,11 @@ class AppModel(
         const val THEME_BY_TIME_KEY = "themeByTime"
         const val PETS_SLEEP_KEY = "petsSleep"
         const val STREAK_REMINDER_KEY = "notify.streak"
+        const val PLAN_DAY_KEY = "planDay"
+        const val PLAN_DAY_SHOWN_KEY = "planDayShown"
+        const val NOTE_LATER_KEY = "noteLater"
+        const val DEADLINE_REMINDER_KEY = "notify.deadlines"
+        const val SUNDAY_NUDGE_KEY = "notify.sunday"
 
         /** The hour of a moment, by the phone's clock and time zone. */
         fun hourAt(millis: Long): Int =
