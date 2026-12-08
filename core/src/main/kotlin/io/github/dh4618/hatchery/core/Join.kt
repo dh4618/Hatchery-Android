@@ -14,10 +14,12 @@ data class Records(
     val ticks: List<Tick> = emptyList(),
     val skips: List<Skip> = emptyList(),
     val games: List<SavedGame> = emptyList(),
+    /** Tasks with no day, in missions and in Someday (Missions.kt). */
+    val undated: List<Positioned<UndatedTask>> = emptyList(),
 ) {
     val isEmpty: Boolean
         get() = goals.isEmpty() && repeats.isEmpty() && presets.isEmpty() && tasks.isEmpty() &&
-            ticks.isEmpty() && skips.isEmpty() && games.isEmpty()
+            ticks.isEmpty() && skips.isEmpty() && games.isEmpty() && undated.isEmpty()
 
     companion object {
         /** What `local` adds to `account` when they become one, as records to write to the
@@ -83,13 +85,14 @@ data class Records(
                 repeats = appended(local.repeats, account.repeats) { it.id },
                 presets = appended(local.presets, account.presets) { it.id },
                 tasks = tasks, ticks = ticks, skips = skips, games = games,
+                undated = appended(local.undated, account.undated) { it.id },
             )
         }
     }
 }
 
 fun Snapshot.Companion.of(r: Records): Snapshot =
-    Snapshot(r.goals, r.repeats, r.presets, r.tasks, r.ticks, r.skips, r.games)
+    Snapshot(r.goals, r.repeats, r.presets, r.tasks, r.ticks, r.skips, r.games, r.undated)
 
 /** Two separate histories becoming one — a phone's hatchery joining the one already in an
  *  account. Not `merging`, which reconciles copies of *one* history: here each side's stars

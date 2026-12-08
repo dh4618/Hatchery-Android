@@ -41,8 +41,12 @@ class Snapshot(
     ticks: List<Tick>,
     skips: List<Skip>,
     games: List<SavedGame>,
+    undated: List<Positioned<UndatedTask>> = emptyList(),
 ) {
     val goals: List<Goal> = ordered(goals) { it.id }
+    /** Tasks with no day, in missions and in Someday, in their lists' order. A task planned for
+     *  a day is on the day; if a sync left a copy on the list too, the day's wins. */
+    val undated: List<UndatedTask> = tasks.map { it.task.id }.toSet().let { onDays -> ordered(undated) { it.id }.filter { it.id !in onDays } }
     val recurring: List<RepeatingTask> = ordered(recurring) { it.id }
     val presets: List<Preset> = ordered(presets) { it.id }
     val days: Map<DateKey, Day>

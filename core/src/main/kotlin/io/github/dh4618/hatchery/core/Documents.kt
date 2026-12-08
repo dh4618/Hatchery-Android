@@ -15,7 +15,7 @@ package io.github.dh4618.hatchery.core
 //
 //     goals/{goal id}          repeats/{repeat id}        presets/{preset id}
 //     tasks/{task id}          ticks/{date}_{task id}     skips/{date}_{repeat id}
-//     games/{device id}
+//     games/{device id}        undated/{task id}
 
 typealias Document = Map<String, Any?>
 
@@ -44,6 +44,9 @@ object Documents {
     }
     fun skip(s: Skip): Document = mapOf("date" to s.date, "repeatId" to s.repeatId)
     fun game(g: SavedGame): Document = g.game.toJson() + ("at" to g.at)
+    /** A task with no day (Missions.kt). Its own collection, so an app from before missions
+     *  never sees one. */
+    fun undated(p: Positioned<UndatedTask>): Document = p.value.toJson() + ("position" to p.position)
 
     /** Every record as (kind, document id, document), for writing a set of records at once. */
     fun all(r: Records): List<DocumentRef> = buildList {
@@ -88,6 +91,9 @@ object Documents {
         val repeatId = d["repeatId"] as? String ?: return null
         return Skip(date, repeatId)
     }
+
+    fun undated(id: String, d: Document): Positioned<UndatedTask>? =
+        UndatedTask.read(d + ("id" to id))?.let { Positioned(it, number(d["position"]) ?: 0.0) }
 
     fun game(id: String, d: Document): SavedGame? =
         Game.read(d)?.let { SavedGame(it, number(d["at"]) ?: 0.0, id) }

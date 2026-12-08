@@ -16,6 +16,8 @@ data class Backup(
     val presets: List<Preset>? = null,
     val days: Map<DateKey, Day>? = null,
     val game: Game? = null,
+    /** Tasks with no day; absent from backups made before missions, and from those with none. */
+    val undated: List<UndatedTask>? = null,
 ) {
     /** The file's contents, readable by a person. */
     fun text(): String = Json.write(toJson(), pretty = true, sortKeys = true)
@@ -27,6 +29,7 @@ data class Backup(
         presets?.let { l -> put("presets", l.map { it.toJson() }) }
         days?.let { d -> put("days", d.mapValues { it.value.toJson() }) }
         game?.let { put("game", it.toJson()) }
+        undated?.let { l -> put("undated", l.map { it.toJson() }) }
     }
 
     companion object {
@@ -34,6 +37,7 @@ data class Backup(
         fun of(s: Snapshot, exportedAt: Double): Backup = Backup(
             exportedAt = Instant.ofEpochSecond(exportedAt.toLong()).toString(),
             goals = s.goals, recurring = s.recurring, presets = s.presets, days = s.days, game = s.game,
+            undated = s.undated.takeIf { it.isNotEmpty() },
         )
 
         /** Reads a backup file; null if it is not one. */
@@ -47,9 +51,10 @@ data class Backup(
                 days = readDays(o["days"]),
                 // An object, not a list: a list in its place is not a hatchery.
                 game = Game.read(o["game"]),
+                undated = o.lossy("undated", UndatedTask::read),
             )
             val holdsAnything = backup.goals != null || backup.recurring != null || backup.presets != null ||
-                backup.days != null || backup.game != null
+                backup.days != null || backup.game != null || backup.undated != null
             return if (holdsAnything) backup else null
         }
 

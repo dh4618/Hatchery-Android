@@ -17,10 +17,11 @@ Firestore timestamps or references. Times are seconds since 1970 as numbers. Dat
 
 | Collection | Document id | Fields |
 |---|---|---|
-| `goals` | the goal's id | `id`, `name`, `kind` (`"project"` or absent for ongoing), `achievedDate`, `colorSlot`, `icon`, **`position`** |
+| `goals` | the goal's id | `id`, `name`, `kind` (`"project"` — a mission — or absent for a category), `achievedDate`, `colorSlot`, `icon`, and for a mission `parentId` (its category) and `deadline`, **`position`** |
 | `repeats` | the repeat's id | `id`, `name`, `time` (`"HH:mm"`), `goalId`, `freq` (`"weekly"`, `"monthly"`, or absent for weekly), `days` (weekdays, 0 = Sunday), `monthDays`, `createdDate`, `endDate`, **`position`** |
 | `presets` | the preset's id | `id`, `name`, `time`, `goalId`, `carryOver`, **`position`** |
-| `tasks` | the task's id | `id`, `name`, `time`, `goalId`, `carryOver`, **`date`** (the day it is stored on), **`position`** (its order on that day) |
+| `tasks` | the task's id | `id`, `name`, `time`, `goalId`, `carryOver`, `deadline`, `addedOn` (the day it first went on a list with no day), `fromList` (`true` only: ticked straight from a list), **`date`** (the day it is stored on), **`position`** (its order on that day) |
+| `undated` | the task's id | a task with no day, waiting in a mission or Someday: `id`, `name`, `goalId` (its mission or category), `deadline`, `addedOn`, `missedOn`, **`position`**. Planning it moves it to `tasks` with the same id; a copy left behind by a sync is ignored while the task is on a day |
 | `ticks` | `{date}_{taskId}` | `date`, `taskId`, `done`, `at`, and **`on`** — the day the tick was made, for a tick (`done: true`) made since the daily limit |
 | `skips` | `{date}_{repeatId}` | `date`, `repeatId` |
 | `games` | the device's id | the hatchery — `baseline`, `spent`, `eggs`, `creatures`, `activeId`, `icon`, `owned`, `room`, and once anything is owed **`debts`** (`{date: stars}`) and **`forgiven`** — and `at` |
@@ -29,7 +30,7 @@ Every document also carries **`updated`**, when it was written (seconds since 19
 writing device's clock), and a deleted record is a **tombstone**, `{deleted: true,
 updated}`, in place of its document. Readers skip tombstones.
 
-Empty optional fields are left out of goals, repeats, presets and tasks; the hatchery
+Empty optional fields are left out of goals, repeats, presets, tasks and undated tasks; the hatchery
 writes them as null. Readers must be forgiving: a field of the wrong
 type is treated as absent, and a document that isn't a record is skipped — never fail the
 rest because of one.
