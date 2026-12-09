@@ -110,7 +110,10 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
     val roomW = widthPx.toDouble() / sPx
     val placed = Placement.scattered(
         walkers.map { it.id }, Placement.playArea(nest?.at, nest?.pieces?.firstOrNull()?.w ?: 0, roomW), model.roomVisit,
+        keep = model.roomKeep,
     )
+    // Remembered, so a pet asleep next time stays here.
+    model.roomSpots = placed.toMap()
     val lanes = Placement.lanes(placed.map { it.second })
     val floorSpots = placed.indices.associate { i ->
         placed[i].first to (placed[i].second to if (lanes[i] == Placement.Lane.BACK) Room.BACK_LANE else Room.FRONT_LANE)

@@ -307,4 +307,25 @@ class AppModelTests {
         assertEquals("2027年1月31日", zh.fullDate("2027-01-31"))
         assertEquals("1月31日", zh.shortDate("2027-01-31"))
     }
+
+    @Test
+    fun aSleepingPetStaysPutWhenTheRoomIsVisitedAgain() {
+        val store = LocalStore(file)
+        val m = AppModel(app, store, accounts = null, clock = { noon })
+        val game = Game(
+            baseline = 0,
+            creatures = listOf(io.github.dh4618.hatchery.core.Entry("c-moth", "moonmoth", 9), io.github.dh4618.hatchery.core.Entry("c-dump", "dumpling", 9)),
+        )
+        store.apply { Ledger.saveGame(it, game, m.deviceId, noon / 1000.0) }
+        m.refresh()
+        m.petsSleep = true
+        m.roomSpots = mapOf("c-moth" to 0.4, "c-dump" to 0.8)
+        m.tab = io.github.dh4618.hatchery.model.AppTab.PET
+        assertEquals(mapOf("c-moth" to 0.4), m.roomKeep, "the moonmoth sleeps by day and stays; the dumpling is awake and moves")
+        m.tab = io.github.dh4618.hatchery.model.AppTab.DAY
+        assertEquals(mapOf("c-moth" to 0.4, "c-dump" to 0.8), AppModel(app, LocalStore(file), accounts = null, clock = { noon }).roomSpots, "kept between launches")
+        m.petsSleep = false
+        m.tab = io.github.dh4618.hatchery.model.AppTab.PET
+        assertTrue(m.roomKeep.isEmpty(), "with Pets can sleep off, everyone moves")
+    }
 }

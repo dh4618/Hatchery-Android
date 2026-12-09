@@ -153,18 +153,36 @@ object Placement {
 
     /** Who stands where on one visit to the room. Visit 0 is the even layout in id order; any
      *  other shuffles the order and moves each pet up to a quarter of the spacing off its even
-     *  place, so every look into the room finds them moved, and no two ever meet. */
-    fun scattered(ids: List<String>, area: Span, visit: UInt): List<Pair<String, Double>> {
+     *  place, so every look into the room finds them moved, and no two ever meet.
+     *
+     *  `keep`: pets that stay exactly where they were (asleep, they haven't moved), each at its
+     *  remembered spot. Each takes the even place nearest it, and the others share out the places
+     *  left. Returned in place order, left to right. */
+    fun scattered(ids: List<String>, area: Span, visit: UInt, keep: Map<String, Double> = emptyMap()): List<Pair<String, Double>> {
         val sorted = ids.sorted()
-        if (visit == 0u) return sorted.zip(spreadOut(sorted.size, area))
-        fun seed(id: String) = Seeds.fromId("$id#$visit")
-        val order = sorted.sortedWith(compareBy<String> { seed(it) }.thenBy { it })
-        val xs = spreadOut(order.size, area)
+        val xs = spreadOut(sorted.size, area)
         val gap = if (xs.size > 1) xs[1] - xs[0] else area.hi - area.lo
-        return order.mapIndexed { i, id ->
-            val r = (Seeds.at(seed(id), 1) % 1001u).toDouble() / 1000 - 0.5
-            id to (xs[i] + r * gap / 2).coerceIn(area.lo, area.hi)
+        val free = xs.indices.toMutableList()
+        val placed = ArrayList<Triple<Int, String, Double>>()
+        for (id in sorted) {
+            val x = keep[id] ?: continue
+            val nearest = free.minByOrNull { kotlin.math.abs(xs[it] - x) } ?: continue
+            free.remove(nearest)
+            placed += Triple(nearest, id, x.coerceIn(area.lo, area.hi))
         }
+        fun seed(id: String) = Seeds.fromId("$id#$visit")
+        val moving = sorted.filter { it !in keep }
+        val order = if (visit == 0u) moving else moving.sortedWith(compareBy<String> { seed(it) }.thenBy { it })
+        order.forEachIndexed { k, id ->
+            val slot = free[k]
+            if (visit == 0u) {
+                placed += Triple(slot, id, xs[slot])
+            } else {
+                val r = (Seeds.at(seed(id), 1) % 1001u).toDouble() / 1000 - 0.5
+                placed += Triple(slot, id, (xs[slot] + r * gap / 2).coerceIn(area.lo, area.hi))
+            }
+        }
+        return placed.sortedBy { it.first }.map { it.second to it.third }
     }
 
     /** Where `count` pets stand in [lo, hi], ascending: as far apart as it allows. With
