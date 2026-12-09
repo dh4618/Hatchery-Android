@@ -27,6 +27,7 @@ import io.github.dh4618.hatchery.core.Records
 import io.github.dh4618.hatchery.core.Reminders
 import io.github.dh4618.hatchery.core.Snapshot
 import io.github.dh4618.hatchery.core.Stage
+import io.github.dh4618.hatchery.core.Sleep
 import io.github.dh4618.hatchery.core.TaskForm
 import io.github.dh4618.hatchery.core.TaskInstance
 import io.github.dh4618.hatchery.core.of
@@ -164,12 +165,41 @@ class AppModel(
         set(value) {
             // Each look into the room finds the pets somewhere new, as if they moved about while
             // you were away (Placement.scattered). The demo keeps them still, for its screenshots.
-            if (value == AppTab.PET && tabChoice != AppTab.PET && !isDemo) roomVisit = Random.nextInt().toUInt().coerceAtLeast(1u)
+            // A pet asleep (Pets can sleep) hasn't moved, so it stays where it was.
+            if (tabChoice == AppTab.PET && value != AppTab.PET) saveRoomSpots()
+            if (value == AppTab.PET && tabChoice != AppTab.PET && !isDemo) {
+                roomKeep = roomSpots.filterKeys { it in sleeping() }
+                roomVisit = Random.nextInt().toUInt().coerceAtLeast(1u)
+            }
             tabChoice = value
         }
     /** Which visit to the room this is: 0 is the even layout. */
     var roomVisit by mutableStateOf(0u)
         private set
+    /** The pets that stay put on this visit, at their spots: those asleep when it began. */
+    var roomKeep by mutableStateOf<Map<String, Double>>(emptyMap())
+        private set
+    /** Where each pet stood when the room was last drawn, as a share of its width: written by the
+     *  room itself, so not watched, and kept between launches. */
+    var roomSpots: Map<String, Double> = loadRoomSpots()
+
+    /** The hatched pets asleep right now, with Pets can sleep on. */
+    private fun sleeping(): Set<String> {
+        if (!petsSleep) return emptySet()
+        return World(snapshot, today).game.residents
+            .filter { it.stage != Stage.EGG && Sleep.isAsleep(it.species, it.stage, hour) }.map { it.id }.toSet()
+    }
+
+    private fun loadRoomSpots(): Map<String, Double> =
+        prefs.getString(ROOM_SPOTS_KEY, null).orEmpty().split(";").mapNotNull { pair ->
+            val (id, x) = pair.split("=").takeIf { it.size == 2 } ?: return@mapNotNull null
+            x.toDoubleOrNull()?.let { id to it }
+        }.toMap()
+
+    private fun saveRoomSpots() {
+        if (isDemo || keepChoices) return
+        prefs.edit { putString(ROOM_SPOTS_KEY, roomSpots.entries.joinToString(";") { "${it.key}=${it.value}" }) }
+    }
     var selectedDate: DateKey by mutableStateOf(today)
     var goalFilter: GoalFilter? by mutableStateOf(null)
     var showCalendar by mutableStateOf(false)
@@ -1055,6 +1085,7 @@ class AppModel(
         fun hourAt(millis: Long): Int =
             java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).hour
         const val LANGUAGE_KEY = "language"
+        const val ROOM_SPOTS_KEY = "roomSpots"
         const val DATE_STYLE_KEY = "dateStyle"
         const val DEVICE_KEY = "deviceId"
     }

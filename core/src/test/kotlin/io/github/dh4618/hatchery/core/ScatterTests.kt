@@ -42,4 +42,23 @@ class ScatterTests {
         assertTrue(xs.all { abs(it - 0.6) <= 0.15 + 1e-9 })
         assertTrue(xs.toSet().size > 5)
     }
+
+    @Test fun aSleepingPetStaysWhereItWasAndTheOthersMoveAroundIt() {
+        val first = Placement.scattered(ids, area, 3u)
+        val b = first.first { it.first == "b" }
+        val even = Placement.spreadOut(5, area)
+        val gap = even[1] - even[0]
+        var moved = false
+        for (visit in 4u..30u) {
+            val next = Placement.scattered(ids, area, visit, keep = mapOf("b" to b.second))
+            assertEquals(b.second, next.first { it.first == "b" }.second)
+            assertEquals(ids.toSet(), next.map { it.first }.toSet())
+            val xs = next.map { it.second }
+            for (i in 1 until xs.size) assertTrue(xs[i] - xs[i - 1] >= gap / 2 - 1e-9)
+            // In the same place in the order too, so it stays in its lane.
+            assertEquals(first.indexOfFirst { it.first == "b" }, next.indexOfFirst { it.first == "b" })
+            if (next.map { it.first } != first.map { it.first }) moved = true
+        }
+        assertTrue(moved, "the awake ones still move")
+    }
 }
