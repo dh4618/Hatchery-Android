@@ -67,6 +67,7 @@ import io.github.dh4618.hatchery.core.Missions
 import io.github.dh4618.hatchery.core.OneOffTask
 import io.github.dh4618.hatchery.core.Pace
 import io.github.dh4618.hatchery.core.Waiting
+import io.github.dh4618.hatchery.core.soonestDue
 import io.github.dh4618.hatchery.model.LocalWorld
 import io.github.dh4618.hatchery.model.MissionDraft
 import io.github.dh4618.hatchery.model.SOMEDAY
@@ -455,6 +456,9 @@ private fun MissionCard(mission: Goal) {
                 val left = Missions.days(world.today, deadline)
                 Badge(if (left < 0) lang.t("mission.paceLate") else lang.t("mission.daysLeft", mapOf("n" to "$left")), hot = left <= Missions.MARK_DAYS)
             }
+            Missions.soonestDue(mission.id, world.log, world.undated, world.goals)?.let { (n, d) ->
+                Badge(dueText(n, d, world.today, lang), hot = true)
+            }
             if (planned > 0) Badge(lang.t("mission.planned", mapOf("n" to "$planned")))
             if (missed > 0) Badge(lang.t("mission.missed", mapOf("n" to "$missed")), hot = true)
             if (quiet) {
@@ -462,6 +466,17 @@ private fun MissionCard(mission: Goal) {
                 Badge(lang.t("mission.quiet", mapOf("n" to "$since")), hot = true)
             }
         }
+    }
+}
+
+/** "2 due in 4 days", "1 due today", "1 overdue". */
+private fun dueText(n: Int, deadline: DateKey, today: DateKey, lang: Lang): String {
+    val d = Missions.days(today, deadline)
+    return when {
+        d < 0 -> lang.t("mission.dueSoonOverdue", mapOf("n" to "$n"))
+        d == 0 -> lang.t("mission.dueSoonToday", mapOf("n" to "$n"))
+        d == 1 -> lang.t("mission.dueSoonTomorrow", mapOf("n" to "$n"))
+        else -> lang.t("mission.dueSoonIn", mapOf("n" to "$n", "d" to "$d"))
     }
 }
 

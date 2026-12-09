@@ -346,6 +346,12 @@ private fun DeadlineField(form: TaskForm, change: (TaskForm) -> Unit) {
             { on -> change(form.copy(deadline = if (on) form.deadline.ifEmpty { Dates.addDays(world.today, 7) } else "")) },
         )
         if (form.deadline.isNotEmpty()) PickerButton(lang.shortDate(form.deadline), { picking = true }, Modifier.padding(top = 4.dp))
+        // Later than its mission's: allowed, and the earlier one counts.
+        val mission = world.goal(form.goalId)?.takeIf { it.isMission }
+        val theirs = mission?.deadline
+        if (mission != null && theirs != null && form.deadline.isNotEmpty() && form.deadline > theirs) {
+            Hint(lang.t("task.afterMission", mapOf("name" to mission.name, "date" to lang.shortDate(theirs))), Modifier.padding(top = 4.dp))
+        }
     }
     if (picking) DayPicker(form.deadline.ifEmpty { world.today }, { picking = false }) { change(form.copy(deadline = it)) }
 }
