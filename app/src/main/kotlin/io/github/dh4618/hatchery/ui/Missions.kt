@@ -701,7 +701,7 @@ fun MissionFormScreen(draft: MissionDraft) {
                     listOf(false to lang.t("mission.none"), true to lang.t("task.setDeadline")),
                     deadline != null, { deadline = if (it) deadline ?: Dates.addDays(world.today, 14) else null },
                 )
-                deadline?.let { PickerButton(lang.shortDate(it), { picking = true }, Modifier.padding(top = 4.dp)) }
+                deadline?.let { PickerButton(lang.fullDate(it), { picking = true }, Modifier.padding(top = 4.dp)) }
             }
         }
     }

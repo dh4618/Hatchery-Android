@@ -31,7 +31,24 @@ enum class Language(val raw: String) {
     }
 }
 
-data class Lang(val language: Language) {
+/** How dates are written, chosen in Preferences: the same everywhere in the app, in lists and
+ *  in forms. The first is the default. */
+enum class DateStyle(val raw: String, val withYear: String, val short: String) {
+    /** "31 Jan 2027" · "2027年1月31日" */
+    NAMED("named", "d MMM yyyy", "d MMM"),
+    /** "31/01/2027" */
+    DAY_FIRST("dmy", "dd/MM/yyyy", "dd/MM"),
+    /** "01/31/2027" */
+    MONTH_FIRST("mdy", "MM/dd/yyyy", "MM/dd"),
+    /** "2027-01-31" */
+    YEAR_FIRST("ymd", "yyyy-MM-dd", "MM-dd");
+
+    companion object {
+        fun of(raw: String?): DateStyle? = entries.firstOrNull { it.raw == raw }
+    }
+}
+
+data class Lang(val language: Language, val dateStyle: DateStyle = DateStyle.NAMED) {
     val isEnglish: Boolean get() = language == Language.EN
 
     /** A string, with its {name} placeholders filled in. Falls back to English for a key
@@ -60,8 +77,11 @@ data class Lang(val language: Language) {
 
     /** "Wednesday, 18 November" · "11月18日 星期三" */
     fun headline(key: DateKey): String = format(key, if (isEnglish) "EEEE, d MMMM" else "M月d日 EEEE")
-    /** "18 Nov" · "11月18日" */
-    fun shortDate(key: DateKey): String = format(key, if (isEnglish) "d MMM" else "M月d日")
+    /** A date in a list, without its year, in the chosen style: "18 Nov" · "11月18日" · "18/11". */
+    fun shortDate(key: DateKey): String = format(key, if (dateStyle == DateStyle.NAMED && !isEnglish) "M月d日" else dateStyle.short)
+    /** A date with its year, in the chosen style: in a form, and wherever the year matters.
+     *  "18 Nov 2026" · "2026年11月18日" · "18/11/2026". */
+    fun fullDate(key: DateKey): String = format(key, if (dateStyle == DateStyle.NAMED && !isEnglish) "yyyy年M月d日" else dateStyle.withYear)
     /** "November 2026" · "2026年11月" */
     fun monthYear(key: DateKey): String = format(key, if (isEnglish) "MMMM yyyy" else "yyyy年M月")
 

@@ -191,7 +191,7 @@ private fun DatesField(form: TaskForm, change: (TaskForm) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(lang.t("task.starts"), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
-                PickerButton(lang.shortDate(form.startDate.ifEmpty { world.today }), { picking = "start" })
+                PickerButton(lang.fullDate(form.startDate.ifEmpty { world.today }), { picking = "start" })
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(lang.t("task.ends"), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
@@ -199,7 +199,7 @@ private fun DatesField(form: TaskForm, change: (TaskForm) -> Unit) {
                     QuietButton(lang.t("task.noEnd"), { change(form.copy(endDate = form.startDate.ifEmpty { world.today })) })
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        PickerButton(lang.shortDate(form.endDate), { picking = "end" })
+                        PickerButton(lang.fullDate(form.endDate), { picking = "end" })
                         IconAction(Icons.Outlined.Close, lang.t("task.noEnd"), { change(form.copy(endDate = "")) }, size = 16.dp)
                     }
                 }
@@ -239,7 +239,19 @@ fun DayPicker(initial: DateKey, onDismiss: () -> Unit, onPick: (DateKey) -> Unit
             TextButton(onClick = onDismiss) { Text(lang.t("common.cancel"), style = p.ui(14).copy(color = p.mutedColor)) }
         },
     ) {
-        DatePicker(state, colors = colours, showModeToggle = false)
+        // The chosen date written as the app writes dates (Preferences → Date format), not in
+        // the phone's own format.
+        DatePicker(
+            state, colors = colours, showModeToggle = false,
+            headline = {
+                val picked = state.selectedDateMillis?.let { Dates.key(Math.floorDiv(it, 86_400_000L).toInt()) }
+                Text(
+                    picked?.let { lang.fullDate(it) } ?: "",
+                    Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
+                    style = p.display(26),
+                )
+            },
+        )
     }
 }
 
@@ -303,7 +315,7 @@ private fun WhenField(form: TaskForm, change: (TaskForm) -> Unit) {
                 change(form.copy(noDay = noDay, date = date, carryOver = if (noDay) false else form.carryOver))
             },
         )
-        if (!form.noDay && form.date != world.today) PickerButton(lang.shortDate(form.date), { picking = true }, Modifier.padding(top = 4.dp))
+        if (!form.noDay && form.date != world.today) PickerButton(lang.fullDate(form.date), { picking = true }, Modifier.padding(top = 4.dp))
     }
     if (picking) DayPicker(form.date, { picking = false }) { change(form.copy(date = it)) }
 }
@@ -345,7 +357,7 @@ private fun DeadlineField(form: TaskForm, change: (TaskForm) -> Unit) {
             form.deadline.isNotEmpty(),
             { on -> change(form.copy(deadline = if (on) form.deadline.ifEmpty { Dates.addDays(world.today, 7) } else "")) },
         )
-        if (form.deadline.isNotEmpty()) PickerButton(lang.shortDate(form.deadline), { picking = true }, Modifier.padding(top = 4.dp))
+        if (form.deadline.isNotEmpty()) PickerButton(lang.fullDate(form.deadline), { picking = true }, Modifier.padding(top = 4.dp))
         // Later than its mission's: allowed, and the earlier one counts.
         val mission = world.goal(form.goalId)?.takeIf { it.isMission }
         val theirs = mission?.deadline

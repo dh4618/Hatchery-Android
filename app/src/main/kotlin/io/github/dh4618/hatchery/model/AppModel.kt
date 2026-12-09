@@ -49,6 +49,7 @@ import io.github.dh4618.hatchery.sync.AccountUser
 import io.github.dh4618.hatchery.sync.Accounts
 import io.github.dh4618.hatchery.sync.CloudStore
 import io.github.dh4618.hatchery.ui.Lang
+import io.github.dh4618.hatchery.ui.DateStyle
 import io.github.dh4618.hatchery.ui.Language
 import io.github.dh4618.hatchery.ui.Palette
 import io.github.dh4618.hatchery.ui.ThemeId
@@ -210,6 +211,7 @@ class AppModel(
     /** The made-up week (Demo): Plan today opens only when the demo asks. */
     internal var isDemo = false
     private var languageChoice by mutableStateOf(Language.of(prefs.getString(LANGUAGE_KEY, null)) ?: Language.fallback)
+    private var dateStyleChoice by mutableStateOf(DateStyle.of(prefs.getString(DATE_STYLE_KEY, null)) ?: DateStyle.NAMED)
     /** Set from the demo's launch: shown, never written down. */
     private var keepChoices = false
 
@@ -352,6 +354,14 @@ class AppModel(
         }
     }
 
+    /** How dates are written (DateStyle). "31 Jan 2027" to start with. */
+    var dateStyle: DateStyle
+        get() = dateStyleChoice
+        set(value) {
+            dateStyleChoice = value
+            if (!keepChoices) prefs.edit { putString(DATE_STYLE_KEY, value.raw) }
+        }
+
     var language: Language
         get() = languageChoice
         set(value) {
@@ -366,7 +376,7 @@ class AppModel(
     var landings by mutableIntStateOf(0)
         private set
 
-    val lang: Lang get() = Lang(language)
+    val lang: Lang get() = Lang(language, dateStyle)
     val palette: Palette get() = theme.palette
 
     init {
@@ -1045,6 +1055,7 @@ class AppModel(
         fun hourAt(millis: Long): Int =
             java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).hour
         const val LANGUAGE_KEY = "language"
+        const val DATE_STYLE_KEY = "dateStyle"
         const val DEVICE_KEY = "deviceId"
     }
 }
