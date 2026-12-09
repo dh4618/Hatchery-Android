@@ -14,6 +14,7 @@ import io.github.dh4618.hatchery.model.LocalStore
 import io.github.dh4618.hatchery.ui.HatcheryRoot
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.performClick
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -51,6 +52,12 @@ class Screenshots {
     @Test fun dayDark() = shoot("day-dark", Demo.Options(theme = "dark"))
     @Test fun dayChinese() = shoot("day-zh", Demo.Options(language = "zh-CN"))
     @Test fun form() = shoot("form", Demo.Options(form = "add"))
+    @Test fun formDeadline() = shoot("form-deadline", Demo.Options(form = "add")) {
+        // The deadline's date segment, chosen: the calendar opens right under it.
+        compose.onNodeWithText("Pick a date").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Deadline".uppercase()).performScrollTo()
+    }
     @Test fun missions() = shoot("missions", Demo.Options(tab = "missions"))
     @Test fun missionsChinese() = shoot("missions-zh", Demo.Options(tab = "missions", language = "zh-CN"))
     @Test fun mission() = shoot("mission", Demo.Options(mission = "m-hall"))

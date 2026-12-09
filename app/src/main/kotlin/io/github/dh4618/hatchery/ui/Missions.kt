@@ -306,14 +306,15 @@ fun PlanSheet(item: Waiting) {
                 PlanOption(lang.t("plan.today"), lang.shortDate(today), on = true, late = item.deadline?.let { today > it } ?: false) { plan(today) }
                 PlanOption(lang.t("plan.tomorrow"), lang.shortDate(tomorrow), late = item.deadline?.let { tomorrow > it } ?: false) { plan(tomorrow) }
                 PlanOption(lang.t("plan.nextWeek"), lang.shortDate(nextWeek), late = item.deadline?.let { nextWeek > it } ?: false) { plan(nextWeek) }
-                PlanOption(lang.t("plan.pick"), if (item.deadline != null) lang.t("plan.lateHint") else "›") { picking = true }
+                PlanOption(lang.t("plan.pick"), if (item.deadline != null) lang.t("plan.lateHint") else "›") { picking = !picking }
+                // The calendar opens right here, as in a form; the day tapped is the plan.
+                if (picking) InlineCalendar(null, today, Modifier.padding(vertical = 8.dp)) { plan(it) }
                 if (item.storedOn != null) {
                     PlanOption(lang.t("plan.noDay"), lang.t("plan.keepIn", mapOf("name" to listName))) { model.unplan(item.id); close() }
                 }
             }
         }
     }
-    if (picking) DayPicker(Dates.addDays(today, 2), { picking = false }) { plan(maxOf(it, today)) }
 }
 
 @Composable
@@ -667,7 +668,6 @@ fun MissionFormScreen(draft: MissionDraft) {
     val name = rememberTextFieldState(draft.name)
     var parentId by remember { mutableStateOf(draft.parentId) }
     var deadline by remember { mutableStateOf(draft.deadline) }
-    var picking by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val close = { model.editingMission = null }
     SheetScreen(
@@ -697,14 +697,12 @@ fun MissionFormScreen(draft: MissionDraft) {
                 }
             }
             Field(lang.t("mission.deadlineLabel")) {
-                Segmented(
-                    listOf(false to lang.t("mission.none"), true to lang.t("task.setDeadline")),
-                    deadline != null, { deadline = if (it) deadline ?: Dates.addDays(world.today, 14) else null },
+                DateSegments(
+                    deadline ?: "", { deadline = it.ifEmpty { null } }, lang.t("task.setDeadline"),
+                    { Dates.addDays(world.today, 14) }, noneLabel = lang.t("mission.none"),
                 )
-                deadline?.let { PickerButton(lang.shortDate(it), { picking = true }, Modifier.padding(top = 4.dp)) }
             }
         }
     }
-    if (picking) DayPicker(deadline ?: world.today, { picking = false }) { deadline = it }
     LaunchedEffect(Unit) { if (draft.missionId == null) runCatching { focus.requestFocus() } }
 }

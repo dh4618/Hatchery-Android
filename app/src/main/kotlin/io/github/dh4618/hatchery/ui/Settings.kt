@@ -432,6 +432,31 @@ private fun PreferencesPage() {
             SwitchRow(lang.t("prefs.petsSleep"), lang.t("prefs.petsSleepHint"), model.petsSleep) { model.petsSleep = it }
             SwitchRow(lang.t("prefs.planDay"), lang.t("prefs.planDayHint"), model.planDay) { model.planDay = it }
         }
+        Text(lang.t("prefs.dateFormat").uppercase(), Modifier.padding(top = 14.dp), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
+        DateStylePicker()
+    }
+}
+
+/** How dates are written: each style shown on today's date, the chosen one ticked. */
+@Composable
+private fun DateStylePicker() {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.bgColor)) {
+        DateStyle.entries.forEachIndexed { i, style ->
+            val on = model.dateStyle == style
+            Row(
+                Modifier.fillMaxWidth().then(if (i < DateStyle.entries.size - 1) Modifier.hairline(p) else Modifier)
+                    .clickable(role = Role.RadioButton) { model.dateStyle = style }.padding(horizontal = 14.dp, vertical = 13.dp)
+                    .semantics { selected = on },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(Lang(lang.language, style).fullDate(world.today), Modifier.weight(1f), style = p.ui(15))
+                if (on) Icon(Icons.Filled.Check, null, tint = p.accentColor, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
 

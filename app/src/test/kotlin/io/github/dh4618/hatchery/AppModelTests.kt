@@ -288,4 +288,23 @@ class AppModelTests {
         }
         assertTrue(seen.size > 1, "coming back moves them")
     }
+
+    @Test
+    fun theDateFormatIsChosenOnceAndUsedEverywhere() {
+        val m = model()
+        assertEquals(io.github.dh4618.hatchery.ui.DateStyle.NAMED, m.dateStyle, "31 Jan 2027 to start with")
+        assertEquals("31 Jan 2027", m.lang.fullDate("2027-01-31"))
+        assertEquals("31 Jan", m.lang.shortDate("2027-01-31"))
+        m.dateStyle = io.github.dh4618.hatchery.ui.DateStyle.DAY_FIRST
+        assertEquals("31/01/2027", m.lang.fullDate("2027-01-31"))
+        assertEquals("31/01", m.lang.shortDate("2027-01-31"))
+        assertEquals(io.github.dh4618.hatchery.ui.DateStyle.DAY_FIRST, model().dateStyle, "remembered")
+        m.dateStyle = io.github.dh4618.hatchery.ui.DateStyle.MONTH_FIRST
+        assertEquals("01/31/2027", m.lang.fullDate("2027-01-31"))
+        m.dateStyle = io.github.dh4618.hatchery.ui.DateStyle.YEAR_FIRST
+        assertEquals("2027-01-31", m.lang.fullDate("2027-01-31"))
+        val zh = io.github.dh4618.hatchery.ui.Lang(io.github.dh4618.hatchery.ui.Language.ZH_CN)
+        assertEquals("2027年1月31日", zh.fullDate("2027-01-31"))
+        assertEquals("1月31日", zh.shortDate("2027-01-31"))
+    }
 }
