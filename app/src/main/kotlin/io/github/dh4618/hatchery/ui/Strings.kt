@@ -439,6 +439,7 @@ object Strings {
         "mission.dueSoonToday" to "{n} due today",
         "mission.dueSoonTomorrow" to "{n} due tomorrow",
         "task.afterMission" to "After {name}'s deadline, {date}. The earlier one counts.",
+        "plan.move" to "Move to another day",
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -850,5 +851,6 @@ object Strings {
         "mission.dueSoonToday" to "{n} 项今天到期",
         "mission.dueSoonTomorrow" to "{n} 项明天到期",
         "task.afterMission" to "晚于「{name}」的截止日期（{date}），以较早的为准。",
+        "plan.move" to "改到其他日期",
     )
 }

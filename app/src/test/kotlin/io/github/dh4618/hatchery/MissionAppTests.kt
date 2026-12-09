@@ -109,4 +109,41 @@ class MissionAppTests {
         m.noteLater()
         assertEquals(today, model().noteLaterDay, "remembered")
     }
+
+    @Test
+    fun aTaskMovedToAnotherDayStaysAnOrdinaryTask() {
+        val m = model()
+        assertTrue(m.save(TaskForm.adding(date = today, today = today).copy(name = "Call the bank")))
+        val task = world(m).log.tasksOn(today).single()
+        val friday = Dates.addDays(today, 2)
+        m.plan(io.github.dh4618.hatchery.core.Waiting(task.id, task.name, storedOn = today), friday)
+        assertTrue(world(m).log.tasksOn(today).isEmpty())
+        val moved = world(m).log.tasksOn(friday).single()
+        assertEquals("Call the bank", moved.name)
+        assertNull(moved.addedOn, "not a list task: missing it later doesn't send it to Someday")
+    }
+
+    @Test
+    fun theFirstDeadlineAsksForNotificationsOnce() {
+        val m = model()
+        m.askForDeadlineReminders(permitted = false)
+        assertTrue(m.askingNotifications)
+        m.answeredNotifications(false)
+        assertFalse(m.askingNotifications)
+        m.askForDeadlineReminders(permitted = false)
+        assertFalse(m.askingNotifications, "asked once")
+        val again = model()
+        again.askForDeadlineReminders(permitted = false)
+        assertFalse(again.askingNotifications, "remembered")
+    }
+
+    @Test
+    fun noAskWhenTheAppMayAlreadyNotifyOrRemindersAreOff() {
+        val m = model()
+        m.askForDeadlineReminders(permitted = true)
+        assertFalse(m.askingNotifications)
+        m.setDeadlineReminder(false, permitted = false)
+        m.askForDeadlineReminders(permitted = false)
+        assertFalse(m.askingNotifications)
+    }
 }
