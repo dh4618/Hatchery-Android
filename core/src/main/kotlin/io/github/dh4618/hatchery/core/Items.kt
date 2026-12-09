@@ -151,6 +151,22 @@ object Placement {
         return Span(maxOf(wall, fromNest), 1 - wall)
     }
 
+    /** Who stands where on one visit to the room. Visit 0 is the even layout in id order; any
+     *  other shuffles the order and moves each pet up to a quarter of the spacing off its even
+     *  place, so every look into the room finds them moved, and no two ever meet. */
+    fun scattered(ids: List<String>, area: Span, visit: UInt): List<Pair<String, Double>> {
+        val sorted = ids.sorted()
+        if (visit == 0u) return sorted.zip(spreadOut(sorted.size, area))
+        fun seed(id: String) = Seeds.fromId("$id#$visit")
+        val order = sorted.sortedWith(compareBy<String> { seed(it) }.thenBy { it })
+        val xs = spreadOut(order.size, area)
+        val gap = if (xs.size > 1) xs[1] - xs[0] else area.hi - area.lo
+        return order.mapIndexed { i, id ->
+            val r = (Seeds.at(seed(id), 1) % 1001u).toDouble() / 1000 - 0.5
+            id to (xs[i] + r * gap / 2).coerceIn(area.lo, area.hi)
+        }
+    }
+
     /** Where `count` pets stand in [lo, hi], ascending: as far apart as it allows. With
      *  a spot taken at `fixed`, every split of the others between its two sides is tried,
      *  and the one whose closest pair is furthest apart wins. */

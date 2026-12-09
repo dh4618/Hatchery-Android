@@ -270,4 +270,22 @@ class AppModelTests {
         assertEquals(Quest.MAX + Quest.BONUS_STARS, world(model()).balance)
     }
 
+
+    @Test
+    fun eachVisitToThePetTabFindsThePetsSomewhereNew() {
+        val m = model()
+        assertEquals(0u, m.roomVisit, "even layout until the room is looked into")
+        m.tab = io.github.dh4618.hatchery.model.AppTab.PET
+        val first = m.roomVisit
+        assertTrue(first != 0u)
+        m.tab = io.github.dh4618.hatchery.model.AppTab.PET
+        assertEquals(first, m.roomVisit, "staying on the tab moves nobody")
+        val seen = HashSet<UInt>()
+        repeat(5) {
+            m.tab = io.github.dh4618.hatchery.model.AppTab.DAY
+            m.tab = io.github.dh4618.hatchery.model.AppTab.PET
+            seen += m.roomVisit
+        }
+        assertTrue(seen.size > 1, "coming back moves them")
+    }
 }

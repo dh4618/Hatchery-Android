@@ -157,7 +157,18 @@ class AppModel(
 
     var today: DateKey by mutableStateOf(Dates.keyAt(clock() / 1000.0))
         private set
-    var tab by mutableStateOf(AppTab.DAY)
+    private var tabChoice by mutableStateOf(AppTab.DAY)
+    var tab: AppTab
+        get() = tabChoice
+        set(value) {
+            // Each look into the room finds the pets somewhere new, as if they moved about while
+            // you were away (Placement.scattered). The demo keeps them still, for its screenshots.
+            if (value == AppTab.PET && tabChoice != AppTab.PET && !isDemo) roomVisit = Random.nextInt().toUInt().coerceAtLeast(1u)
+            tabChoice = value
+        }
+    /** Which visit to the room this is: 0 is the even layout. */
+    var roomVisit by mutableStateOf(0u)
+        private set
     var selectedDate: DateKey by mutableStateOf(today)
     var goalFilter: GoalFilter? by mutableStateOf(null)
     var showCalendar by mutableStateOf(false)

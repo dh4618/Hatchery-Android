@@ -99,12 +99,16 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
     val spots = Placement.clutchSpots(nest, clutch.size)
     val walkers = residents.filter { it.stage != Stage.EGG }
     // Every hatched pet has the run of the floor, the carpet included: none is tied to a piece
-    // of furniture, and choosing one moves nobody.
-    val walking = walkers.map { it.id }.sorted()
+    // of furniture, and choosing one moves nobody. Where each stands changes with every visit to
+    // the tab, as if they moved about while nobody was looking.
     val roomW = widthPx.toDouble() / sPx
-    val xs = Placement.spreadOut(walking.size, Placement.playArea(nest?.at, nest?.pieces?.firstOrNull()?.w ?: 0, roomW))
-    val lanes = Placement.lanes(xs)
-    val floorSpots = walking.indices.associate { walking[it] to (xs[it] to if (lanes[it] == Placement.Lane.BACK) Room.BACK_LANE else Room.FRONT_LANE) }
+    val placed = Placement.scattered(
+        walkers.map { it.id }, Placement.playArea(nest?.at, nest?.pieces?.firstOrNull()?.w ?: 0, roomW), model.roomVisit,
+    )
+    val lanes = Placement.lanes(placed.map { it.second })
+    val floorSpots = placed.indices.associate { i ->
+        placed[i].first to (placed[i].second to if (lanes[i] == Placement.Lane.BACK) Room.BACK_LANE else Room.FRONT_LANE)
+    }
     val items = (Catalogue.slots.mapNotNull { furnishing.slots[it] } + furnishing.accessories).mapNotNull { Catalogue.item(it) }
     val pieces = items.flatMap { item -> item.pieces.map { item to it } }
         .filter { !it.second.overNested || clutch.isNotEmpty() }
