@@ -32,6 +32,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import io.github.dh4618.hatchery.core.FloorShadow
+import io.github.dh4618.hatchery.core.Shadows
 import io.github.dh4618.hatchery.core.Catalogue
 import io.github.dh4618.hatchery.core.ClutchSpot
 import io.github.dh4618.hatchery.core.Item
@@ -110,6 +116,7 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
         placed[i].first to (placed[i].second to if (lanes[i] == Placement.Lane.BACK) Room.BACK_LANE else Room.FRONT_LANE)
     }
     val items = (Catalogue.slots.mapNotNull { furnishing.slots[it] } + furnishing.accessories).mapNotNull { Catalogue.item(it) }
+    val shade = Color.Black.copy(alpha = if (p.isDark) 0.38f else 0.2f)
     val pieces = items.flatMap { item -> item.pieces.map { item to it } }
         .filter { !it.second.overNested || clutch.isNotEmpty() }
         .sortedBy { it.second.layer }
@@ -119,6 +126,12 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
         for ((item, piece) in pieces) {
             val x = ((item.at ?: 0.5) * widthPx - piece.w * sPx / 2.0).roundToInt()
             ArtImage(piece.art, piece.w, piece.h, s, Modifier.zIndex(piece.layer.toFloat()).offset { IntOffset(x, piece.y * sPx) })
+        }
+        // Shadows on the floor (Shadows in core): under every piece that stands on it, over the
+        // rug, under everything else.
+        for (item in items) {
+            val (shadow, feet) = Shadows.item(item) ?: continue
+            FloorOval(((item.at ?: 0.5) * widthPx).roundToInt(), feet * sPx, shadow, sPx, shade)
         }
         // Siblings of the furniture, so one table of depths orders the lot: an egg goes under
         // the nest's near rim, and every pet stands in front of the furniture.
@@ -132,6 +145,14 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
             val (wx, wy) = if (walks) wander(who.seed, sPx, now) else 0 to 0
             val x = (place.centre * widthPx).roundToInt() - half + place.dx * sPx + wx
             val y = place.top * sPx + wy
+            // Its shadow follows its walk but not its bob, so it stays on the floor; an egg sits
+            // in the nest's.
+            if (who.stage != Stage.EGG) {
+                val sprite = Sprites.sprite(who.species, who.stage)
+                val box = Sprites.contentBox(sprite.rows, sprite.w, sprite.h)
+                val shadow = Shadows.pet(box.w, who.species in Sprites.floating)
+                FloorOval(x + (box.x * 2 + box.w) * sPx / 2, y + (box.y + box.h + shadow.drop) * sPx, shadow, sPx, shade)
+            }
             ResidentView(
                 who, s, now, petted?.takeIf { it.first == who.id }?.second, asleep,
                 Modifier.zIndex(place.depth).offset { IntOffset(x, y) },
@@ -211,5 +232,18 @@ private fun Wallpaper(name: String, widthPx: Int, sPx: Int, s: Dp) {
     val tile = Room.TILE_WIDTH * sPx
     Row {
         repeat(ceil(widthPx.toDouble() / tile).toInt()) { ArtImage(name, Room.TILE_WIDTH, Room.BASE_HEIGHT, s) }
+    }
+}
+
+/** A shadow on the floor: its rows in base pixels, the middle one at `y`, centred on `cx` (both
+ *  in screen pixels). Over the rug and under everything that stands. */
+@Composable
+private fun FloorOval(cx: Int, y: Int, shadow: FloorShadow, sPx: Int, shade: Color) {
+    val color = shade.copy(alpha = shade.alpha * shadow.strength.toFloat())
+    val rows = shadow.rows
+    Canvas(Modifier.zIndex(Layer.FLOOR + 0.5f).offset { IntOffset(cx - shadow.width * sPx / 2, y - sPx) }.size(1.dp)) {
+        rows.forEachIndexed { i, w ->
+            drawRect(color, topLeft = Offset((shadow.width - w) / 2f * sPx, i * sPx.toFloat()), size = Size(w * sPx.toFloat(), sPx.toFloat()))
+        }
     }
 }
