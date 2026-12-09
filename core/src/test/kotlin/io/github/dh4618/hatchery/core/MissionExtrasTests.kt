@@ -89,3 +89,27 @@ class MissionReminderTests {
         assertEquals(day(8), Reminders.nextSunday(day(1), 18))
     }
 }
+
+class MissionSoonestDueTests {
+    private val mission = Goal("m", "Move flat", kind = "project", deadline = day(20))
+
+    @Test fun countsTheTasksDueSoonestWithinAWeek() {
+        val undated = listOf(
+            UndatedTask("a", "Van", "m", deadline = day(4)),
+            UndatedTask("b", "Keys", "m", deadline = day(4)),
+            UndatedTask("c", "Boxes", "m", deadline = day(6)),
+        )
+        assertEquals(2 to day(4), Missions.soonestDue("m", log(emptyMap()), undated, listOf(mission)))
+    }
+
+    @Test fun nothingFarOffDoneOrOnlyTheMissionsOwnDeadline() {
+        assertNull(Missions.soonestDue("m", log(emptyMap()), listOf(UndatedTask("a", "x", "m", deadline = day(9))), listOf(mission)))
+        val ticked = mapOf(day(-1) to Day(oneOff = listOf(OneOffTask("t", "x", goalId = "m", deadline = day(2))), completed = mapOf("t" to true)))
+        assertNull(Missions.soonestDue("m", log(ticked), emptyList(), listOf(mission)))
+        assertNull(Missions.soonestDue("m", log(emptyMap()), listOf(UndatedTask("a", "x", "m")), listOf(mission.copy(deadline = day(3)))))
+    }
+
+    @Test fun anOverdueTaskCountsToo() {
+        assertEquals(1 to day(-2), Missions.soonestDue("m", log(emptyMap()), listOf(UndatedTask("a", "x", "m", deadline = day(-2))), listOf(mission)))
+    }
+}

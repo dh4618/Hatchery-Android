@@ -37,6 +37,22 @@ fun Missions.chestsWaiting(goals: List<Goal>, log: TaskLog, undated: List<Undate
     }
 }
 
+/** The badge on a mission's card for its tasks' own deadlines: how many fall due on the
+ *  soonest one, if that is within MARK_DAYS (or passed) and before the mission's own deadline,
+ *  which the card already shows. Null otherwise. */
+fun Missions.soonestDue(missionId: String, log: TaskLog, undated: List<UndatedTask>, goals: List<Goal>): Pair<Int, DateKey>? {
+    val own = goals.firstOrNull { it.id == missionId }?.deadline
+    val dues = ArrayList<DateKey>()
+    for (date in log.dates) for (t in log.days.getValue(date).oneOff) {
+        if (t.goalId != missionId || log.doneOn[t.id] != null) continue
+        deadline(t.deadline, t.goalId, goals)?.let { dues += it }
+    }
+    for (u in undated) if (u.goalId == missionId) deadline(u.deadline, u.goalId, goals)?.let { dues += it }
+    val soonest = dues.minOrNull() ?: return null
+    if (days(log.today, soonest) > MARK_DAYS || (own != null && soonest >= own)) return null
+    return dues.count { it == soonest } to soonest
+}
+
 /** Collects a mission's chest: null if it was collected already. */
 fun Game.claimingMissionChest(chest: MissionChest): Game? {
     if (chest.missionId in missionChests || chest.stars <= 0) return null

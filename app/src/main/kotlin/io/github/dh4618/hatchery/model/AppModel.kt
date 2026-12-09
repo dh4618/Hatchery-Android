@@ -38,6 +38,7 @@ import io.github.dh4618.hatchery.core.Quest
 import io.github.dh4618.hatchery.core.acceptingGift
 import io.github.dh4618.hatchery.core.Change
 import io.github.dh4618.hatchery.core.Missions
+import io.github.dh4618.hatchery.core.isMission
 import io.github.dh4618.hatchery.core.MissionChest
 import io.github.dh4618.hatchery.core.claimingMissionChest
 import io.github.dh4618.hatchery.core.UndatedTask
@@ -536,7 +537,28 @@ class AppModel(
             }
             saved = true
         }
+        if (saved && form.deadline.isNotEmpty()) askForDeadlineReminders()
         return saved
+    }
+
+    /** The phone's leave to post deadline reminders, which are on to start with: asked the first
+     *  time a deadline is set, once, since Android asks only while the app is open and Hatchery
+     *  otherwise asks only from the Notifications page. The question itself is put from the app's
+     *  root (AppShell), so it survives the form closing. */
+    var askingNotifications by mutableStateOf(false)
+
+    internal fun askForDeadlineReminders(permitted: Boolean = StreakAlarm.permitted(context)) {
+        if (!deadlineReminder || permitted || !StreakAlarm.needsAsking || keepChoices || isDemo) return
+        if (prefs.getBoolean(ASKED_DEADLINES_KEY, false)) return
+        prefs.edit { putBoolean(ASKED_DEADLINES_KEY, true) }
+        askingNotifications = true
+    }
+
+    /** What the phone said. Refused, deadline reminders stay on but can't be posted, and the
+     *  Notifications page says where to change that. */
+    fun answeredNotifications(granted: Boolean) {
+        askingNotifications = false
+        if (granted) scheduleReminders()
     }
 
     // ---- tasks ----
@@ -629,7 +651,10 @@ class AppModel(
         } else {
             val stored = item.storedOn ?: return@perform
             val task = w.log.day(stored).oneOff.firstOrNull { it.id == item.id } ?: return@perform
-            store.apply { Ledger.saveTask(it, task.copy(addedOn = task.addedOn ?: stored), date) }
+            // A mission's task keeps how long it has waited; any other task moved to another day
+            // stays an ordinary task on that day.
+            val keep = if (w.goal(task.goalId)?.isMission == true) task.addedOn ?: stored else task.addedOn
+            store.apply { Ledger.saveTask(it, task.copy(addedOn = keep), date) }
         }
     }
 
@@ -678,6 +703,7 @@ class AppModel(
         } else {
             perform { store.apply { Ledger.saveGoal(it, Goal(newId(), name, "project", parentId = draft.parentId, deadline = draft.deadline)) } }
         }
+        if (draft.deadline != null) askForDeadlineReminders()
         return true
     }
 
@@ -1002,6 +1028,7 @@ class AppModel(
         const val NOTE_LATER_KEY = "noteLater"
         const val DEADLINE_REMINDER_KEY = "notify.deadlines"
         const val SUNDAY_NUDGE_KEY = "notify.sunday"
+        const val ASKED_DEADLINES_KEY = "notify.askedDeadlines"
 
         /** The hour of a moment, by the phone's clock and time zone. */
         fun hourAt(millis: Long): Int =

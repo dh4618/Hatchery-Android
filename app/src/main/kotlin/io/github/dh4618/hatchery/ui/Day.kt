@@ -79,6 +79,7 @@ import io.github.dh4618.hatchery.core.DayView
 import io.github.dh4618.hatchery.core.GoalFilter
 import io.github.dh4618.hatchery.core.Goals
 import io.github.dh4618.hatchery.core.Missions
+import io.github.dh4618.hatchery.core.Waiting
 import io.github.dh4618.hatchery.core.Sprites
 import io.github.dh4618.hatchery.core.Streak
 import io.github.dh4618.hatchery.core.TaskInstance
@@ -388,7 +389,15 @@ fun TaskRow(task: TaskInstance, date: DateKey, hideGoal: Boolean = false) {
                     MenuItem(lang.t("task.skipToday")) { menu = false; model.skip(task.id, date) }
                     MenuItem(lang.t("task.stopRepeating"), danger = true) { menu = false; model.stopRepeating(task.id, date) }
                 } else {
-                    if (!done) MenuItem(lang.t("plan.noDay")) { menu = false; model.unplan(task.id) }
+                    // The plan sheet: another day, or no day at all. A carried task is stored on
+                    // the day it was first put.
+                    if (!done) MenuItem(lang.t("plan.move")) {
+                        menu = false
+                        model.planning = Waiting(
+                            task.id, task.name, task.goalId, world.goal(task.goalId)?.takeIf { it.isMission }?.id,
+                            world.deadline(task.deadline, task.goalId), task.addedOn, null, task.carriedFrom ?: date,
+                        )
+                    }
                     MenuItem(lang.t("common.delete"), danger = true) { menu = false; model.deleteTask(task.id) }
                 }
             }

@@ -108,6 +108,14 @@ fun AppShell() {
     model.editingMission?.let { draft -> key(draft.id) { MissionFormScreen(draft) } }
     model.taskDraft?.let { draft -> key(draft.id) { TaskFormScreen(draft) } }
     model.confirm?.let { ConfirmDialog(it) }
+    // The phone's leave for deadline reminders, asked here rather than from the form, which has
+    // closed by the time the answer comes.
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> model.answeredNotifications(granted) }
+    LaunchedEffect(model.askingNotifications) {
+        if (model.askingNotifications) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
 }
 
 @Composable

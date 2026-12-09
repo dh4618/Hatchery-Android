@@ -434,6 +434,12 @@ object Strings {
         "planDay.title" to "Plan today",
         "prefs.planDay" to "Plan my day",
         "prefs.planDayHint" to "In the morning, offer tasks that were missed, are due soon or have waited long.",
+        "mission.dueSoonIn" to "{n} due in {d} days",
+        "mission.dueSoonOverdue" to "{n} overdue",
+        "mission.dueSoonToday" to "{n} due today",
+        "mission.dueSoonTomorrow" to "{n} due tomorrow",
+        "task.afterMission" to "After {name}'s deadline, {date}. The earlier one counts.",
+        "plan.move" to "Move to another day",
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -840,5 +846,11 @@ object Strings {
         "planDay.title" to "规划今天",
         "prefs.planDay" to "规划我的一天",
         "prefs.planDayHint" to "早上提醒你那些错过的、快到期的或等了很久的任务。",
+        "mission.dueSoonIn" to "{n} 项 {d} 天后到期",
+        "mission.dueSoonOverdue" to "{n} 项已逾期",
+        "mission.dueSoonToday" to "{n} 项今天到期",
+        "mission.dueSoonTomorrow" to "{n} 项明天到期",
+        "task.afterMission" to "晚于「{name}」的截止日期（{date}），以较早的为准。",
+        "plan.move" to "改到其他日期",
     )
 }
