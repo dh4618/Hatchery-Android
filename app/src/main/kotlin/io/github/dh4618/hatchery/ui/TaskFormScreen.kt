@@ -23,6 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -186,72 +188,94 @@ private fun DatesField(form: TaskForm, change: (TaskForm) -> Unit) {
     val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    var picking by remember { mutableStateOf<String?>(null) }
     Field(lang.t("task.activeDates")) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(lang.t("task.starts"), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
-                PickerButton(lang.fullDate(form.startDate.ifEmpty { world.today }), { picking = "start" })
+                DateSegments(form.startDate.ifEmpty { world.today }, { change(form.copy(startDate = it)) }, lang.t("task.setDeadline"), { world.today })
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(lang.t("task.ends"), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
-                if (form.endDate.isEmpty()) {
-                    QuietButton(lang.t("task.noEnd"), { change(form.copy(endDate = form.startDate.ifEmpty { world.today })) })
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PickerButton(lang.fullDate(form.endDate), { picking = "end" })
-                        IconAction(Icons.Outlined.Close, lang.t("task.noEnd"), { change(form.copy(endDate = "")) }, size = 16.dp)
-                    }
-                }
+                DateSegments(
+                    form.endDate, { change(form.copy(endDate = it)) }, lang.t("task.setDeadline"),
+                    { form.startDate.ifEmpty { world.today } }, noneLabel = lang.t("task.noEnd"),
+                )
             }
         }
         Hint(lang.t("task.datesHint"), Modifier.padding(top = 4.dp))
     }
-    when (picking) {
-        "start" -> DayPicker(form.startDate.ifEmpty { world.today }, { picking = null }) { change(form.copy(startDate = it)) }
-        "end" -> DayPicker(form.endDate.ifEmpty { world.today }, { picking = null }) { change(form.copy(endDate = it)) }
-    }
 }
 
-/** A date key on Material's date picker, which counts in UTC midnights. */
+/** The calendar's colours, from the palette. */
 @Composable
-fun DayPicker(initial: DateKey, onDismiss: () -> Unit, onPick: (DateKey) -> Unit) {
+private fun calendarColours(): DatePickerColors {
     val p = LocalPalette.current
-    val lang = LocalLang.current
-    val state = rememberDatePickerState(initialSelectedDateMillis = Dates.dayNumber(initial) * 86_400_000L)
-    val colours = DatePickerDefaults.colors(
-        containerColor = p.surfaceColor, selectedDayContainerColor = p.accentColor, selectedDayContentColor = p.onAccentColor,
+    return DatePickerDefaults.colors(
+        containerColor = p.bgColor, selectedDayContainerColor = p.accentColor, selectedDayContentColor = p.onAccentColor,
         todayDateBorderColor = p.accentColor, todayContentColor = p.accentColor, dayContentColor = p.inkColor,
         titleContentColor = p.mutedColor, headlineContentColor = p.inkColor, weekdayContentColor = p.mutedColor,
         navigationContentColor = p.inkColor, yearContentColor = p.inkColor, selectedYearContainerColor = p.accentColor,
         selectedYearContentColor = p.onAccentColor, currentYearContentColor = p.accentColor, subheadContentColor = p.mutedColor,
+        disabledDayContentColor = p.mutedColor.copy(alpha = 0.4f),
     )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        colors = colours,
-        confirmButton = {
-            TextButton(onClick = {
-                state.selectedDateMillis?.let { onPick(Dates.key(Math.floorDiv(it, 86_400_000L).toInt())) }
-                onDismiss()
-            }) { Text(lang.t("common.done"), style = p.ui(14, FontWeight.SemiBold).copy(color = p.accentColor)) }
+}
+
+/** The calendar under a date field: open while choosing, folded away once a day is picked.
+ *  Material's picker counts in UTC midnights. With no `date`, nothing is chosen yet and any day
+ *  tapped is the pick. */
+@Composable
+fun InlineCalendar(date: DateKey?, from: DateKey? = null, modifier: Modifier = Modifier, onPick: (DateKey) -> Unit) {
+    val p = LocalPalette.current
+    val start = date?.let { Dates.dayNumber(it) * 86_400_000L }
+    val first = from?.let { Dates.dayNumber(it) * 86_400_000L }
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = start,
+        initialDisplayedMonthMillis = start ?: first,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean = first == null || utcTimeMillis >= first
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(lang.t("common.cancel"), style = p.ui(14).copy(color = p.mutedColor)) }
-        },
-    ) {
-        // The chosen date written as the app writes dates (Preferences → Date format), not in
-        // the phone's own format.
-        DatePicker(
-            state, colors = colours, showModeToggle = false,
-            headline = {
-                val picked = state.selectedDateMillis?.let { Dates.key(Math.floorDiv(it, 86_400_000L).toInt()) }
-                Text(
-                    picked?.let { lang.fullDate(it) } ?: "",
-                    Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
-                    style = p.display(26),
-                )
-            },
-        )
+    )
+    LaunchedEffect(state.selectedDateMillis) {
+        val picked = state.selectedDateMillis ?: return@LaunchedEffect
+        if (picked != start) onPick(Dates.key(Math.floorDiv(picked, 86_400_000L).toInt()))
+    }
+    val shape = RoundedCornerShape(16.dp)
+    DatePicker(
+        state, modifier.fillMaxWidth().clip(shape).background(p.bgColor).border(1.dp, p.lineColor, shape),
+        title = null, headline = null, showModeToggle = false, colors = calendarColours(),
+    )
+}
+
+/** Picking a date in a form: a choice of segments, the last of which is the date. Choosing it
+ *  opens a calendar right under the segments and the segment then shows the date, written as
+ *  the app writes dates (Preferences → Date format); picking a day folds the calendar away, and
+ *  tapping the date again opens or closes it. With no `noneLabel` a date is always set, and the
+ *  one segment simply opens and closes the calendar. `date` is "" for none. */
+@Composable
+fun DateSegments(
+    date: DateKey,
+    onChange: (DateKey) -> Unit,
+    pickLabel: String,
+    fallback: () -> DateKey,
+    noneLabel: String? = null,
+    from: DateKey? = null,
+) {
+    val lang = LocalLang.current
+    var open by remember { mutableStateOf(false) }
+    val dateLabel = if (date.isEmpty()) pickLabel else lang.fullDate(date)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (noneLabel != null) {
+            Segmented(listOf(false to noneLabel, true to dateLabel), date.isNotEmpty(), { on ->
+                when {
+                    !on -> { onChange(""); open = false }
+                    date.isEmpty() -> { onChange(fallback()); open = true }
+                    else -> open = !open
+                }
+            })
+        } else {
+            Segmented(listOf(true to dateLabel), true, { open = !open })
+        }
+        if (open && date.isNotEmpty()) InlineCalendar(date, from) { onChange(it); open = false }
     }
 }
 
@@ -302,22 +326,25 @@ private fun TimeField(form: TaskForm, change: (TaskForm) -> Unit) {
 private fun WhenField(form: TaskForm, change: (TaskForm) -> Unit) {
     val world = LocalWorld.current
     val lang = LocalLang.current
+    // Another day opens a calendar under the choice, and the choice then shows the day (as
+    // DateSegments does).
     var picking by remember { mutableStateOf(false) }
+    val other = !form.noDay && form.date != world.today
     Field(lang.t("task.when")) {
         Segmented(
-            listOf(0 to lang.t("task.whenToday"), 1 to lang.t("task.whenPick"), 2 to lang.t("task.whenNoDay")),
+            listOf(0 to lang.t("task.whenToday"), 1 to (if (other) lang.fullDate(form.date) else lang.t("task.whenPick")), 2 to lang.t("task.whenNoDay")),
             if (form.noDay) 2 else if (form.date == world.today) 0 else 1,
             { choice ->
                 val noDay = choice == 2
                 var date = form.date
                 if (choice == 0) date = world.today
                 if (choice == 1 && date == world.today) date = Dates.addDays(world.today, 1)
+                picking = choice == 1 && (if (other) !picking else true)
                 change(form.copy(noDay = noDay, date = date, carryOver = if (noDay) false else form.carryOver))
             },
         )
-        if (!form.noDay && form.date != world.today) PickerButton(lang.fullDate(form.date), { picking = true }, Modifier.padding(top = 4.dp))
+        if (picking && other) InlineCalendar(form.date, world.today, Modifier.padding(top = 4.dp)) { change(form.copy(date = it)); picking = false }
     }
-    if (picking) DayPicker(form.date, { picking = false }) { change(form.copy(date = it)) }
 }
 
 /** The mission a one-off is part of, if any. Picking one takes its category with it. */
@@ -350,14 +377,11 @@ private fun MissionField(form: TaskForm, change: (TaskForm) -> Unit) {
 private fun DeadlineField(form: TaskForm, change: (TaskForm) -> Unit) {
     val world = LocalWorld.current
     val lang = LocalLang.current
-    var picking by remember { mutableStateOf(false) }
     Field(lang.t("task.deadline")) {
-        Segmented(
-            listOf(false to lang.t("task.noDeadline"), true to lang.t("task.setDeadline")),
-            form.deadline.isNotEmpty(),
-            { on -> change(form.copy(deadline = if (on) form.deadline.ifEmpty { Dates.addDays(world.today, 7) } else "")) },
+        DateSegments(
+            form.deadline, { change(form.copy(deadline = it)) }, lang.t("task.setDeadline"),
+            { Dates.addDays(world.today, 7) }, noneLabel = lang.t("task.noDeadline"),
         )
-        if (form.deadline.isNotEmpty()) PickerButton(lang.fullDate(form.deadline), { picking = true }, Modifier.padding(top = 4.dp))
         // Later than its mission's: allowed, and the earlier one counts.
         val mission = world.goal(form.goalId)?.takeIf { it.isMission }
         val theirs = mission?.deadline
@@ -365,7 +389,6 @@ private fun DeadlineField(form: TaskForm, change: (TaskForm) -> Unit) {
             Hint(lang.t("task.afterMission", mapOf("name" to mission.name, "date" to lang.shortDate(theirs))), Modifier.padding(top = 4.dp))
         }
     }
-    if (picking) DayPicker(form.deadline.ifEmpty { world.today }, { picking = false }) { change(form.copy(deadline = it)) }
 }
 
 @Composable
