@@ -59,6 +59,8 @@ object Demo {
         val planDay: Boolean = false,
         /** A mission just achieved, its chest waiting. */
         val chest: Boolean = false,
+        /** A brand-new account: nothing seeded, as a first launch sees it. */
+        val fresh: Boolean = false,
     )
 
     fun isOn(intent: Intent?): Boolean = BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true
@@ -76,11 +78,12 @@ object Demo {
         plan = intent.getStringExtra("plan"),
         planDay = intent.getBooleanExtra("planDay", false),
         chest = intent.getBooleanExtra("chest", false),
+        fresh = intent.getBooleanExtra("fresh", false),
     )
 
     fun prepare(model: AppModel, options: Options) {
         model.isDemo = true
-        seed(model.local, model.today, model.deviceId, model.clock() / 1000.0)
+        if (!options.fresh) seed(model.local, model.today, model.deviceId, model.clock() / 1000.0)
         if (options.chest) seedChest(model.local, model.today, model.clock() / 1000.0)
         model.refresh()
         model.showOnly(ThemeId.of(options.theme), Language.of(options.language))

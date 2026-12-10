@@ -2,6 +2,11 @@
 
 package io.github.dh4618.hatchery.ui
 
+import io.github.dh4618.hatchery.core.starterEgg
+import androidx.compose.ui.semantics.Role
+import io.github.dh4618.hatchery.model.AppTab
+import io.github.dh4618.hatchery.core.Stage
+import io.github.dh4618.hatchery.core.Game
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -105,7 +110,8 @@ fun DayPage() {
     TabScaffold(cheer = view.isFinished) {
         Box(Modifier.weight(1f)) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
-                GoalPills(view)
+                // Filtering starts to mean something with two categories to choose between.
+                if (world.categories.count { !it.isAchieved } >= 2 || model.goalFilter != null) GoalPills(view)
                 Column(Modifier.padding(horizontal = 20.dp)) {
                     DateRow(date)
                     WeekStrip(date)
@@ -292,7 +298,18 @@ private fun DayBody(view: DayView, date: DateKey) {
     val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    if (view.tasks.isEmpty()) {
+    if (date == world.today && world.game.starterEgg != null) StarterCard(Modifier.padding(top = 14.dp))
+    if (view.tasks.isEmpty() && world.awaitingFirstTask) {
+        // A new hatchery: the egg it is about to get, faded, and what brings it.
+        Column(
+            Modifier.fillMaxWidth().padding(top = 56.dp, bottom = 60.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            PixelImage(Sprites.sprite(Game.STARTER, Stage.EGG), 76.dp, Modifier.padding(bottom = 14.dp).alpha(0.4f))
+            Text(lang.t("starter.empty"), style = p.ui(16, FontWeight.SemiBold).copy(textAlign = TextAlign.Center))
+        }
+    } else if (view.tasks.isEmpty()) {
         Column(
             Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 60.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -557,4 +574,31 @@ fun shiftMonth(first: DateKey, n: Int): DateKey {
     val p = Dates.parse(first)
     val index = p.year * 12 + (p.month - 1) + n
     return Dates.key(Math.floorDiv(index, 12), Math.floorMod(index, 12) + 1, 1)
+}
+
+/** The starter egg's signpost, on today while it waits: what earns the star to hatch it, then,
+ *  once there is one, the way to the Pet tab, where the hatch button is. Gone once it hatches. */
+@Composable
+private fun StarterCard(modifier: Modifier = Modifier) {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val egg = world.game.starterEgg ?: return
+    val ready = world.balance >= Game.FEED_COST
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier.fillMaxWidth().clip(shape).background(p.bgColor).border(1.dp, if (ready) p.accentColor else p.lineColor, shape)
+            .then(if (ready) Modifier.clickable(role = Role.Button) { model.select(egg.id); model.tab = AppTab.PET } else Modifier)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PixelImage(Sprites.sprite(Game.STARTER, Stage.EGG), 36.dp)
+        Column(Modifier.weight(1f)) {
+            Text(lang.t(if (ready) "starter.ready" else "starter.earn"), style = p.ui(14, FontWeight.SemiBold))
+            Text(lang.t(if (ready) "starter.readySub" else "starter.earnSub"), style = p.ui(12).copy(color = p.mutedColor))
+        }
+        if (ready) Icon(Icons.Outlined.ChevronRight, null, tint = p.accentColor, modifier = Modifier.size(20.dp))
+    }
 }

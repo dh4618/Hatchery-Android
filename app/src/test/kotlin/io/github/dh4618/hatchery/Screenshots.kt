@@ -3,6 +3,7 @@ package io.github.dh4618.hatchery
 import android.app.Application
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -37,10 +38,11 @@ class Screenshots {
     private val wednesday = LocalDate.of(2026, 11, 18).atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun shoot(name: String, options: Demo.Options, at: Long = wednesday, before: () -> Unit = {}) {
+    private fun shoot(name: String, options: Demo.Options, at: Long = wednesday, setup: (AppModel) -> Unit = {}, before: () -> Unit = {}) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val model = AppModel(app, LocalStore(null), accounts = null, clock = { at })
         Demo.prepare(model, options)
+        setup(model)
         compose.setContent { HatcheryRoot(model) }
         compose.waitForIdle()
         before()
@@ -53,7 +55,10 @@ class Screenshots {
     @Test fun dayChinese() = shoot("day-zh", Demo.Options(language = "zh-CN"))
     @Test fun form() = shoot("form", Demo.Options(form = "add"))
     @Test fun formDeadline() = shoot("form-deadline", Demo.Options(form = "add")) {
-        // The deadline's date segment, chosen: the calendar opens right under it.
+        // Advanced settings opened, and the deadline's date segment chosen: the calendar opens
+        // right under it.
+        compose.onNodeWithText("Advanced settings").performScrollTo().performClick()
+        compose.waitForIdle()
         compose.onNodeWithText("Pick a date").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Deadline".uppercase()).performScrollTo()
@@ -78,12 +83,36 @@ class Screenshots {
     @Test fun categoryForm() = shoot("category-form", Demo.Options(tab = "missions")) {
         compose.onNodeWithText("New category").performScrollTo().performClick()
     }
-    @Test fun formNewCategory() = shoot("form-new-category", Demo.Options(form = "add")) {
-        // The task form's "+ New" category: a name and Add, right under the categories.
-        compose.onNodeWithText("New").performScrollTo().performClick()
+    @Test fun formCategory() = shoot("form-category", Demo.Options(form = "add")) {
+        // The Category field opened: categories, their missions under them, and New category.
+        compose.onNodeWithTag("category-field").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Category".uppercase()).performScrollTo()
     }
+    @Test fun formAdvanced() = shoot("form-advanced", Demo.Options(form = "add")) {
+        compose.onNodeWithText("Advanced settings").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Advanced settings").performScrollTo()
+    }
+
+    // A first launch, step by step: the Day page asking for a task, the starter egg's gift,
+    // the signpost while it waits for a star, and an empty Plans tab.
+    private fun firstTask(model: AppModel) {
+        model.save(io.github.dh4618.hatchery.core.TaskForm.adding(date = model.today, today = model.today).copy(name = "Buy milk"))
+    }
+    @Test fun firstDay() = shoot("first-day", Demo.Options(fresh = true))
+    @Test fun firstGift() = shoot("first-gift", Demo.Options(fresh = true), setup = ::firstTask)
+    @Test fun firstEgg() = shoot("first-egg", Demo.Options(fresh = true), setup = { m ->
+        firstTask(m)
+        m.world().gift?.let { m.acceptGift(it.id) }
+    })
+    @Test fun firstReady() = shoot("first-ready", Demo.Options(fresh = true), setup = { m ->
+        firstTask(m)
+        m.world().gift?.let { m.acceptGift(it.id) }
+        m.world().log.tasksOn(m.today).firstOrNull()?.let { m.toggle(it.id, m.today) }
+        m.world().pending.forEach { m.collect(it, null) }
+    })
+    @Test fun firstPlans() = shoot("first-plans", Demo.Options(fresh = true, tab = "missions"))
     @Test fun preferences() = shoot("preferences", Demo.Options(goal = io.github.dh4618.hatchery.ui.PREFERENCES_ROUTE))
     @Test fun notifications() = shoot("notifications", Demo.Options(goal = io.github.dh4618.hatchery.ui.NOTIFICATIONS_ROUTE))
     @Test fun yourData() = shoot("your-data", Demo.Options(goal = io.github.dh4618.hatchery.ui.DATA_ROUTE))

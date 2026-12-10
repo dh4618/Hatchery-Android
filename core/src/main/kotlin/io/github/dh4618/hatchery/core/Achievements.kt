@@ -34,10 +34,11 @@ object Achievements {
     )
 
     /** What the achievements are judged on: the best streak ever, the most ticked tasks under
-     *  one achieved project goal, and the longest run of an every-day repeating task. */
-    data class Facts(val streak: Int, val project: Int, val daily: Int)
+     *  one achieved project goal, and the longest run of an every-day repeating task. `tasks`,
+     *  how many tasks there are of any kind, brings the starter egg (Game.STARTER). */
+    data class Facts(val streak: Int, val project: Int, val daily: Int, val tasks: Int = 0)
 
-    fun facts(days: Map<DateKey, Day>, recurring: List<RepeatingTask>, goals: List<Goal>, today: DateKey): Facts {
+    fun facts(days: Map<DateKey, Day>, recurring: List<RepeatingTask>, goals: List<Goal>, today: DateKey, undated: Int = 0): Facts {
         val streak = Streak.of(days, today).longest
 
         // Which goal each task belongs to: repeating tasks by their goalId, one-off tasks by
@@ -72,7 +73,8 @@ object Achievements {
                 date = Dates.addDays(date, 1)
             }
         }
-        return Facts(streak, project, daily)
+        val tasks = recurring.size + undated + days.values.sumOf { it.oneOff.size }
+        return Facts(streak, project, daily, tasks)
     }
 
     /** The achievements met, in order. */
@@ -92,13 +94,21 @@ object Achievements {
 }
 
 /** The eggs earned and not yet arrived: an achievement met, a pet drawn that comes from it, and
- *  its egg not yet given. In achievement order. */
+ *  its egg not yet given. In achievement order — after the starter egg: the first task's gift
+ *  to an account with no pets at all, so a hatchery started before it never gets one. */
 fun Game.giftsWaiting(facts: Achievements.Facts, from: Map<String, String> = Sprites.from): List<Achievements.Gift> {
     val given = gifts.toSet()
-    return Achievements.earned(facts).filter { it !in given }.mapNotNull { id ->
+    val starter = if (facts.tasks > 0 && Game.STARTER_GIFT !in given && eggs.isEmpty() && creatures.isEmpty()) {
+        listOf(Achievements.Gift(Game.STARTER_GIFT, Game.STARTER))
+    } else emptyList()
+    return starter + Achievements.earned(facts).filter { it !in given }.mapNotNull { id ->
         Sprites.speciesIds.firstOrNull { from[it] == id }?.let { Achievements.Gift(id, it) }
     }
 }
+
+/** The starter egg, while it waits to hatch: given, still an egg. */
+val Game.starterEgg: Entry?
+    get() = if (Game.STARTER_GIFT in gifts) eggs.firstOrNull { it.species == Game.STARTER } else null
 
 /** Taking an earned egg in: an opened egg of its pet, from scratch, and the achievement written
  *  down so it never pays again. Null when it isn't waiting — and when the shelf is full, which
@@ -106,7 +116,9 @@ fun Game.giftsWaiting(facts: Achievements.Facts, from: Map<String, String> = Spr
 fun Game.acceptingGift(id: String, eggId: String, facts: Achievements.Facts, from: Map<String, String> = Sprites.from): Game? {
     val gift = giftsWaiting(facts, from).firstOrNull { it.id == id } ?: return null
     if (eggs.size >= Game.MAX_EGGS) return null
-    return copy(eggs = eggs + Entry(eggId, gift.species, 0), gifts = gifts + id)
+    // The starter goes on show at once, so the Pet tab's hatch button is waiting for it.
+    return copy(eggs = eggs + Entry(eggId, gift.species, 0), gifts = gifts + id,
+        activeId = if (id == Game.STARTER_GIFT) eggId else activeId)
 }
 
 /** The pets not yet had — no egg of one, no creature — for the collection to show greyed out,

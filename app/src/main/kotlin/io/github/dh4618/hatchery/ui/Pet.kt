@@ -117,8 +117,8 @@ private fun FeedingCard() {
         return
     }
     val tier = Tier.of(species)
-    val stage = Game.stage(active.progress, tier)
-    val step = Game.nextStage(active.progress, tier)
+    val stage = Game.stage(active.progress, tier, active.species)
+    val step = Game.nextStage(active.progress, tier, active.species)
     val balance = world.balance
     val canFeed = step != null && balance >= Game.FEED_COST
     val now by rememberClock()
@@ -226,7 +226,7 @@ private fun CollectionGrid() {
                             // Rarity shows as soon as the egg is opened, before the name does.
                             row.tier?.let { TierBadge(it) }
                             // Fully grown, it has earned its name, and the card shows it.
-                            if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON)) {
+                            if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON, row.species)) {
                                 Text(world.creatureName(species, lang), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }

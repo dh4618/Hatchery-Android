@@ -119,9 +119,9 @@ data class Palette(
     /** The game's own type — stars, the quest, rewards, prices, pet names: the parts made of
      *  pixels, and nothing read all day. Pixelify Sans is bundled (res/font) and is
      *  Latin-only, so Chinese falls through to the system face glyph by glyph. The same in
-     *  every theme. */
+     *  every theme, with no ligatures: its "fi" would read as "A". */
     fun pixel(size: Int, weight: FontWeight = FontWeight.Normal): TextStyle =
-        TextStyle(fontFamily = PixelFace, fontWeight = weight, fontSize = size.sp, fontFeatureSettings = "tnum", color = inkColor)
+        TextStyle(fontFamily = PixelFace, fontWeight = weight, fontSize = size.sp, fontFeatureSettings = "tnum, liga 0", color = inkColor)
 
     /** Tracking for headings: a grotesque is set tight. */
     val displayTracking: TextUnit get() = if (serifDisplay) 0.em else (-0.02).em
