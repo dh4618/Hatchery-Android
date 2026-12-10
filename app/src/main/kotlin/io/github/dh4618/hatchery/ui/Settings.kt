@@ -76,7 +76,7 @@ import io.github.dh4618.hatchery.model.LocalWorld
 import io.github.dh4618.hatchery.sync.Accounts
 
 /** Settings, behind the header gear: the goals, then language, preferences, notifications,
- *  backup and the account. Opening a goal goes to that goal's page; back comes back. */
+ *  the account, and your data. Opening a goal goes to that goal's page; back comes back. */
 @Composable
 fun SettingsScreen() {
     val model = LocalModel.current
@@ -91,6 +91,7 @@ fun SettingsScreen() {
             LANGUAGE_ROUTE -> lang.t("manage.language")
             PREFERENCES_ROUTE -> lang.t("manage.preferences")
             NOTIFICATIONS_ROUTE -> lang.t("manage.notifications")
+            DATA_ROUTE -> lang.t("manage.yourData")
             else -> ""
         },
         onClose = { model.showSettings = false },
@@ -103,6 +104,7 @@ fun SettingsScreen() {
             LANGUAGE_ROUTE -> LanguagePage()
             PREFERENCES_ROUTE -> PreferencesPage()
             NOTIFICATIONS_ROUTE -> NotificationsPage()
+            DATA_ROUTE -> DataPage()
             else -> GoalDetail(goalId)
         }
     }
@@ -166,13 +168,12 @@ private fun SettingsList() {
             PageRow(lang.t("manage.preferences"), null, PREFERENCES_ROUTE, Modifier.hairline(p))
             PageRow(lang.t("manage.notifications"), lang.t(if (model.streakReminder || model.deadlineReminder || model.sundayNudge) "notify.on" else "notify.off"), NOTIFICATIONS_ROUTE)
         }
-        SettingsSection(lang.t("manage.backup")) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuietButton(lang.t("backup.export"), { model.backup = BackupSheet.EXPORT }, Modifier.weight(1f), icon = Icons.Outlined.Upload)
-                QuietButton(lang.t("backup.restore"), { model.backup = BackupSheet.RESTORE }, Modifier.weight(1f), icon = Icons.Outlined.Download)
-            }
-        }
         SettingsSection(lang.t("manage.account")) { AccountSection() }
+        // Backup, last and on a page of its own: the account keeps everything, so a file is for
+        // the rarer times — moving without an account, or going back.
+        SettingsSection(null) {
+            PageRow(lang.t("manage.yourData"), null, DATA_ROUTE)
+        }
     }
 }
 
@@ -415,6 +416,24 @@ private fun SwitchRow(title: String, hint: String?, on: Boolean, set: (Boolean) 
 const val PREFERENCES_ROUTE = "~preferences"
 /** The route of the notifications page. */
 const val NOTIFICATIONS_ROUTE = "~notifications"
+/** The route of the your-data page. */
+const val DATA_ROUTE = "~data"
+
+/** Your data: a backup file to export, or one to restore from. */
+@Composable
+private fun DataPage() {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(lang.t("data.hint"), style = p.ui(13).copy(color = p.mutedColor))
+        Text(lang.t("manage.backup").uppercase(), Modifier.padding(top = 14.dp), style = p.ui(11, FontWeight.SemiBold).copy(color = p.mutedColor))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuietButton(lang.t("backup.export"), { model.backup = BackupSheet.EXPORT }, Modifier.weight(1f), icon = Icons.Outlined.Upload)
+            QuietButton(lang.t("backup.restore"), { model.backup = BackupSheet.RESTORE }, Modifier.weight(1f), icon = Icons.Outlined.Download)
+        }
+    }
+}
 
 /** The theme, whether the time of day chooses it, and whether pets sleep. */
 @Composable

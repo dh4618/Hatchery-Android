@@ -29,10 +29,10 @@ Everything the iOS app has:
   achieved ones folded away; a goal's page with its kind, its repeats, its presets with
   one-tap *add to today*, and its whole history. Then language; **Preferences** — Light or
   Dark, or switch with the time of day (light 7:00–19:00); **Notifications** — the streak
-  reminder; backup (export as text or a file, restore from either), and the account: sign in with
-  Google, Apple, or an email address and password to sync — or make an account with your
-  email, or have a reset link emailed if you've forgotten the password — sign out, or delete
-  the account.
+  reminder; and the account: sign in with Google, Apple, or an email address and password to
+  sync — or make an account with your email, or have a reset link emailed if you've forgotten
+  the password — sign out, or delete the account. Last, **Your data** — backup: export as text
+  or a file, restore from either.
 - **Progress** — the streak, then a week or a month per goal: repeats scored against their
   schedule with a dot per due day, on-demand tasks counted.
 - **Store** — your stars, the mystery egg, and furniture.

@@ -77,6 +77,7 @@ class Screenshots {
     @Test fun goal() = shoot("goal", Demo.Options(goal = "g-fitness"))
     @Test fun preferences() = shoot("preferences", Demo.Options(goal = io.github.dh4618.hatchery.ui.PREFERENCES_ROUTE))
     @Test fun notifications() = shoot("notifications", Demo.Options(goal = io.github.dh4618.hatchery.ui.NOTIFICATIONS_ROUTE))
+    @Test fun yourData() = shoot("your-data", Demo.Options(goal = io.github.dh4618.hatchery.ui.DATA_ROUTE))
     @Test fun account() = shoot("account", Demo.Options(settings = true, signedOut = true)) {
         compose.onNodeWithText("Forgotten your password?").performScrollTo()
     }
