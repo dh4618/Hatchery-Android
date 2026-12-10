@@ -25,14 +25,19 @@ Everything the iOS app has:
 - **The task form** — once or repeating; weekly on chosen days or monthly on chosen dates
   (the 31st means month end); start and end dates; a time; a goal; keep until complete;
   quick add from a goal's presets, or save one as a preset.
-- **Settings** (the gear) — goals: add, rename, recolour, pick an icon, delete, and the
-  achieved ones folded away; a goal's page with its kind, its repeats, its presets with
-  one-tap *add to today*, and its whole history. Then language; **Preferences** — Light or
-  Dark, or switch with the time of day (light 7:00–19:00); **Notifications** — the streak
-  reminder; and the account: sign in with Google, Apple, or an email address and password to
-  sync — or make an account with your email, or have a reset link emailed if you've forgotten
-  the password — sign out, or delete the account. Last, **Your data** — backup: export as text
-  or a file, restore from either.
+- **Plans** — Someday first, then each category as a card holding its missions, with what
+  repeats in it and what is ready to add, and a *+ Mission* to start one in it; missions with
+  no category after, on their own. The + makes a mission or a category. A category's page
+  has its missions, its repeats, its presets with one-tap *add to today*, and its whole
+  history; Edit changes its name, colour and icon, or deletes it. A category is only ever a
+  category: a mission sits under one, or under none. The task and mission forms can make a
+  new category on the spot.
+- **Settings** (the gear) — language; **Preferences** — Light or Dark, or switch with the
+  time of day (light 7:00–19:00); **Notifications** — the streak reminder; and the account:
+  sign in with Google, Apple, or an email address and password to sync — or make an account with
+  your email, or have a reset link emailed if you've forgotten the password — sign out, or
+  delete the account. Last, **Your data** — backup: export as text or a file, restore from
+  either.
 - **Progress** — the streak, then a week or a month per goal: repeats scored against their
   schedule with a dot per due day, on-demand tasks counted.
 - **Store** — your stars, the mystery egg, and furniture.

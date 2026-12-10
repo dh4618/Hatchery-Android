@@ -63,6 +63,8 @@ import io.github.dh4618.hatchery.core.DateKey
 import io.github.dh4618.hatchery.core.Dates
 import io.github.dh4618.hatchery.core.DeadlineMark
 import io.github.dh4618.hatchery.core.Goal
+import io.github.dh4618.hatchery.core.Goals
+import io.github.dh4618.hatchery.core.isMission
 import io.github.dh4618.hatchery.core.Missions
 import io.github.dh4618.hatchery.core.OneOffTask
 import io.github.dh4618.hatchery.core.Pace
@@ -332,68 +334,30 @@ private fun PlanOption(label: String, detail: String, on: Boolean = false, late:
 
 // ---- the Missions tab ----
 
-/** The Missions tab: Someday first, then missions under their categories, then those with
- *  none, then the achieved ones, folded. A mission or Someday opens in place of the list. */
+/** The Plans tab (PlansList, in Plans.kt). A mission, a category, Others or Someday opens in
+ *  place of the list. */
 @Composable
 fun MissionsPage() {
     val model = LocalModel.current
     val world = LocalWorld.current
     val route = model.missionRoute
     // A mission deleted from another phone: back to the list.
-    LaunchedEffect(route, world) { if (route != null && route != SOMEDAY && world.goal(route) == null) model.missionRoute = null }
+    LaunchedEffect(route, world) {
+        if (route != null && route != SOMEDAY && route != Goals.NO_GOAL_ID && world.goal(route) == null) model.missionRoute = null
+    }
     if (route != null) BackHandler { model.missionRoute = null }
     TabScaffold {
         when {
-            route == null -> MissionList()
+            route == null -> PlansList()
             route == SOMEDAY -> SomedayPage()
-            else -> world.goal(route)?.let { MissionPage(it) }
+            route == Goals.NO_GOAL_ID -> CategoryPage(null)
+            else -> world.goal(route)?.let { if (it.isMission) MissionPage(it) else CategoryPage(it) }
         }
     }
 }
 
 @Composable
-private fun MissionList() {
-    val model = LocalModel.current
-    val world = LocalWorld.current
-    val p = LocalPalette.current
-    val lang = LocalLang.current
-    var showAchieved by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 40.dp)) {
-        Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(lang.t("missions.title"), Modifier.weight(1f), style = p.display(26, FontWeight.Black))
-            IconAction(Icons.Filled.Add, lang.t("missions.new"), { model.editingMission = MissionDraft() }, size = 24.dp, tint = p.inkColor)
-        }
-        SomedayCard()
-        val open = world.missions.filter { !it.isAchieved }
-        for (category in world.categories) {
-            val inside = open.filter { it.parentId == category.id }
-            if (inside.isEmpty()) continue
-            GroupLabel(category.name, p.goal(world.colorSlot(category)), category.icon)
-            for (m in inside) MissionCard(m)
-        }
-        val known = world.categories.map { it.id }.toSet()
-        val loose = open.filter { it.parentId == null || it.parentId !in known }
-        if (loose.isNotEmpty()) {
-            GroupLabel(lang.t("missions.noCategory"), p.mutedColor, null)
-            for (m in loose) MissionCard(m)
-        }
-        if (open.isEmpty()) EmptyNote(lang.t("missions.empty"), Modifier.padding(top = 24.dp))
-        val achieved = world.missions.filter { it.isAchieved }
-        if (achieved.isNotEmpty()) {
-            Row(
-                Modifier.padding(top = 14.dp).fillMaxWidth().hairline(p).clickable { showAchieved = !showAchieved }.padding(vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(lang.t("missions.achievedSection", mapOf("n" to "${achieved.size}")), Modifier.weight(1f), style = p.ui(15).copy(color = p.mutedColor))
-                Icon(if (showAchieved) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight, null, tint = p.mutedColor, modifier = Modifier.size(18.dp))
-            }
-            if (showAchieved) for (m in achieved) MissionCard(m)
-        }
-    }
-}
-
-@Composable
-private fun SomedayCard() {
+fun SomedayCard() {
     val model = LocalModel.current
     val world = LocalWorld.current
     val p = LocalPalette.current
@@ -415,17 +379,9 @@ private fun SomedayCard() {
     }
 }
 
+/** A mission on the Plans tab and a category's page: done of all, a bar, and what to notice. */
 @Composable
-private fun GroupLabel(text: String, color: Color, icon: String?) {
-    Row(Modifier.padding(top = 18.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        GoalMark(icon, color, size = 12.dp, dot = 6.dp)
-        SectionLabel(text)
-    }
-}
-
-/** A mission on the Missions tab: done of all, a bar, and what to notice. */
-@Composable
-private fun MissionCard(mission: Goal) {
+fun MissionCard(mission: Goal) {
     val model = LocalModel.current
     val world = LocalWorld.current
     val p = LocalPalette.current
@@ -483,7 +439,7 @@ private fun dueText(n: Int, deadline: DateKey, today: DateKey, lang: Lang): Stri
 
 /** The bar over a mission's page and Someday: back to the list, and the page's own action. */
 @Composable
-private fun BackBar(action: (@Composable () -> Unit)? = null) {
+fun BackBar(action: (@Composable () -> Unit)? = null) {
     val model = LocalModel.current
     val p = LocalPalette.current
     val lang = LocalLang.current
@@ -668,6 +624,7 @@ fun MissionFormScreen(draft: MissionDraft) {
     val name = rememberTextFieldState(draft.name)
     var parentId by remember { mutableStateOf(draft.parentId) }
     var deadline by remember { mutableStateOf(draft.deadline) }
+    var adding by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val close = { model.editingMission = null }
     SheetScreen(
@@ -687,13 +644,18 @@ fun MissionFormScreen(draft: MissionDraft) {
                     Pill(parentId == null, { parentId = null }) { text ->
                         Text(lang.t("mission.none"), style = p.ui(13, FontWeight.Medium).copy(color = text))
                     }
-                    for (category in world.categories) {
+                    for (category in world.categories.filter { !it.isAchieved || parentId == it.id }) {
                         val picked = parentId == category.id
                         Pill(picked, { parentId = category.id }) { text ->
                             GoalMark(category.icon, if (picked) p.bgColor else p.goal(world.colorSlot(category)), size = 13.dp, dot = 6.dp)
                             Text(category.name, style = p.ui(13, FontWeight.Medium).copy(color = text), maxLines = 1)
                         }
                     }
+                    NewCategoryPill(adding) { adding = !adding }
+                }
+                if (adding) NewCategoryField(Modifier.padding(top = 8.dp)) { id ->
+                    adding = false
+                    parentId = id
                 }
             }
             Field(lang.t("mission.deadlineLabel")) {

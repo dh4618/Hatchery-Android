@@ -106,6 +106,7 @@ fun AppShell() {
     if (model.showPlanDay) PlanDaySheet()
     model.planning?.let { item -> key(item.id) { PlanSheet(item) } }
     model.editingMission?.let { draft -> key(draft.id) { MissionFormScreen(draft) } }
+    model.editingCategory?.let { draft -> key(draft.id) { CategoryFormScreen(draft) } }
     model.taskDraft?.let { draft -> key(draft.id) { TaskFormScreen(draft) } }
     model.confirm?.let { ConfirmDialog(it) }
     // The phone's leave for deadline reminders, asked here rather than from the form, which has
