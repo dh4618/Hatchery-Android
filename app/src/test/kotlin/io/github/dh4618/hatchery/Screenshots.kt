@@ -74,7 +74,16 @@ class Screenshots {
     @Test fun store() = shoot("store", Demo.Options(tab = "store"))
     @Test fun progress() = shoot("progress", Demo.Options(tab = "progress"))
     @Test fun settings() = shoot("settings", Demo.Options(settings = true))
-    @Test fun goal() = shoot("goal", Demo.Options(goal = "g-fitness"))
+    @Test fun category() = shoot("category", Demo.Options(goal = "g-home"))
+    @Test fun categoryForm() = shoot("category-form", Demo.Options(tab = "missions")) {
+        compose.onNodeWithText("New category").performScrollTo().performClick()
+    }
+    @Test fun formNewCategory() = shoot("form-new-category", Demo.Options(form = "add")) {
+        // The task form's "+ New" category: a name and Add, right under the categories.
+        compose.onNodeWithText("New").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Category".uppercase()).performScrollTo()
+    }
     @Test fun preferences() = shoot("preferences", Demo.Options(goal = io.github.dh4618.hatchery.ui.PREFERENCES_ROUTE))
     @Test fun notifications() = shoot("notifications", Demo.Options(goal = io.github.dh4618.hatchery.ui.NOTIFICATIONS_ROUTE))
     @Test fun yourData() = shoot("your-data", Demo.Options(goal = io.github.dh4618.hatchery.ui.DATA_ROUTE))

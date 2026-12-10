@@ -91,7 +91,11 @@ object Demo {
             "progress" -> AppTab.PROGRESS
             else -> AppTab.DAY
         }
-        if (options.goal != null) {
+        if (options.goal != null && !options.goal.startsWith("~")) {
+            // A category's page, on the Plans tab.
+            model.tab = AppTab.MISSIONS
+            model.missionRoute = options.goal
+        } else if (options.goal != null) {
             model.showSettings = true
             model.settingsPath = listOf(options.goal)
         } else if (options.settings) {

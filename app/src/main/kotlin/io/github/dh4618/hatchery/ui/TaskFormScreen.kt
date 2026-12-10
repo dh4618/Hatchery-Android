@@ -399,6 +399,7 @@ private fun GoalField(form: TaskForm, change: (TaskForm) -> Unit) {
     // A mission's task is in the mission's category; picking a category takes it out of the
     // mission.
     val category = world.categoryOf(form.goalId)?.id
+    var adding by remember { mutableStateOf(false) }
     Field(lang.t("task.goal")) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(category == null, { change(form.copy(goalId = null)) }) { text ->
@@ -413,6 +414,12 @@ private fun GoalField(form: TaskForm, change: (TaskForm) -> Unit) {
                     Text(goal.name, style = p.ui(13, FontWeight.Medium).copy(color = text), maxLines = 1)
                 }
             }
+            NewCategoryPill(adding) { adding = !adding }
+        }
+        // Made and picked at once; a mission it was in is left, as picking a category does.
+        if (adding) NewCategoryField(Modifier.padding(top = 8.dp)) { id ->
+            adding = false
+            change(form.copy(goalId = id))
         }
     }
 }

@@ -55,9 +55,9 @@ import io.github.dh4618.hatchery.core.Summaries
 import io.github.dh4618.hatchery.core.TaskInstance
 import io.github.dh4618.hatchery.model.LocalWorld
 
-/** One goal, opened from Settings: its kind, whether it can be achieved, what repeats under
- *  it, its templates, and the history of everything done for it. The id may be
- *  Goals.NO_GOAL_ID, for "Others" — the tasks with no goal we can find. */
+/** What a category's page holds below its missions (CategoryPage, in Plans.kt): whether it can
+ *  be achieved, what repeats under it, its templates, and the history of everything done for
+ *  it. The id may be Goals.NO_GOAL_ID, for "Others" — the tasks with no goal we can find. */
 @Composable
 fun GoalDetail(goalId: String) {
     val model = LocalModel.current
@@ -69,8 +69,7 @@ fun GoalDetail(goalId: String) {
     // "Others" means no goal we can find — the rule the day page groups by — so a task whose
     // goal was deleted is reachable here instead of belonging nowhere.
     val belongs = { id: String? -> if (isNoGoal) world.goal(id) == null else id == goalId }
-    Column(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 40.dp)) {
-        Head(goalId, Modifier.padding(bottom = 18.dp))
+    Column {
         if (goal != null) {
             // An offer that appears, not a button you can press at any time: achieving is
             // gated on there being nothing outstanding.
@@ -115,44 +114,6 @@ fun GoalDetail(goalId: String) {
                 lang.t("manage.addTask"), { model.openAddTask(goalId = goal?.id, presetMode = isNoGoal, date = world.today) },
                 Modifier.padding(top = 14.dp).fillMaxWidth(), icon = Icons.Outlined.Add,
             )
-        }
-    }
-}
-
-@Composable
-private fun Head(goalId: String, modifier: Modifier) {
-    val model = LocalModel.current
-    val world = LocalWorld.current
-    val p = LocalPalette.current
-    val lang = LocalLang.current
-    val goal = world.goal(goalId)
-    var renaming by remember { mutableStateOf(false) }
-    if (renaming && goal != null) {
-        val text = rememberTextFieldState(goal.name)
-        Box(modifier) {
-            RenameField(text, lang.t("manage.rename"), {
-                model.rename(goal.id, text.text.toString())
-                renaming = false
-            }) { GoalBadge(goal) }
-        }
-        return
-    }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (goal != null) GoalBadge(goal) { model.cycleColor(goal.id) } else Box(Modifier.size(26.dp).background(p.mutedColor, CircleShape))
-        Text(
-            goal?.name ?: lang.t("common.others"),
-            Modifier.weight(1f, fill = false).clickable(enabled = goal != null) { renaming = true },
-            style = p.display(19),
-        )
-        if (goal?.isAchieved == true) {
-            Row(
-                Modifier.background(p.accentSoft, CircleShape).padding(horizontal = 6.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Icon(Icons.Filled.Check, null, tint = p.accentColor, modifier = Modifier.size(10.dp))
-                Text(lang.t("goal.achieved").uppercase(), style = p.ui(10, FontWeight.Bold).copy(color = p.accentColor))
-            }
         }
     }
 }

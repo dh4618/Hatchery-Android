@@ -68,6 +68,19 @@ enum class AppTab { DAY, MISSIONS, PET, STORE, PROGRESS }
 /** The Missions tab's route to Someday; any other route is a mission's id. */
 const val SOMEDAY = "~someday"
 
+/** A category being made or changed: its name, colour and icon. */
+data class CategoryDraft(
+    val categoryId: String? = null,
+    val name: String = "",
+    val colorSlot: Int = 0,
+    val icon: String? = null,
+    val id: String = UUID.randomUUID().toString(),
+) {
+    companion object {
+        fun of(goal: Goal, slot: Int) = CategoryDraft(goal.id, goal.name, slot, goal.icon)
+    }
+}
+
 /** A mission being made or changed. */
 data class MissionDraft(
     val missionId: String? = null,
@@ -218,7 +231,10 @@ class AppModel(
     var planning: Waiting? by mutableStateOf(null)
     /** A mission being made or changed. */
     var editingMission: MissionDraft? by mutableStateOf(null)
-    /** What the Missions tab has open: a mission's id, `SOMEDAY`, or null for the list. Kept
+    /** A category being made or changed. */
+    var editingCategory: CategoryDraft? by mutableStateOf(null)
+    /** What the Plans tab has open: a mission's or a category's id, `SOMEDAY`,
+     *  `Goals.NO_GOAL_ID` for Others, or null for the list. Kept
      *  here, so it is as you left it when you come back from another tab. */
     var missionRoute: String? by mutableStateOf(null)
     var confirm: Confirmation? by mutableStateOf(null)
@@ -802,6 +818,27 @@ class AppModel(
         return true
     }
 
+    /** A new category gets the colour after the last goal's, so neighbours differ. */
+    fun newCategory(name: String = ""): CategoryDraft =
+        CategoryDraft(name = name, colorSlot = world().goals.size % Goals.COLOR_SLOTS)
+
+    /** Saves a category from its sheet: its id, or null when it is not fit to save. */
+    fun saveCategory(draft: CategoryDraft): String? {
+        val name = draft.name.trim()
+        if (name.isEmpty()) return null
+        val id = draft.categoryId
+        if (id != null) {
+            changeGoal(id) { it.copy(name = name, colorSlot = draft.colorSlot, icon = draft.icon) }
+            return id
+        }
+        val made = newId()
+        perform { store.apply { Ledger.saveGoal(it, Goal(made, name, "ongoing", colorSlot = draft.colorSlot, icon = draft.icon)) } }
+        return made
+    }
+
+    /** A category made from inside a form, by its name alone: its id, or null for no name. */
+    fun addCategory(name: String): String? = saveCategory(newCategory(name))
+
     fun rename(goalId: String, name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
@@ -827,6 +864,7 @@ class AppModel(
 
     fun deleteGoal(goalId: String) = ask(lang.t("manage.goalDeleteConfirm")) {
         perform { store.apply { Ledger.deleteGoal(it, goalId) } }
+        if (missionRoute == goalId) missionRoute = null
         // Otherwise the filter points at nothing, leaving an empty day with no pill to switch
         // it off.
         if (goalFilter == GoalFilter.OfGoal(goalId)) goalFilter = null

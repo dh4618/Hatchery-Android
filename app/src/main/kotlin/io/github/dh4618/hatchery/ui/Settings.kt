@@ -75,8 +75,8 @@ import io.github.dh4618.hatchery.model.BackupSheet
 import io.github.dh4618.hatchery.model.LocalWorld
 import io.github.dh4618.hatchery.sync.Accounts
 
-/** Settings, behind the header gear: the goals, then language, preferences, notifications,
- *  the account, and your data. Opening a goal goes to that goal's page; back comes back. */
+/** Settings, behind the header gear: language, preferences, notifications, the account, and
+ *  your data. Categories are on the Plans tab. */
 @Composable
 fun SettingsScreen() {
     val model = LocalModel.current
@@ -105,7 +105,7 @@ fun SettingsScreen() {
             PREFERENCES_ROUTE -> PreferencesPage()
             NOTIFICATIONS_ROUTE -> NotificationsPage()
             DATA_ROUTE -> DataPage()
-            else -> GoalDetail(goalId)
+            else -> SettingsList()
         }
     }
 }
@@ -113,57 +113,14 @@ fun SettingsScreen() {
 @Composable
 private fun SettingsList() {
     val model = LocalModel.current
-    val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    var iconPickerFor by remember { mutableStateOf<String?>(null) }
-    var renaming by remember { mutableStateOf<String?>(null) }
-    var showAchieved by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 40.dp)) {
-        // Categories: missions are on their own tab.
-        if (world.categories.isEmpty()) EmptyNote(lang.t("manage.noGoals"), padding = 20.dp)
-        for (goal in world.categories.filter { !it.isAchieved }) {
-            if (renaming == goal.id) {
-                RenameRow(goal) { renaming = null }
-            } else {
-                GoalRow(goal, { iconPickerFor = if (iconPickerFor == goal.id) null else goal.id }, { renaming = goal.id })
-            }
-            if (iconPickerFor == goal.id) IconGrid(goal)
-        }
-        OthersRow(Modifier.padding(top = 8.dp))
-        AddGoal(Modifier.padding(top = 12.dp))
-        val achieved = world.achievedGoals.filter { !it.isMission }
-        if (achieved.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().clickable { showAchieved = !showAchieved }.padding(top = 18.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(Modifier.weight(1f).height(1.dp).background(p.lineColor))
-                SectionLabel(lang.t("manage.achievedSection", achieved.size))
-                Icon(Icons.Outlined.ExpandMore, null, tint = p.mutedColor, modifier = Modifier.size(16.dp).rotate(if (showAchieved) 0f else -90f))
-                Box(Modifier.weight(1f).height(1.dp).background(p.lineColor))
-            }
-            if (showAchieved) {
-                for (goal in achieved) {
-                    Row(
-                        Modifier.fillMaxWidth().hairline(p).clickable { model.settingsPath = listOf(goal.id) }.padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        GoalBadge(goal, faded = true)
-                        Text(goal.name, Modifier.weight(1f), style = p.ui(15).copy(color = p.mutedColor))
-                        goal.achievedDate?.let { Text(lang.shortDate(it), style = p.mono(11).copy(color = p.mutedColor)) }
-                        Icon(Icons.Outlined.ChevronRight, null, tint = p.mutedColor, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
         // Rows that each open a page of their own, so there is room for more settings as they
         // come. Together under no title: each row's name already says what it is. Plain rows
         // with a line between, as a list. Preferences shows no value beside it, since it holds
         // several.
-        SettingsSection(null) {
+        SettingsSection(null, first = true) {
             PageRow(lang.t("manage.language"), model.language.nativeName, LANGUAGE_ROUTE, Modifier.hairline(p))
             PageRow(lang.t("manage.preferences"), null, PREFERENCES_ROUTE, Modifier.hairline(p))
             PageRow(lang.t("manage.notifications"), lang.t(if (model.streakReminder || model.deadlineReminder || model.sundayNudge) "notify.on" else "notify.off"), NOTIFICATIONS_ROUTE)
@@ -178,10 +135,11 @@ private fun SettingsList() {
 }
 
 @Composable
-private fun SettingsSection(title: String?, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingsSection(title: String?, first: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
     Column(
-        Modifier.padding(top = 22.dp).fillMaxWidth().drawBehind {
+        Modifier.padding(top = if (first) 0.dp else 22.dp).fillMaxWidth().drawBehind {
+            if (first) return@drawBehind
             drawRect(p.lineColor, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
         // A list of rows under no title starts right under the line, as its rows are spaced.
         }.padding(top = if (title == null) 0.dp else 16.dp),
@@ -189,155 +147,6 @@ private fun SettingsSection(title: String?, content: @Composable ColumnScope.() 
         if (title != null) FieldLabel(title, Modifier.padding(bottom = 10.dp))
         content()
     }
-}
-
-@Composable
-private fun GoalRow(goal: Goal, onPickIcon: () -> Unit, onRename: () -> Unit) {
-    val model = LocalModel.current
-    val world = LocalWorld.current
-    val p = LocalPalette.current
-    val lang = LocalLang.current
-    Row(Modifier.fillMaxWidth().hairline(p).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        GoalBadge(goal) { model.cycleColor(goal.id) }
-        Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { model.settingsPath = listOf(goal.id) }
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            // The name and its chip take what they need of the row; the chevron stays at its
-            // end, so every row's lines up.
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(goal.name, Modifier.weight(1f, fill = false), style = p.ui(15))
-                if (world.log.canAchieve(goal)) ReadyChip()
-            }
-            Icon(Icons.Outlined.ChevronRight, null, tint = p.mutedColor, modifier = Modifier.size(18.dp))
-        }
-        IconAction(Icons.Outlined.InsertEmoticon, lang.t("manage.pickIcon"), onPickIcon)
-        IconAction(Icons.Outlined.Edit, lang.t("manage.rename"), onRename, size = 17.dp)
-        IconAction(Icons.Outlined.Delete, lang.t("common.delete"), { model.deleteGoal(goal.id) }, size = 17.dp)
-    }
-}
-
-/** Renaming a goal in place: done on the keyboard's Done, or by moving on. */
-@Composable
-private fun RenameRow(goal: Goal, finish: () -> Unit) {
-    val model = LocalModel.current
-    val p = LocalPalette.current
-    val lang = LocalLang.current
-    val text = rememberTextFieldState(goal.name)
-    RenameField(text, lang.t("manage.rename"), {
-        model.rename(goal.id, text.text.toString())
-        finish()
-    }) {
-        GoalBadge(goal)
-    }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(p.lineColor))
-}
-
-/** A field that saves when the keyboard says Done or when focus moves away. */
-@Composable
-fun RenameField(state: TextFieldState, label: String, commit: () -> Unit, lead: @Composable () -> Unit) {
-    val focus = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
-    var done by remember { mutableStateOf(false) }
-    val finish = {
-        if (!done) {
-            done = true
-            commit()
-        }
-    }
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        lead()
-        InputBox(
-            state, label,
-            Modifier.weight(1f).focusRequester(focus).onFocusChanged {
-                if (focused && !it.isFocused) finish()
-                focused = it.isFocused
-            },
-            onDone = finish,
-        )
-    }
-    LaunchedEffect(Unit) {
-        runCatching { focus.requestFocus() }
-        state.setTextAndPlaceCursorAtEnd(state.text.toString())
-    }
-}
-
-@Composable
-private fun IconGrid(goal: Goal) {
-    val model = LocalModel.current
-    val p = LocalPalette.current
-    val lang = LocalLang.current
-    Column(Modifier.padding(top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (row in GoalIcons.all.chunked(6)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (icon in row) {
-                    val on = goal.icon == icon.id
-                    val shape = RoundedCornerShape(8.dp)
-                    Box(
-                        Modifier.weight(1f).aspectRatio(1f).clip(shape).background(if (on) p.accentSoft else p.bgColor)
-                            .border(1.dp, if (on) p.accentColor else p.lineColor, shape)
-                            .clickable { model.setIcon(goal.id, icon.id) }.semantics { contentDescription = lang.t("goalIcon.${icon.id}") },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(icon.vector, null, tint = if (on) p.accentColor else p.mutedColor, modifier = Modifier.size(20.dp))
-                    }
-                }
-                repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OthersRow(modifier: Modifier = Modifier) {
-    val model = LocalModel.current
-    val p = LocalPalette.current
-    val lang = LocalLang.current
-    Row(
-        modifier.fillMaxWidth().hairline(p).clickable { model.settingsPath = listOf(Goals.NO_GOAL_ID) }.padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(18.dp).background(p.mutedColor, CircleShape)) }
-        Text(lang.t("common.others"), Modifier.weight(1f), style = p.ui(15))
-        Icon(Icons.Outlined.ChevronRight, null, tint = p.mutedColor, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun AddGoal(modifier: Modifier = Modifier) {
-    val model = LocalModel.current
-    val p = LocalPalette.current
-    val lang = LocalLang.current
-    var adding by remember { mutableStateOf(false) }
-    val name = rememberTextFieldState()
-    val focus = remember { FocusRequester() }
-    if (!adding) {
-        QuietButton(lang.t("manage.addGoal"), { adding = true }, modifier.fillMaxWidth(), icon = Icons.Outlined.Add)
-        return
-    }
-    val commit = {
-        // A category: a mission is made on the Missions tab.
-        if (model.addGoal(name.text.toString(), "ongoing")) {
-            name.setTextAndPlaceCursorAtEnd("")
-            adding = false
-        }
-    }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InputBox(name, lang.t("manage.newGoalName"), Modifier.weight(1f).focusRequester(focus), onDone = commit)
-            Box(
-                Modifier.size(38.dp).clip(CircleShape).border(1.dp, p.mutedColor, CircleShape).clickable(onClick = commit)
-                    .semantics { contentDescription = lang.t("manage.addGoal") },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Outlined.Check, null, tint = p.mutedColor, modifier = Modifier.size(18.dp))
-            }
-        }
-    }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
 /** A goal's colour as a round badge with its icon in it. Tapping cycles the colour. */
