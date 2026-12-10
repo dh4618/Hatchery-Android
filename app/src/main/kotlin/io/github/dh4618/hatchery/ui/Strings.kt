@@ -441,6 +441,8 @@ object Strings {
         "task.afterMission" to "After {name}'s deadline, {date}. The earlier one counts.",
         "plan.move" to "Move to another day",
         "prefs.dateFormat" to "Date format",
+        "data.hint" to "Signed in, your account keeps everything, on every device. A backup is a copy you keep yourself: for moving to another phone without an account, or going back to how things were.",
+        "manage.yourData" to "Your data",
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -854,5 +856,7 @@ object Strings {
         "task.afterMission" to "晚于「{name}」的截止日期（{date}），以较早的为准。",
         "plan.move" to "改到其他日期",
         "prefs.dateFormat" to "日期格式",
+        "data.hint" to "登录后，你的账户会保存一切，每台设备都一样。备份是你自己保存的一份副本：可以在没有账户时换到另一部手机，或者回到之前的样子。",
+        "manage.yourData" to "你的数据",
     )
 }
