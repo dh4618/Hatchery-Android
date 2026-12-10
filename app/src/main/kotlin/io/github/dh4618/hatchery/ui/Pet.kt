@@ -225,7 +225,10 @@ private fun CollectionGrid() {
                             PixelImage(Sprites.sprite(species, row.stage), 56.dp, fit = PixelFit.CANVAS)
                             // Rarity shows as soon as the egg is opened, before the name does.
                             row.tier?.let { TierBadge(it) }
-                            if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON)) Text(lang.t("game.fullyGrown"), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor))
+                            // Fully grown, it has earned its name, and the card shows it.
+                            if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON)) {
+                                Text(world.creatureName(species, lang), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     } else {
                         // Holds the Open button, so it is a plain card: a button inside a button
