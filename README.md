@@ -22,9 +22,16 @@ Everything the iOS app has:
   strip with a progress ring per day, the day's progress, streak and stars, and the tasks in
   sections: timed first, then a group per goal, then the rest. Each task has a menu: edit,
   and skip today or stop repeating for a repeat, or delete. The + adds a task.
-- **The task form** — once or repeating; weekly on chosen days or monthly on chosen dates
-  (the 31st means month end); start and end dates; a time; a goal; keep until complete;
-  quick add from a goal's presets, or save one as a preset.
+- **The task form** — its name, **When** (today, a day you pick, Repeat, or Someday) and its
+  **Category**: one tree of categories with their missions under them, so a task goes in exactly
+  one place, and a new category can be made right there. **Advanced settings** fold away the
+  rest — time, start and end dates, deadline, carry over until done, save to Quick add — and
+  their row says what is set. Quick add from a category's saved tasks.
+- **A first launch** asks for a task and nothing else: the first task brings the starter egg,
+  Dumpling, as a gift; a card on Day says to tick a task for a star, then points to the Pet
+  tab, where one star hatches it. Category chips on Day appear once there are two categories;
+  an empty Plans tab offers New mission and New category; Someday appears once it holds
+  something; a new mission opens on its page, asking for its first task.
 - **Plans** — Someday first, then each category as a card holding its missions, with what
   repeats in it and what is ready to add, and a *+ Mission* to start one in it; missions with
   no category after, on their own. The + makes a mission or a category. A category's page

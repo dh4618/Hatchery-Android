@@ -282,7 +282,8 @@ class ParityTests {
             val goals = (c["goals"] as List<*>).map { Goal.read(it)!! }
             val from = c.obj("from").mapValues { it.value as String }
             val g = Game.read(c["game"])!!.copy(gifts = c.strings("gifts"))
-            val facts = Achievements.facts(days, recurring, goals, today)
+            // The prototype predates the starter egg (Game.STARTER), so its cases count no tasks.
+            val facts = Achievements.facts(days, recurring, goals, today).copy(tasks = 0)
             assertEquals(norm(c["facts"]), norm(mapOf("streak" to facts.streak, "project" to facts.project, "daily" to facts.daily)), "case $n: facts")
             assertEquals(c.strings("earned"), Achievements.earned(facts), "case $n: earned")
             assertEquals(norm(c["waiting"]), norm(g.giftsWaiting(facts, from).map { mapOf("id" to it.id, "species" to it.species) }), "case $n: waiting")

@@ -768,7 +768,11 @@ class AppModel(
         if (id != null) {
             changeGoal(id) { it.copy(name = name, parentId = draft.parentId, deadline = draft.deadline) }
         } else {
-            perform { store.apply { Ledger.saveGoal(it, Goal(newId(), name, "project", parentId = draft.parentId, deadline = draft.deadline)) } }
+            val made = newId()
+            perform { store.apply { Ledger.saveGoal(it, Goal(made, name, "project", parentId = draft.parentId, deadline = draft.deadline)) } }
+            // A new mission opens on its page, where its first task is asked for.
+            tab = AppTab.MISSIONS
+            missionRoute = made
         }
         if (draft.deadline != null) askForDeadlineReminders()
         return true

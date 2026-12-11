@@ -76,4 +76,40 @@ class AchievementsTests {
         assertEquals(listOf("streak-5", "x"), Game.read(Json.parse("""{"gifts":["streak-5","streak-5",3,"","x"]}"""))!!.gifts)
         assertEquals(listOf("streak-5", "project"), Game(baseline = 0, gifts = listOf("streak-5")).combining(Game(baseline = 0, gifts = listOf("project", "streak-5"))).gifts)
     }
+
+    @Test
+    fun theFirstTaskBringsTheStarterEggToANewHatcheryOnly() {
+        val one = mapOf(t to Day(oneOff = listOf(OneOffTask("a", "Buy milk"))))
+        val none = Achievements.facts(emptyMap(), emptyList(), emptyList(), t)
+        val some = Achievements.facts(one, emptyList(), emptyList(), t)
+        assertEquals(0, none.tasks)
+        assertEquals(1, some.tasks)
+        assertEquals(1, Achievements.facts(emptyMap(), emptyList(), emptyList(), t, undated = 1).tasks, "a task in Someday counts")
+        val fresh = Game(baseline = 0)
+        assertTrue(fresh.giftsWaiting(none, from).isEmpty(), "nothing before the first task")
+        assertEquals(listOf(Achievements.Gift(Game.STARTER_GIFT, Game.STARTER)), fresh.giftsWaiting(some, from))
+        val given = assertNotNull(fresh.acceptingGift(Game.STARTER_GIFT, "e1", some, from))
+        assertEquals(listOf(Entry("e1", Game.STARTER, 0)), given.eggs)
+        assertEquals(Entry("e1", Game.STARTER, 0), given.starterEgg)
+        assertTrue(given.giftsWaiting(some, from).isEmpty(), "given once")
+        // A hatchery that already has a pet, or had one, never gets it.
+        assertTrue(Game(baseline = 0, creatures = listOf(Entry("c", "puddi", 3))).giftsWaiting(some, from).isEmpty())
+        assertTrue(Game(baseline = 0, eggs = listOf(Entry("e", null, 0))).giftsWaiting(some, from).isEmpty())
+    }
+
+    @Test
+    fun theStarterHatchesOnOneStarWhateverItsTier() {
+        for (tier in Tier.entries) {
+            assertEquals(listOf(0, 1) + tier.stageAt.drop(2).map { it - tier.steps[0] + 1 }, Game.stageAt(tier, Game.STARTER))
+            assertEquals(tier.stageAt, Game.stageAt(tier, "puddi"), "every other pet keeps its tier's pacing")
+        }
+        assertEquals(Stage.EGG, Game.stage(0, Tier.COMMON, Game.STARTER))
+        assertEquals(Stage.KID, Game.stage(1, Tier.COMMON, Game.STARTER))
+        // Hatching it: one star, and the egg is a creature.
+        val g = Game(baseline = 0, eggs = listOf(Entry("e1", Game.STARTER, 0)), activeId = "e1", gifts = listOf(Game.STARTER_GIFT))
+        val fed = assertNotNull(g.feeding(total = 1))
+        assertTrue(fed.eggs.isEmpty())
+        assertEquals(listOf(Entry("e1", Game.STARTER, 1)), fed.creatures)
+        assertNull(fed.starterEgg, "the signpost goes once it hatches")
+    }
 }

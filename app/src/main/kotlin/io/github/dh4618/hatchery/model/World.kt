@@ -1,5 +1,6 @@
 package io.github.dh4618.hatchery.model
 
+import io.github.dh4618.hatchery.core.starterEgg
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.dh4618.hatchery.core.DateKey
 import io.github.dh4618.hatchery.core.Dates
@@ -63,9 +64,16 @@ class World(val snapshot: Snapshot, val today: DateKey) {
     val bonus: BonusState = game.bonusState(today, allDone)
     /** The hidden achievements' standing, the first egg earned and not yet taken in (it waits
      *  on the doorstep while the shelf is full), and the pets not yet met. */
-    val facts: Achievements.Facts = Achievements.facts(snapshot.days, snapshot.recurring, snapshot.goals, today)
+    val facts: Achievements.Facts = Achievements.facts(snapshot.days, snapshot.recurring, snapshot.goals, today, snapshot.undated.size)
     val gift: Achievements.Gift? = game.giftsWaiting(facts).firstOrNull()
     val giftFits: Boolean get() = game.eggs.size < Game.MAX_EGGS
+
+    /** A new hatchery: no task yet, no pet, no starter given. The Day page asks for a task. */
+    val awaitingFirstTask: Boolean
+        get() = facts.tasks == 0 && game.eggs.isEmpty() && game.creatures.isEmpty() && Game.STARTER_GIFT !in game.gifts
+
+    /** The starter egg waits and there is a star to hatch it: the Pet tab's dot. */
+    val starterReady: Boolean get() = game.starterEgg != null && balance >= Game.FEED_COST
     val dex: List<Achievements.Unmet> = game.undiscovered()
 
     val goals: List<Goal> get() = snapshot.goals
@@ -99,7 +107,7 @@ class World(val snapshot: Snapshot, val today: DateKey) {
                 ?: hatched.firstOrNull { it.species in known }
                 ?: hatched.firstOrNull { it.id == game.activeId } ?: hatched.firstOrNull() ?: return null
             val species = pet.species ?: return null
-            val stage = Game.stage(pet.progress, Tier.of(species))
+            val stage = Game.stage(pet.progress, Tier.of(species), species)
             return if (stage == Stage.EGG) null else species to stage
         }
     /** Up next, on today's page: the few waiting tasks with the closest deadlines. */

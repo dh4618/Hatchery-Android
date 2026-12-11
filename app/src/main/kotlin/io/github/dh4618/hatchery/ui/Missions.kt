@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -423,7 +424,22 @@ fun MissionCard(mission: Goal) {
                 Badge(lang.t("mission.quiet", mapOf("n" to "$since")), hot = true)
             }
         }
+        // Nothing in it yet: its first task, a tap from the list.
+        if (!mission.isAchieved && progress.second == 0 && items.isEmpty() && planned == 0) {
+            Row(
+                Modifier.fillMaxWidth().hairlineAbove(p).clickable(role = Role.Button) { model.openAddTask(goalId = mission.id, noDay = true) }.padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(Icons.Filled.Add, null, tint = p.accentColor, modifier = Modifier.size(16.dp))
+                Text(lang.t("plans.addTask"), style = p.ui(14, FontWeight.Medium).copy(color = p.accentColor))
+            }
+        }
     }
+}
+
+private fun Modifier.hairlineAbove(p: Palette): Modifier = drawBehind {
+    drawRect(p.lineColor, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
 }
 
 /** "2 due in 4 days", "1 due today", "1 overdue". */
@@ -524,8 +540,18 @@ private fun MissionPage(mission: Goal) {
             for ((task, date) in planned) PlannedRow(task, date, mission.id)
         }
 
+        val blank = !mission.isAchieved && planned.isEmpty() && waiting.isEmpty() && done.isEmpty()
         SectionLabel(lang.t("mission.todoSection"), Modifier.padding(top = 20.dp, bottom = 4.dp))
-        if (waiting.isEmpty()) Hint(lang.t("mission.todoEmpty"), Modifier.padding(vertical = 8.dp))
+        if (blank) {
+            // A new mission: its empty list is the way to its first task.
+            val shape = RoundedCornerShape(14.dp)
+            Box(
+                Modifier.padding(top = 4.dp).fillMaxWidth().clip(shape).border(1.dp, p.lineColor, shape).padding(vertical = 22.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                FilledButton(lang.t("mission.firstTask"), { model.openAddTask(goalId = mission.id, noDay = true) }, size = 15)
+            }
+        } else if (waiting.isEmpty()) Hint(lang.t("mission.todoEmpty"), Modifier.padding(vertical = 8.dp))
         for (item in waiting) WaitingRow(item, showMission = false)
 
         if (done.isNotEmpty()) {
@@ -548,7 +574,7 @@ private fun MissionPage(mission: Goal) {
             }
         }
 
-        if (!mission.isAchieved) {
+        if (!mission.isAchieved && !blank) {
             QuietButton(lang.t("mission.addTask"), { model.openAddTask(goalId = mission.id, noDay = true) }, Modifier.padding(top = 20.dp).fillMaxWidth(), icon = Icons.Filled.Add)
         }
     }
@@ -642,7 +668,7 @@ fun MissionFormScreen(draft: MissionDraft) {
             Field(lang.t("mission.category")) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill(parentId == null, { parentId = null }) { text ->
-                        Text(lang.t("mission.none"), style = p.ui(13, FontWeight.Medium).copy(color = text))
+                        Text(lang.t("common.others"), style = p.ui(13, FontWeight.Medium).copy(color = text))
                     }
                     for (category in world.categories.filter { !it.isAchieved || parentId == it.id }) {
                         val picked = parentId == category.id

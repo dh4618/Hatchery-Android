@@ -1,5 +1,7 @@
 package io.github.dh4618.hatchery.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import io.github.dh4618.hatchery.core.Game
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -305,14 +307,13 @@ fun GiftPopup(gift: Achievements.Gift) {
     val p = LocalPalette.current
     val lang = LocalLang.current
     BackHandler {}
-    var shown by remember(gift) { mutableLongStateOf(model.clock()) }
-    var now by remember { mutableLongStateOf(model.clock()) }
+    // Timed by the frames drawn, as the chest's is, so the pop plays out whatever the clock says.
+    var elapsed by remember(gift) { mutableLongStateOf(0L) }
     LaunchedEffect(gift) {
-        shown = model.clock()
-        while (model.clock() - shown < 1000) withFrameMillis { now = model.clock() }
-        now = model.clock()
+        val start = withFrameMillis { it }
+        while (elapsed < 1000) withFrameMillis { elapsed = it - start }
     }
-    val e = (now - shown) / 1000.0
+    val e = elapsed / 1000.0
     Box(
         Modifier.fillMaxSize()
             .background(p.bgColor.copy(alpha = 0.94f))
@@ -328,14 +329,20 @@ fun GiftPopup(gift: Achievements.Gift) {
                 val pop = if (e < 0.12) 0.4f else if (e < 0.25) 1.18f else if (e < 0.4) 0.94f else 1f
                 PixelImage(Sprites.sprite(gift.species, Stage.EGG), 96.dp, Modifier.scale(pop))
             }
-            Text(lang.t("gift.title"), Modifier.padding(top = 12.dp), style = p.pixel(32, FontWeight.Bold).copy(color = p.accentColor))
-            Text(lang.t("gift.body"), style = p.pixel(18, FontWeight.SemiBold))
+            // The starter says what comes next, and leaves you on Day, where the ticking is.
+            val starter = gift.id == Game.STARTER_GIFT
+            Text(lang.t(if (starter) "starter.giftTitle" else "gift.title"), Modifier.padding(top = 12.dp), style = p.pixel(32, FontWeight.Bold).copy(color = p.accentColor))
+            if (starter) {
+                Text(lang.t("starter.giftBody"), Modifier.padding(top = 4.dp), style = p.ui(16, FontWeight.Medium).copy(textAlign = TextAlign.Center))
+            } else {
+                Text(lang.t("gift.body"), style = p.pixel(18, FontWeight.SemiBold))
+            }
             Box(
                 Modifier.padding(top = 18.dp).background(p.accentColor, RoundedCornerShape(12.dp))
                     .clickable { model.acceptGift(gift.id) }
                     .padding(vertical = 13.dp, horizontal = 48.dp),
             ) {
-                Text(lang.t("gift.accept"), style = p.ui(15, FontWeight.SemiBold).copy(color = p.onAccentColor))
+                Text(lang.t(if (starter) "starter.gotIt" else "gift.accept"), style = p.ui(15, FontWeight.SemiBold).copy(color = p.onAccentColor))
             }
         }
     }

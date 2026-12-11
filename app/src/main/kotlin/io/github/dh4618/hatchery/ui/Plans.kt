@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -83,9 +84,16 @@ fun PlansList() {
                 }
             }
         }
-        SomedayCard()
         val open = world.missions.filter { !it.isAchieved }
         val categories = world.categories.filter { !it.isAchieved }
+        // Nothing planned at all: the two things there are to make, each in a line.
+        if (world.goals.isEmpty() && world.waitingIn(null).isEmpty() && !hasOthers(world)) {
+            StartCard(lang.t("missions.new"), lang.t("plans.missionHint"), p.accentColor, Icons.Filled.Flag) { model.editingMission = MissionDraft() }
+            StartCard(lang.t("plans.newCategory"), lang.t("plans.categoryHint"), p.goal(0), null) { model.editingCategory = model.newCategory() }
+            return@Column
+        }
+        // Someday shows once something waits in it.
+        if (world.waitingIn(null).isNotEmpty()) SomedayCard()
         for (category in categories) CategoryCard(category, open.filter { it.parentId == category.id })
         val known = world.categories.map { it.id }.toSet()
         val loose = open.filter { it.parentId == null || it.parentId !in known }
@@ -94,7 +102,6 @@ fun PlansList() {
             for (m in loose) MissionCard(m)
         }
         if (hasOthers(world)) OthersRow(Modifier.padding(top = 10.dp))
-        if (categories.isEmpty() && open.isEmpty()) EmptyNote(lang.t("missions.empty"), Modifier.padding(top = 24.dp))
         QuietButton(
             lang.t("plans.newCategory"), { model.editingCategory = model.newCategory() },
             Modifier.padding(top = 14.dp).fillMaxWidth(), icon = Icons.Outlined.Add,
@@ -116,7 +123,29 @@ fun PlansList() {
     }
 }
 
-/** Whether anything is planned with no category: repeats or ready-to-add tasks. */
+/** One of the two things to make, on an empty Plans tab: big, with a line saying what it is. */
+@Composable
+private fun StartCard(title: String, hint: String, color: androidx.compose.ui.graphics.Color, icon: androidx.compose.ui.graphics.vector.ImageVector?, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(shape).background(p.bgColor).border(1.dp, p.lineColor, shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+            if (icon != null) Icon(icon, null, tint = p.onAccentColor, modifier = Modifier.size(19.dp))
+            else Icon(Icons.Outlined.Add, null, tint = p.onAccentColor, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = p.ui(17, FontWeight.SemiBold))
+            Text(hint, style = p.ui(13).copy(color = p.mutedColor))
+        }
+    }
+}
+
+/** Whether anything is planned with no category: repeats or Quick add tasks. */
 private fun hasOthers(world: World): Boolean =
     world.recurring.any { world.goal(it.goalId) == null && (it.endDate == null || it.endDate!! >= world.today) } ||
         world.presets.any { world.goal(it.goalId) == null }
@@ -264,7 +293,14 @@ fun CategoryFormScreen(draft: CategoryDraft) {
         closeLabel = lang.t("common.cancel"),
         actionLabel = lang.t("common.save"),
         actionEnabled = name.text.isNotBlank(),
-        onAction = { if (model.saveCategory(draft.copy(name = name.text.toString(), colorSlot = slot, icon = icon)) != null) close() },
+        onAction = {
+            val id = model.saveCategory(draft.copy(name = name.text.toString(), colorSlot = slot, icon = icon))
+            if (id != null) {
+                close()
+                // A new category opens on its page, ready to fill.
+                if (draft.categoryId == null) { model.tab = io.github.dh4618.hatchery.model.AppTab.MISSIONS; model.missionRoute = id }
+            }
+        },
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Field(lang.t("category.name")) {

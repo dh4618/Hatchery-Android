@@ -195,7 +195,7 @@ data class Game(
     fun feeding(total: Int, id: String? = null, tiers: Map<String, String> = Sprites.tiers): Game? {
         val target = id?.takeIf { it.isNotEmpty() } ?: activeId ?: return null
         val entry = creatures.firstOrNull { it.id == target } ?: eggs.firstOrNull { it.id == target }
-        if (entry?.species == null || isFullyGrown(entry.progress, Tier.of(entry.species, tiers)) ||
+        if (entry?.species == null || isFullyGrown(entry.progress, Tier.of(entry.species, tiers), entry.species) ||
             stars(total).balance < FEED_COST) return null
         val grow = { e: Entry -> if (e.id == target) e.copy(progress = e.progress + 1) else e }
         return copy(spent = spent + FEED_COST, eggs = eggs.map(grow), creatures = creatures.map(grow)).settled(tiers)
@@ -204,7 +204,7 @@ data class Game(
     /** An egg that reaches its first threshold — its tier's — becomes a creature, keeping its
      *  id and so its place on show. Unchanged when there is nothing to do. */
     fun settled(tiers: Map<String, String> = Sprites.tiers): Game {
-        val hatches = { e: Entry -> e.species != null && e.progress >= Tier.of(e.species, tiers).stageAt[1] }
+        val hatches = { e: Entry -> e.species != null && e.progress >= stageAt(Tier.of(e.species, tiers), e.species)[1] }
         val hatched = eggs.filter(hatches)
         if (hatched.isEmpty()) return this
         return copy(eggs = eggs.filterNot(hatches), creatures = creatures + hatched)
@@ -231,7 +231,7 @@ data class Game(
         return rows
             .map {
                 val tier = if (it.species != null) Tier.of(it.species, tiers) else null
-                it.copy(tier = tier, stage = if (tier != null) stage(it.progress, tier) else Stage.EGG)
+                it.copy(tier = tier, stage = if (tier != null) stage(it.progress, tier, it.species) else Stage.EGG)
             }
             .stableSorted { a, b -> a.progress > b.progress }
     }
@@ -343,20 +343,33 @@ data class Game(
         /** How many adults it takes before a Rare pet can come out of an egg (Rarity.kt). */
         const val RARE_AFTER_ADULTS = 2
 
+        /** The first pet of every new account: its egg is given for the first task added
+         *  (Achievements.kt), and hatches on a single star whatever its tier's pacing, so the
+         *  first thing a new account learns, a task's star hatching an egg, happens at once. */
+        const val STARTER = "dumpling"
+        /** What the starter egg is written down as in `gifts`, so it is given only once. */
+        const val STARTER_GIFT = "starter"
+
         // By tier: a Rare pet takes more meals to reach each stage.
 
-        fun stage(progress: Int, tier: Tier = Tier.COMMON): Stage {
-            val stageAt = tier.stageAt
+        /** Where each stage begins for a pet of this tier: the tier's own steps, except the
+         *  starter's egg, which always hatches on its first meal. */
+        fun stageAt(tier: Tier, species: String? = null): List<Int> =
+            (if (species == STARTER) listOf(1) + tier.steps.drop(1) else tier.steps).runningFold(0) { a, b -> a + b }
+
+        fun stage(progress: Int, tier: Tier = Tier.COMMON, species: String? = null): Stage {
+            val stageAt = stageAt(tier, species)
             var i = 0
             while (i + 1 < stageAt.size && progress >= stageAt[i + 1]) i += 1
             return Stage.entries[i]
         }
 
-        fun isFullyGrown(progress: Int, tier: Tier = Tier.COMMON): Boolean = progress >= tier.stageAt.last()
+        fun isFullyGrown(progress: Int, tier: Tier = Tier.COMMON, species: String? = null): Boolean =
+            progress >= stageAt(tier, species).last()
 
         /** What the next stage costs and how far along this one is; null once grown. */
-        fun nextStage(progress: Int, tier: Tier = Tier.COMMON): NextStage? {
-            val stageAt = tier.stageAt
+        fun nextStage(progress: Int, tier: Tier = Tier.COMMON, species: String? = null): NextStage? {
+            val stageAt = stageAt(tier, species)
             for (i in 0 until stageAt.size - 1) {
                 if (progress < stageAt[i + 1]) {
                     return NextStage(Stage.entries[i + 1], stageAt[i], stageAt[i + 1], progress - stageAt[i], stageAt[i + 1] - stageAt[i])

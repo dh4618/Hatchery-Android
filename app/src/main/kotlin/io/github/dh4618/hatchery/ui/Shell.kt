@@ -142,7 +142,10 @@ private fun TabBar() {
                     icon = {
                         when (tab) {
                             // The pet tab's icon is the pixel egg, in the bar's colour.
-                            AppTab.PET -> Icon(egg, null, Modifier.size(24.dp))
+                            // A dot when the starter egg can be hatched.
+                            AppTab.PET -> BadgedBox(badge = { if (world.starterReady) Badge(containerColor = p.accentColor) }) {
+                                Icon(egg, null, Modifier.size(24.dp))
+                            }
                             // A dot when something is missed or a mission has gone quiet.
                             AppTab.MISSIONS -> BadgedBox(badge = { if (world.missionsNeedLook) Badge(containerColor = p.accentColor) }) {
                                 Icon(tabIcon(tab), null, Modifier.size(24.dp))
