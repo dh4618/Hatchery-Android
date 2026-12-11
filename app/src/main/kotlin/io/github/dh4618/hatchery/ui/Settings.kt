@@ -118,12 +118,12 @@ private fun SettingsList() {
     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 40.dp)) {
         // Rows that each open a page of their own, so there is room for more settings as they
         // come. Together under no title: each row's name already says what it is. Plain rows
-        // with a line between, as a list. Preferences shows no value beside it, since it holds
-        // several.
+        // with a line between, as a list. Preferences and Notifications show no value beside them,
+        // since each holds several.
         SettingsSection(null, first = true) {
             PageRow(lang.t("manage.language"), model.language.nativeName, LANGUAGE_ROUTE, Modifier.hairline(p))
             PageRow(lang.t("manage.preferences"), null, PREFERENCES_ROUTE, Modifier.hairline(p))
-            PageRow(lang.t("manage.notifications"), lang.t(if (model.streakReminder || model.deadlineReminder || model.sundayNudge) "notify.on" else "notify.off"), NOTIFICATIONS_ROUTE)
+            PageRow(lang.t("manage.notifications"), null, NOTIFICATIONS_ROUTE)
         }
         SettingsSection(lang.t("manage.account")) { AccountSection() }
         // Backup, last and on a page of its own: the account keeps everything, so a file is for
