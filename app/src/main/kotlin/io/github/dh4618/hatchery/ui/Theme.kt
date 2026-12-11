@@ -28,13 +28,15 @@ enum class ThemeId(val raw: String, val nameKey: String) {
             LIGHT -> Palette(
                 bg = 0xFFFFFF, surface = 0xF4F2F3, ink = 0x1F1B24, muted = 0x5E5862, line = 0xE6E1E4,
                 accent = 0xA9536A, onAccent = 0xFFFFFF, danger = 0xC2413B,
-                goals = listOf(0x286983, 0x56949F, 0xD7827E, 0x907AA9, 0xEA9D34),
+                // Pine, foam, rose, iris, gold; then cornflower, leaf and clay.
+                goals = listOf(0x286983, 0x56949F, 0xD7827E, 0x907AA9, 0xEA9D34, 0x4C72B0, 0x5E8D4F, 0x8C6A4F),
             )
             // Dracula's greys, with the same rose brightened to read on them.
             DARK -> Palette(
                 bg = 0x282A36, surface = 0x343746, ink = 0xF8F8F2, muted = 0xA9AECB, line = 0x44475A,
                 accent = 0xEC8FA8, onAccent = 0x282A36, danger = 0xFF6E6E,
-                goals = listOf(0x8BE9FD, 0x50FA7B, 0xFFB86C, 0xBD93F9, 0xF1FA8C), isDark = true,
+                // Cyan, green, orange, purple, yellow; then blue, sage and tan.
+                goals = listOf(0x8BE9FD, 0x50FA7B, 0xFFB86C, 0xBD93F9, 0xF1FA8C, 0x7AA2F7, 0xA6D189, 0xD9B48F), isDark = true,
             )
         }
 

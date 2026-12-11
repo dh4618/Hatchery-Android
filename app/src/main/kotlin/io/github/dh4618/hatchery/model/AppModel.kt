@@ -68,16 +68,16 @@ enum class AppTab { DAY, MISSIONS, PET, STORE, PROGRESS }
 /** The Missions tab's route to Someday; any other route is a mission's id. */
 const val SOMEDAY = "~someday"
 
-/** A category being made or changed: its name, colour and icon. */
+/** A category being made or changed: its name and icon. Its colour is the app's to give
+ *  (Goals.freshColor), not chosen. */
 data class CategoryDraft(
     val categoryId: String? = null,
     val name: String = "",
-    val colorSlot: Int = 0,
     val icon: String? = null,
     val id: String = UUID.randomUUID().toString(),
 ) {
     companion object {
-        fun of(goal: Goal, slot: Int) = CategoryDraft(goal.id, goal.name, slot, goal.icon)
+        fun of(goal: Goal) = CategoryDraft(goal.id, goal.name, goal.icon)
     }
 }
 
@@ -456,6 +456,12 @@ class AppModel(
         if (!store.isComplete) return
         val w = World(snapshot, today)
         if (w.game.missionsFrom == null) { perform { convertToMissions(w) }; return }
+        // Once: every category's colour written down as it is now, so none moves again.
+        val unwritten = Goals.unwritten(w.goals)
+        if (unwritten.isNotEmpty()) {
+            perform { store.apply { r -> all(r, *unwritten.map { g -> { x: Records -> Ledger.saveGoal(x, g) } }.toTypedArray()) } }
+            return
+        }
         w.game.startingQuest(snapshot.days, today)?.let { next -> perform { saveGame(next) }; return }
         w.game.settlingDebt(w.total)?.let { next -> perform { saveGame(next) } }
     }
@@ -822,9 +828,7 @@ class AppModel(
         return true
     }
 
-    /** A new category gets the colour after the last goal's, so neighbours differ. */
-    fun newCategory(name: String = ""): CategoryDraft =
-        CategoryDraft(name = name, colorSlot = world().goals.size % Goals.COLOR_SLOTS)
+    fun newCategory(name: String = ""): CategoryDraft = CategoryDraft(name = name)
 
     /** Saves a category from its sheet: its id, or null when it is not fit to save. */
     fun saveCategory(draft: CategoryDraft): String? {
@@ -832,11 +836,13 @@ class AppModel(
         if (name.isEmpty()) return null
         val id = draft.categoryId
         if (id != null) {
-            changeGoal(id) { it.copy(name = name, colorSlot = draft.colorSlot, icon = draft.icon) }
+            changeGoal(id) { it.copy(name = name, icon = draft.icon) }
             return id
         }
+        // The colour fewest categories wear, so they stay apart.
         val made = newId()
-        perform { store.apply { Ledger.saveGoal(it, Goal(made, name, "ongoing", colorSlot = draft.colorSlot, icon = draft.icon)) } }
+        val color = Goals.freshColor(world().goals)
+        perform { store.apply { Ledger.saveGoal(it, Goal(made, name, "ongoing", icon = draft.icon, color = color)) } }
         return made
     }
 
@@ -847,12 +853,6 @@ class AppModel(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         changeGoal(goalId) { it.copy(name = trimmed) }
-    }
-
-    fun cycleColor(goalId: String) = perform {
-        val w = world()
-        val goal = w.goal(goalId) ?: return@perform
-        store.apply { Ledger.saveGoal(it, goal.copy(colorSlot = Goals.nextColorSlot(goal, w.goals))) }
     }
 
     /** The same icon again clears it, so a goal can always go back to its dot. */

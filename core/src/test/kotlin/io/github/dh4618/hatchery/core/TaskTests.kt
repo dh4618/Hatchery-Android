@@ -227,4 +227,26 @@ class ForgivingReadTests {
         assertNull(Json.parseOrNull("{"))
         assertNull(Json.parseOrNull("[1] x"))
     }
+
+    @Test
+    fun aNewCategoryGetsTheLeastUsedOfEightColoursAndOldOnesAreWrittenDown() {
+        // A colour written as `color` counts in eights; an old one keeps counting in fives.
+        assertEquals(7, Goals.colorIndex(Goal("x", "", color = 7), emptyList()))
+        assertEquals(2, Goals.colorIndex(Goal("x", "", colorSlot = 7), emptyList()), "an old slot still wraps in fives")
+        assertEquals(5, Goals.colorIndex(Goal("x", "", colorSlot = 2, color = 5), emptyList()), "color wins")
+        val goals = listOf(Goal("a", "", color = 0), Goal("b", "", color = 2), Goal("m", "", "project", color = 1))
+        assertEquals(1, Goals.freshColor(goals), "missions don't count; the first free one")
+        val eight = (0 until 8).map { Goal("c$it", "", color = it) }
+        assertEquals(0, Goals.freshColor(eight), "all used once: the first again")
+        assertEquals(1, Goals.freshColor(eight + Goal("c8", "", color = 0)), "then the next least used")
+        assertEquals(0, Goals.freshColor(listOf(Goal("old", "", color = 0, achievedDate = "2026-01-01"))), "an achieved category frees its colour")
+        // Written down: each category without a colour gets the one it wears; missions don't.
+        val old = listOf(Goal("a", ""), Goal("m", "", "project"), Goal("b", "", colorSlot = 6), Goal("c", "", color = 4))
+        val written = Goals.unwritten(old)
+        assertEquals(listOf(Goal("a", "", color = 0), Goal("b", "", colorSlot = 6, color = 1)), written)
+        val after = listOf(written[0], old[1], written[1], old[3])
+        assertEquals(old.map { Goals.colorIndex(it, old) }, after.map { Goals.colorIndex(it, after) }, "nobody's colour changes")
+        assertTrue(Goals.unwritten(after).isEmpty(), "once")
+        assertEquals(Goal("a", "", color = 3), Goal.read(Json.parse(Json.write(Goal("a", "", color = 3).toJson()))))
+    }
 }

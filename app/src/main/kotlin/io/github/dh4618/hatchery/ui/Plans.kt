@@ -249,7 +249,7 @@ fun CategoryPage(category: Goal?) {
                 style = p.ui(15).copy(color = p.accentColor),
             )
             DropdownMenu(menu, { menu = false }, containerColor = p.surfaceColor) {
-                MenuItem(lang.t("category.edit")) { menu = false; model.editingCategory = CategoryDraft.of(category, world.colorSlot(category) ?: 0) }
+                MenuItem(lang.t("category.edit")) { menu = false; model.editingCategory = CategoryDraft.of(category) }
                 MenuItem(lang.t("category.delete"), danger = true) { menu = false; model.deleteGoal(category.id) }
             }
         }
@@ -276,14 +276,16 @@ fun CategoryPage(category: Goal?) {
 
 // ---- the category form ----
 
-/** New category, or changing one: its name, colour and icon. */
+/** New category, or changing one: its name and icon. Its colour is given, not chosen: its
+ *  own, or for a new one the colour it will get. */
 @Composable
 fun CategoryFormScreen(draft: CategoryDraft) {
     val model = LocalModel.current
+    val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
     val name = rememberTextFieldState(draft.name)
-    var slot by remember { mutableStateOf(draft.colorSlot) }
+    val slot = remember(draft.id) { draft.categoryId?.let { world.colorSlot(world.goal(it)) } ?: Goals.freshColor(world.goals) }
     var icon by remember { mutableStateOf(draft.icon) }
     val focus = remember { FocusRequester() }
     val close = { model.editingCategory = null }
@@ -294,7 +296,7 @@ fun CategoryFormScreen(draft: CategoryDraft) {
         actionLabel = lang.t("common.save"),
         actionEnabled = name.text.isNotBlank(),
         onAction = {
-            val id = model.saveCategory(draft.copy(name = name.text.toString(), colorSlot = slot, icon = icon))
+            val id = model.saveCategory(draft.copy(name = name.text.toString(), icon = icon))
             if (id != null) {
                 close()
                 // A new category opens on its page, ready to fill.
@@ -305,21 +307,6 @@ fun CategoryFormScreen(draft: CategoryDraft) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Field(lang.t("category.name")) {
                 InputBox(name, lang.t("manage.newGoalName"), Modifier.focusRequester(focus))
-            }
-            Field(lang.t("category.colour")) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (s in 0 until Goals.COLOR_SLOTS) {
-                        val on = s == slot
-                        Box(
-                            Modifier.size(36.dp).clip(CircleShape).border(2.dp, if (on) p.inkColor else p.bgColor, CircleShape).padding(4.dp)
-                                .clip(CircleShape).background(p.goal(s)).clickable(role = Role.RadioButton) { slot = s }
-                                .semantics { selected = on; contentDescription = lang.t("manage.changeColour") },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (on) Icon(Icons.Outlined.Check, null, tint = p.onAccentColor, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
             }
             Field(lang.t("category.icon")) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
