@@ -382,8 +382,8 @@ private fun DeadlineField(form: TaskForm, change: (TaskForm) -> Unit) {
     }
 }
 
-/** Where the task belongs. A task for a mission takes its mission's category and shows it
- *  as a fixed line: it was added from the mission, and stays in it. Any other task picks a
+/** Where the task belongs. A task for a mission takes its mission's category, shown as a
+ *  fixed line: it was added from the mission, and stays in it. Any other task picks a
  *  category, or none, from a list of categories only. Closed, it is a row naming the choice;
  *  open, the list. */
 @Composable
@@ -409,10 +409,7 @@ private fun CategoryField(form: TaskForm, change: (TaskForm) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 mark()
-                Text(category?.name ?: lang.t("common.others"), style = p.ui(15).copy(color = p.inkColor), maxLines = 1)
-                Text("›", style = p.ui(15).copy(color = p.mutedColor))
-                Icon(Icons.Outlined.Flag, null, tint = category?.let { p.goal(world.colorSlot(it)) } ?: p.mutedColor, modifier = Modifier.size(14.dp))
-                Text(mission.name, Modifier.weight(1f), style = p.ui(15).copy(color = p.inkColor), maxLines = 1)
+                Text(category?.name ?: lang.t("common.others"), Modifier.weight(1f), style = p.ui(15).copy(color = p.inkColor), maxLines = 1)
             }
             Hint(lang.t("task.goalFromMission", mapOf("name" to mission.name)), Modifier.padding(top = 4.dp))
             return@Field

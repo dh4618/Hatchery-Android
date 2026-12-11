@@ -90,7 +90,7 @@ class Screenshots {
         compose.onNodeWithText("Category".uppercase()).performScrollTo()
     }
     @Test fun formMission() = shoot("form-mission", Demo.Options(), setup = { m ->
-        // Added from a mission's page: its category is fixed, and there is no Repeat.
+        // Added from a mission's page: its mission's category, fixed, and no Repeat.
         m.openAddTask(goalId = m.world().missions.first { it.name == "Repaint the hall" }.id, noDay = true)
     })
     @Test fun formAdvanced() = shoot("form-advanced", Demo.Options(form = "add")) {
