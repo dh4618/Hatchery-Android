@@ -216,6 +216,19 @@ fun WaitingRow(item: Waiting, showMission: Boolean = true) {
     }
 }
 
+/** A date that matters, as a small label: in the accent when it is close or gone, else quiet
+ *  on the page's colour, so it still stands out on Up next's grey. */
+@Composable
+fun DateChip(text: String, hot: Boolean) {
+    val p = LocalPalette.current
+    Text(
+        text,
+        Modifier.background(if (hot) p.accentSoft else p.bgColor, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
+        style = p.ui(11, FontWeight.SemiBold).copy(color = if (hot) p.accentColor else p.inkColor),
+        maxLines = 1,
+    )
+}
+
 /** A row of Up next, on today's page: tick it to do it now, or put it on today. */
 @Composable
 fun UpNextRow(item: Waiting) {
@@ -235,8 +248,12 @@ fun UpNextRow(item: Waiting) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     val mission = world.goal(item.missionId)
                     if (mission != null) MissionTag(mission) else SomedayTag()
-                    item.deadline?.let { DeadlineText(it) }
-                    WaitedText(item, hotMissed = false)
+                    // When it is due, and a day it missed, stand out as labels: they are why it
+                    // is up next.
+                    item.deadline?.let { val (text, hot) = deadlineWords(it, world.today, lang); DateChip(text, hot) }
+                    val missed = item.missedOn
+                    if (missed != null) DateChip(lang.t("waiting.missed", mapOf("date" to lang.shortDate(missed))), hot = true)
+                    else WaitedText(item, hotMissed = false)
                 }
             }
         }
