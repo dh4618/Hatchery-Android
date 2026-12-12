@@ -196,6 +196,10 @@ data class Goal(
     val parentId: String? = null,
     /** For a mission: when it must be finished by, if anything. */
     val deadline: DateKey? = null,
+    /** The colour it wears, of Goals.COLOR_SLOTS: given when a category is made, and written
+     *  once on one from before, so it never moves. Takes the place of `colorSlot`, which
+     *  counted in fives. */
+    val color: Int? = null,
 ) {
     /** Durable: the date is what drives the achieved badge, so an achievement survives tasks
      *  added under the goal later. */
@@ -213,6 +217,7 @@ data class Goal(
         icon?.let { put("icon", it) }
         parentId?.let { put("parentId", it) }
         deadline?.let { put("deadline", it) }
+        color?.let { put("color", it) }
     }
 
     companion object {
@@ -221,7 +226,7 @@ data class Goal(
             val id = o.string("id") ?: return null
             return Goal(
                 id, o.string("name") ?: "", o.string("kind"), o.nonEmptyString("achievedDate"), o.int("colorSlot"),
-                o.nonEmptyString("icon"), o.nonEmptyString("parentId"), o.nonEmptyString("deadline"),
+                o.nonEmptyString("icon"), o.nonEmptyString("parentId"), o.nonEmptyString("deadline"), o.int("color"),
             )
         }
     }

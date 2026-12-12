@@ -17,7 +17,7 @@ Firestore timestamps or references. Times are seconds since 1970 as numbers. Dat
 
 | Collection | Document id | Fields |
 |---|---|---|
-| `goals` | the goal's id | `id`, `name`, `kind` (`"project"` — a mission — or absent for a category), `achievedDate`, `colorSlot`, `icon`, and for a mission `parentId` (its category) and `deadline`, **`position`** |
+| `goals` | the goal's id | `id`, `name`, `kind` (`"project"` — a mission — or absent for a category), `achievedDate`, `colorSlot` (a colour counted in fives, from before `color`), `color` (a category's colour, 0–7: given when it is made, and written once on one from before; wins over `colorSlot`), `icon`, and for a mission `parentId` (its category) and `deadline`, **`position`** |
 | `repeats` | the repeat's id | `id`, `name`, `time` (`"HH:mm"`), `goalId`, `freq` (`"weekly"`, `"monthly"`, or absent for weekly), `days` (weekdays, 0 = Sunday), `monthDays`, `createdDate`, `endDate`, **`position`** |
 | `presets` | the preset's id | `id`, `name`, `time`, `goalId`, `carryOver`, **`position`** |
 | `tasks` | the task's id | `id`, `name`, `time`, `goalId`, `carryOver`, `deadline`, `addedOn` (the day it first went on a list with no day), `fromList` (`true` only: ticked straight from a list), **`date`** (the day it is stored on), **`position`** (its order on that day) |

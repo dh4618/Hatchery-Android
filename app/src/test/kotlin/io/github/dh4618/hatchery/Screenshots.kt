@@ -5,6 +5,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -52,6 +55,11 @@ class Screenshots {
 
     @Test fun day() = shoot("day", Demo.Options())
     @Test fun dayDark() = shoot("day-dark", Demo.Options(theme = "dark"))
+    @Test fun upNext() = shoot("up-next", Demo.Options()) {
+        // Further down today: Up next, its due and missed days as labels.
+        compose.onNodeWithText("All plans ›").performScrollTo()
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f) }
+    }
     @Test fun dayChinese() = shoot("day-zh", Demo.Options(language = "zh-CN"))
     @Test fun form() = shoot("form", Demo.Options(form = "add"))
     @Test fun formDeadline() = shoot("form-deadline", Demo.Options(form = "add")) {

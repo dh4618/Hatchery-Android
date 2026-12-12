@@ -135,20 +135,31 @@ class AppModelTests {
     @Test
     fun aCategoryIsMadeFromItsFormOrByNameAndIsNeverAMission() {
         val m = model()
-        val id = assertNotNull(m.saveCategory(m.newCategory("Garden").copy(colorSlot = 3, icon = "leaf")))
+        val id = assertNotNull(m.saveCategory(m.newCategory("Garden").copy(icon = "leaf")))
         val made = assertNotNull(m.snapshot.goals.firstOrNull { it.id == id })
         assertEquals("ongoing", made.kind)
-        assertEquals(3, made.colorSlot)
+        assertEquals(0, made.color, "the first colour, none being used")
         assertEquals("leaf", made.icon)
         assertNull(made.parentId, "a category sits under nothing")
-        // Changed from its page: the same category, renamed and recoloured.
-        assertEquals(id, m.saveCategory(io.github.dh4618.hatchery.model.CategoryDraft.of(made, 1).copy(name = "Yard")))
+        // Changed from its page: the same category, renamed; its colour stays.
+        assertEquals(id, m.saveCategory(io.github.dh4618.hatchery.model.CategoryDraft.of(made).copy(name = "Yard")))
         assertEquals("Yard", m.snapshot.goals.single { it.id == id }.name)
-        assertEquals(1, m.snapshot.goals.single { it.id == id }.colorSlot)
-        // From inside a form, by its name alone; a blank name makes nothing.
-        assertNotNull(m.addCategory("Music"))
+        assertEquals(0, m.snapshot.goals.single { it.id == id }.color)
+        // From inside a form, by its name alone, in the next free colour; a blank name makes nothing.
+        val music = assertNotNull(m.addCategory("Music"))
+        assertEquals(1, m.snapshot.goals.single { it.id == music }.color)
         assertNull(m.addCategory("  "))
         assertEquals(listOf("Yard", "Music"), m.snapshot.goals.map { it.name })
+    }
+
+    @Test
+    fun oldCategoriesHaveTheirColoursWrittenDownOnce() {
+        val m = model()
+        m.local.apply { Ledger.saveGoal(it, Goal("a", "Home")) }
+        m.local.apply { Ledger.saveGoal(it, Goal("b", "Work", colorSlot = 6)) }
+        m.refresh()
+        val goals = model().snapshot.goals
+        assertEquals(listOf(0, 1), goals.map { it.color }, "each the colour it wore: its place, and its old slot in fives")
     }
 
     @Test
