@@ -92,11 +92,15 @@ class Screenshots {
         compose.onNodeWithText("New category").performScrollTo().performClick()
     }
     @Test fun formCategory() = shoot("form-category", Demo.Options(form = "add")) {
-        // The Category field opened: categories, their missions under them, and New category.
+        // The Category field opened: no category, the categories, and New category.
         compose.onNodeWithTag("category-field").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Category".uppercase()).performScrollTo()
     }
+    @Test fun formMission() = shoot("form-mission", Demo.Options(), setup = { m ->
+        // Added from a mission's page: its mission's category, fixed, and no Repeat.
+        m.openAddTask(goalId = m.world().missions.first { it.name == "Repaint the hall" }.id, noDay = true)
+    })
     @Test fun formAdvanced() = shoot("form-advanced", Demo.Options(form = "add")) {
         compose.onNodeWithText("Advanced settings").performScrollTo().performClick()
         compose.waitForIdle()

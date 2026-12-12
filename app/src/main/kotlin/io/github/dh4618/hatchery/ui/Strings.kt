@@ -475,6 +475,7 @@ object Strings {
         "task.sumCarry" to "carry over",
         "task.sumQuick" to "Quick add",
         "task.whenRepeat" to "Repeat",
+        "task.goalFromMission" to "It's for the mission {name}, so it takes that mission's category.",
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -922,5 +923,6 @@ object Strings {
         "task.sumCarry" to "顺延",
         "task.sumQuick" to "快速添加",
         "task.whenRepeat" to "重复",
+        "task.goalFromMission" to "它属于目标「{name}」，所以沿用这个目标的分类。",
     )
 }

@@ -325,7 +325,9 @@ private fun WhenField(form: TaskForm, change: (TaskForm) -> Unit) {
     val adding = form.mode == TaskForm.Mode.ADD
     if (!adding && form.repeats) return
     val other = !form.repeats && !form.noDay && form.date != world.today
-    val canRepeat = adding && !(form.lockRepeats && !form.repeats)
+    // A mission has no repeats, so its task is never offered one.
+    val forMission = world.goal(form.goalId)?.isMission == true
+    val canRepeat = adding && !forMission && !(form.lockRepeats && !form.repeats)
     val canOnce = !(adding && form.lockRepeats && form.repeats)
     val choices = buildList {
         if (canOnce) {
@@ -380,9 +382,10 @@ private fun DeadlineField(form: TaskForm, change: (TaskForm) -> Unit) {
     }
 }
 
-/** Where the task belongs: no category, a category, or a mission under its category (a
- *  one-off only). One choice in one tree, as Plans draws it, so a task and its mission can
- *  never disagree. Closed, it is a row naming the choice; open, the tree. */
+/** Where the task belongs. A task for a mission takes its mission's category, shown as a
+ *  fixed line: it was added from the mission, and stays in it. Any other task picks a
+ *  category, or none, from a list of categories only. Closed, it is a row naming the choice;
+ *  open, the list. */
 @Composable
 private fun CategoryField(form: TaskForm, change: (TaskForm) -> Unit) {
     val world = LocalWorld.current
@@ -390,27 +393,35 @@ private fun CategoryField(form: TaskForm, change: (TaskForm) -> Unit) {
     val lang = LocalLang.current
     var open by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
-    val oneOff = !form.repeats && !form.presetMode
     val chosen = world.goal(form.goalId)
     val category = world.categoryOf(form.goalId)
     val mission = chosen?.takeIf { it.isMission }
+    val shape = RoundedCornerShape(10.dp)
+    val mark: @Composable () -> Unit = {
+        if (category != null) GoalMark(category.icon, p.goal(world.colorSlot(category)), size = 15.dp, dot = 9.dp)
+        else Box(Modifier.size(9.dp).clip(CircleShape).background(p.mutedColor))
+    }
     Field(lang.t("task.goal")) {
-        val shape = RoundedCornerShape(10.dp)
+        if (mission != null) {
+            Row(
+                Modifier.fillMaxWidth().testTag("category-field").clip(shape).background(p.lineColor.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                mark()
+                Text(category?.name ?: lang.t("common.others"), Modifier.weight(1f), style = p.ui(15).copy(color = p.inkColor), maxLines = 1)
+            }
+            Hint(lang.t("task.goalFromMission", mapOf("name" to mission.name)), Modifier.padding(top = 4.dp))
+            return@Field
+        }
         Column(Modifier.fillMaxWidth().clip(shape).background(p.bgColor).border(1.dp, p.lineColor, shape)) {
             Row(
                 Modifier.fillMaxWidth().testTag("category-field").clickable(role = Role.Button) { open = !open }.padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (category != null) GoalMark(category.icon, p.goal(world.colorSlot(category)), size = 15.dp, dot = 9.dp)
-                else Box(Modifier.size(9.dp).clip(CircleShape).background(p.mutedColor))
-                Text(
-                    buildString {
-                        append(category?.name ?: lang.t("common.others"))
-                        if (mission != null && oneOff) append(" › ").append(mission.name)
-                    },
-                    Modifier.weight(1f), style = p.ui(15).copy(color = p.inkColor), maxLines = 1,
-                )
+                mark()
+                Text(category?.name ?: lang.t("common.others"), Modifier.weight(1f), style = p.ui(15).copy(color = p.inkColor), maxLines = 1)
                 Icon(Icons.Outlined.ExpandMore, null, tint = p.mutedColor, modifier = Modifier.size(18.dp).rotate(if (open) 0f else -90f))
             }
             if (open) {
@@ -418,24 +429,11 @@ private fun CategoryField(form: TaskForm, change: (TaskForm) -> Unit) {
                 TreeRow(lang.t("common.others"), chosen == null, indent = false, onClick = { pick(null) }) {
                     Box(Modifier.size(9.dp).clip(CircleShape).background(p.mutedColor))
                 }
-                // An achieved category or mission takes no new work, but stays for a task that
-                // already belongs to it, so editing can't silently strip it.
+                // An achieved category takes no new work, but stays for a task that already
+                // belongs to it, so editing can't silently strip it.
                 for (c in world.categories.filter { !it.isAchieved || category?.id == it.id }) {
                     TreeRow(c.name, chosen?.id == c.id, indent = false, onClick = { pick(c.id) }) {
                         GoalMark(c.icon, p.goal(world.colorSlot(c)), size = 15.dp, dot = 9.dp)
-                    }
-                    if (oneOff) for (m in world.missions.filter { it.parentId == c.id && (!it.isAchieved || it.id == chosen?.id) }) {
-                        TreeRow(m.name, chosen?.id == m.id, indent = true, onClick = { pick(m.id) }) {
-                            Icon(Icons.Outlined.Flag, null, tint = p.goal(world.colorSlot(c)), modifier = Modifier.size(14.dp))
-                        }
-                    }
-                }
-                if (oneOff) {
-                    val known = world.categories.map { it.id }.toSet()
-                    for (m in world.missions.filter { (it.parentId == null || it.parentId !in known) && (!it.isAchieved || it.id == chosen?.id) }) {
-                        TreeRow(m.name, chosen?.id == m.id, indent = false, onClick = { pick(m.id) }) {
-                            Icon(Icons.Outlined.Flag, null, tint = p.mutedColor, modifier = Modifier.size(14.dp))
-                        }
                     }
                 }
                 Row(
@@ -511,7 +509,7 @@ private fun Advanced(form: TaskForm, change: (TaskForm) -> Unit) {
                 Column {
                     // A task with no day already waits until it is done.
                     if (!form.noDay) ToggleRow(lang.t("task.keepUntilComplete"), form.carryOver, { change(form.copy(carryOver = it)) })
-                    if (!form.presetMode) ToggleRow(lang.t("task.saveAsPreset"), form.saveAsPreset, { change(form.copy(saveAsPreset = it)) })
+                    if (!form.presetMode && world.goal(form.goalId)?.isMission != true) ToggleRow(lang.t("task.saveAsPreset"), form.saveAsPreset, { change(form.copy(saveAsPreset = it)) })
                 }
             }
         }
