@@ -110,6 +110,25 @@ class AppModelTests {
     }
 
     @Test
+    fun aTaskMovesIntoAMissionAndOutAgainKeepingItsDayAndCategory() {
+        val m = model()
+        m.local.apply { Ledger.saveGoal(it, Goal("home", "Home")) }
+        m.local.apply { Ledger.saveGoal(it, Goal("hall", "Repaint the hall", kind = "project", parentId = "home")) }
+        m.local.apply { Ledger.saveTask(it, OneOffTask("t", "Buy paint"), today) }
+        m.local.apply { Ledger.saveUndated(it, io.github.dh4618.hatchery.core.UndatedTask("u", "Sand the walls", goalId = "home")) }
+
+        m.setMission("t", "hall")
+        m.setMission("u", "hall")
+        assertEquals("hall", world(m).log.day(today).oneOff.single().goalId, "on its day, now in the mission")
+        assertEquals("hall", world(m).undated.single().goalId, "still waiting, now in the mission")
+
+        m.setMission("t", null)
+        m.setMission("u", null)
+        assertEquals("home", world(m).log.day(today).oneOff.single().goalId, "out of the mission, in its category")
+        assertEquals("home", world(m).undated.single().goalId)
+    }
+
+    @Test
     fun deletingAGoalClearsAFilterOnIt() {
         val m = model()
         m.local.apply { Ledger.saveGoal(it, Goal("g", "Home")) }

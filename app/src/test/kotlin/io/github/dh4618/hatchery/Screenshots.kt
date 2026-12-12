@@ -3,6 +3,7 @@ package io.github.dh4618.hatchery
 import android.app.Application
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.swipeUp
@@ -101,6 +102,14 @@ class Screenshots {
         // Added from a mission's page: its mission's category, fixed, and no Repeat.
         m.openAddTask(goalId = m.world().missions.first { it.name == "Repaint the hall" }.id, noDay = true)
     })
+    @Test fun changeMission() = shoot("change-mission", Demo.Options(tab = "missions"), setup = { m ->
+        // A waiting task's menu, then Change mission: none, or any open mission.
+        m.missionRoute = m.world().missions.first { it.name == "Repaint the hall" }.id
+    }) {
+        compose.onAllNodesWithContentDescription("More")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Change mission").performClick()
+    }
     @Test fun formAdvanced() = shoot("form-advanced", Demo.Options(form = "add")) {
         compose.onNodeWithText("Advanced settings").performScrollTo().performClick()
         compose.waitForIdle()

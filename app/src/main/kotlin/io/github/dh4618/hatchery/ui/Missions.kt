@@ -33,6 +33,8 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -181,6 +183,7 @@ fun WaitingRow(item: Waiting, showMission: Boolean = true) {
     val p = LocalPalette.current
     val lang = LocalLang.current
     var menu by remember { mutableStateOf(false) }
+    var missionMenu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().hairline(p).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { model.tickFromList(item) }.padding(horizontal = 4.dp, vertical = 6.dp),
@@ -204,6 +207,7 @@ fun WaitingRow(item: Waiting, showMission: Boolean = true) {
             IconAction(Icons.Outlined.MoreVert, lang.t("common.more"), { menu = true })
             DropdownMenu(menu, { menu = false }, containerColor = p.surfaceColor) {
                 MenuItem(lang.t("plan.title")) { menu = false; model.planning = item }
+                missionMenuLabel(item.missionId)?.let { MenuItem(it) { menu = false; missionMenu = true } }
                 val undated = world.undated.firstOrNull { it.id == item.id }
                 if (undated != null) {
                     MenuItem(lang.t("common.edit")) { menu = false; model.openEdit(undated) }
@@ -212,8 +216,52 @@ fun WaitingRow(item: Waiting, showMission: Boolean = true) {
                     MenuItem(lang.t("common.delete"), danger = true) { menu = false; model.deleteTask(item.id) }
                 }
             }
+            MissionMenu(missionMenu, item.missionId, { missionMenu = false }) { missionMenu = false; model.setMission(item.id, it) }
         }
     }
+}
+
+/** Which mission a one-off task is in, as a menu: none, or any mission still open (and the
+ *  one it is in, even achieved). Picking moves it at once. */
+@Composable
+fun MissionMenu(expanded: Boolean, current: String?, onDismiss: () -> Unit, pick: (String?) -> Unit) {
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    DropdownMenu(expanded, onDismiss, containerColor = p.surfaceColor) {
+        PickItem(lang.t("task.outOfMission"), current == null, { pick(null) }) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(p.mutedColor))
+        }
+        for (m in world.missions.filter { !it.isAchieved || it.id == current }) {
+            val category = world.categoryOf(m.id)
+            PickItem(m.name, m.id == current, { pick(m.id) }) {
+                Icon(Icons.Filled.Flag, null, tint = category?.let { p.goal(world.colorSlot(it)) } ?: p.mutedColor, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+/** The task menu's line for MissionMenu, or null when there is no mission to move it to. */
+@Composable
+fun missionMenuLabel(current: String?): String? {
+    val world = LocalWorld.current
+    val lang = LocalLang.current
+    return when {
+        current != null -> lang.t("task.changeMission")
+        world.missions.any { !it.isAchieved } -> lang.t("task.addToMission")
+        else -> null
+    }
+}
+
+@Composable
+private fun PickItem(text: String, on: Boolean, onClick: () -> Unit, mark: @Composable () -> Unit) {
+    val p = LocalPalette.current
+    DropdownMenuItem(
+        text = { Text(text, style = p.ui(15, if (on) FontWeight.SemiBold else FontWeight.Normal).copy(color = if (on) p.accentColor else p.inkColor), maxLines = 1) },
+        onClick = onClick,
+        leadingIcon = { Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) { mark() } },
+        trailingIcon = if (on) ({ Icon(Icons.Outlined.Check, null, tint = p.accentColor, modifier = Modifier.size(16.dp)) }) else null,
+    )
 }
 
 /** A date that matters, as a small label: in the accent when it is close or gone, else quiet
