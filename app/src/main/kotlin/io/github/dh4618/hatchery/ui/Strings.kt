@@ -396,7 +396,6 @@ object Strings {
         "tab.missions" to "Plans",
         "task.deadline" to "Deadline",
         "task.mission" to "Mission",
-        "task.noDayHint" to "With no day, it waits in {name} until you plan it.",
         "task.noDeadline" to "None",
         "task.noMission" to "No category",
         "task.setDeadline" to "Pick a date",
@@ -476,6 +475,8 @@ object Strings {
         "task.sumQuick" to "Quick add",
         "task.whenRepeat" to "Repeat",
         "task.goalFromMission" to "It's for the mission {name}, so it takes that mission's category.",
+        "task.waitsInMission" to "It waits in {name} until you give it a day.",
+        "task.waitsInSomeday" to "It waits in your Someday list until you give it a day.",
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -844,7 +845,6 @@ object Strings {
         "tab.missions" to "计划",
         "task.deadline" to "截止日期",
         "task.mission" to "目标",
-        "task.noDayHint" to "不定日期时，它会在「{name}」里等你安排。",
         "task.noDeadline" to "无",
         "task.noMission" to "无分类",
         "task.setDeadline" to "选个日期",
@@ -924,5 +924,7 @@ object Strings {
         "task.sumQuick" to "快速添加",
         "task.whenRepeat" to "重复",
         "task.goalFromMission" to "它属于目标「{name}」，所以沿用这个目标的分类。",
+        "task.waitsInMission" to "它会在「{name}」里等你安排日期。",
+        "task.waitsInSomeday" to "它会在「某天」清单里等你安排日期。",
     )
 }

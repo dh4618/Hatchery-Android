@@ -101,6 +101,14 @@ class Screenshots {
         // Added from a mission's page: its mission's category, fixed, and no Repeat.
         m.openAddTask(goalId = m.world().missions.first { it.name == "Repaint the hall" }.id, noDay = true)
     })
+    @Test fun formMissionNote() = shoot("form-mission-note", Demo.Options(), setup = { m ->
+        // Its fixed category tapped: it says why it can't change.
+        m.openAddTask(goalId = m.world().missions.first { it.name == "Repaint the hall" }.id, noDay = true)
+    }) {
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("category-field").performClick()
+        compose.mainClock.advanceTimeBy(1000)
+    }
     @Test fun formAdvanced() = shoot("form-advanced", Demo.Options(form = "add")) {
         compose.onNodeWithText("Advanced settings").performScrollTo().performClick()
         compose.waitForIdle()
