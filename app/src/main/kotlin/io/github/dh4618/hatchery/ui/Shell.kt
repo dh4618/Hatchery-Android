@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.dh4618.hatchery.core.Sprites
@@ -132,7 +133,16 @@ private fun TabBar() {
                 selectedIconColor = p.accentColor, selectedTextColor = p.accentColor, indicatorColor = p.accentSoft,
                 unselectedIconColor = p.mutedColor, unselectedTextColor = p.mutedColor,
             )
-            val egg = remember { BitmapPainter(PixelCache.image(Sprites.mysteryEgg, Frame.STILL, 0), filterQuality = FilterQuality.None) }
+            // The egg fills only part of its frame, so it is cropped to its drawn pixels and
+            // drawn at 4/3 dp a pixel: about as tall as the bar's other icons.
+            val eggBox = remember { Sprites.mysteryEgg.let { Sprites.contentBox(it.pixels(Frame.STILL), it.w, it.h) } }
+            val egg = remember {
+                BitmapPainter(
+                    PixelCache.image(Sprites.mysteryEgg, Frame.STILL, 0),
+                    srcOffset = IntOffset(eggBox.x, eggBox.y), srcSize = IntSize(eggBox.w, eggBox.h),
+                    filterQuality = FilterQuality.None,
+                )
+            }
             for (tab in AppTab.entries) {
                 NavigationBarItem(
                     selected = model.tab == tab,
@@ -144,11 +154,9 @@ private fun TabBar() {
                             // The pet tab's icon is the pixel egg, in the bar's colour.
                             // A dot when the starter egg can be hatched.
                             AppTab.PET -> BadgedBox(badge = { if (world.starterReady) Badge(containerColor = p.accentColor) }) {
-                                Icon(egg, null, Modifier.size(24.dp))
-                            }
-                            // A dot when something is missed or a mission has gone quiet.
-                            AppTab.MISSIONS -> BadgedBox(badge = { if (world.missionsNeedLook) Badge(containerColor = p.accentColor) }) {
-                                Icon(tabIcon(tab), null, Modifier.size(24.dp))
+                                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                                    Icon(egg, null, Modifier.size(width = (eggBox.w * 4f / 3f).dp, height = (eggBox.h * 4f / 3f).dp))
+                                }
                             }
                             else -> Icon(tabIcon(tab), null, Modifier.size(24.dp))
                         }

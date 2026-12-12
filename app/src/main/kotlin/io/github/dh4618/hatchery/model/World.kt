@@ -89,11 +89,6 @@ class World(val snapshot: Snapshot, val today: DateKey) {
     val lastTicked: Map<String, DateKey> = Missions.lastTicked(log, snapshot.goals)
     /** Missions achieved whose chest is waiting to be collected (MissionExtras.kt). */
     val chests: List<MissionChest> = Missions.chestsWaiting(snapshot.goals, log, snapshot.undated, game)
-    /** Something on the Missions tab wants a look: a task missed, or a mission gone quiet. A dot
-     *  on the tab says so. */
-    val missionsNeedLook: Boolean
-        get() = waiting.any { it.missedOn != null } ||
-            missions.any { !it.isAchieved && Missions.isQuiet(it.id, log, undated) }
     /** Plan today's list and which are ticked to start with. */
     val planToday: Missions.PlanToday get() = Missions.planToday(waiting, lastTicked, today)
     /** The pet that remembers, on the Pet tab: one whose name you know (the one on show if so),
