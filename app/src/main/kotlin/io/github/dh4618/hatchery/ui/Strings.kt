@@ -475,6 +475,9 @@ object Strings {
         "task.sumQuick" to "Quick add",
         "task.whenRepeat" to "Repeat",
         "task.goalFromMission" to "It's for the mission {name}, so it takes that mission's category.",
+        "task.addToMission" to "Add to a mission",
+        "task.changeMission" to "Change mission",
+        "task.outOfMission" to "Not in a mission",
         "task.waitsInMission" to "It waits in {name} until you give it a day.",
         "task.waitsInSomeday" to "It waits in your Someday list until you give it a day.",
     )
@@ -924,6 +927,9 @@ object Strings {
         "task.sumQuick" to "快速添加",
         "task.whenRepeat" to "重复",
         "task.goalFromMission" to "它属于目标「{name}」，所以沿用这个目标的分类。",
+        "task.addToMission" to "加入目标",
+        "task.changeMission" to "更换目标",
+        "task.outOfMission" to "不属于任何目标",
         "task.waitsInMission" to "它会在「{name}」里等你安排日期。",
         "task.waitsInSomeday" to "它会在「某天」清单里等你安排日期。",
     )

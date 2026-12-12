@@ -766,6 +766,22 @@ class AppModel(
 
     fun deleteUndated(id: String) = perform { store.apply { Ledger.deleteUndated(it, id) } }
 
+    /** Puts a one-off task, on a day or waiting, into a mission, or takes it out with null. Taken
+     *  out, it stays in the mission's category. It keeps its day, or keeps waiting, as it was:
+     *  out of a mission, a task with no day waits in Someday. */
+    fun setMission(taskId: String, missionId: String?) = perform {
+        val w = world()
+        fun goal(current: String?): String? = missionId ?: w.goal(current)?.takeIf { it.isMission }?.parentId ?: current
+        val dated = w.log.dates.firstNotNullOfOrNull { d -> w.log.day(d).oneOff.firstOrNull { it.id == taskId }?.let { d to it } }
+        if (dated != null) {
+            val (date, task) = dated
+            store.apply { Ledger.saveTask(it, task.copy(goalId = goal(task.goalId)), date) }
+            return@perform
+        }
+        val waiting = w.undated.firstOrNull { it.id == taskId } ?: return@perform
+        store.apply { Ledger.saveUndated(it, waiting.copy(goalId = goal(waiting.goalId))) }
+    }
+
     /** Saves a mission from its sheet. False when it is not fit to save. */
     fun saveMission(draft: MissionDraft): Boolean {
         val name = draft.name.trim()

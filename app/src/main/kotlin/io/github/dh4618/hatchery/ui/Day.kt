@@ -373,6 +373,8 @@ fun TaskRow(task: TaskInstance, date: DateKey, hideGoal: Boolean = false) {
     val done = world.log.isDone(date, task.id)
     var box by remember { mutableStateOf<Offset?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var missionMenu by remember { mutableStateOf(false) }
+    val inMission = world.goal(task.goalId)?.takeIf { it.isMission }?.id
     Column(Modifier.fillMaxWidth().hairline(p)) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -415,9 +417,11 @@ fun TaskRow(task: TaskInstance, date: DateKey, hideGoal: Boolean = false) {
                             world.deadline(task.deadline, task.goalId), task.addedOn, null, task.carriedFrom ?: date,
                         )
                     }
+                    if (!done) missionMenuLabel(inMission)?.let { MenuItem(it) { menu = false; missionMenu = true } }
                     MenuItem(lang.t("common.delete"), danger = true) { menu = false; model.deleteTask(task.id) }
                 }
             }
+            MissionMenu(missionMenu, inMission, { missionMenu = false }) { missionMenu = false; model.setMission(task.id, it) }
         }
     }
     val from = task.carriedFrom
