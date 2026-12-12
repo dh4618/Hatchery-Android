@@ -2,6 +2,17 @@
 
 package io.github.dh4618.hatchery.ui
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -358,7 +369,7 @@ private fun WhenField(form: TaskForm, change: (TaskForm) -> Unit) {
         if (picking && other) InlineCalendar(form.date, world.today, Modifier.padding(top = 4.dp)) { change(form.copy(date = it)); picking = false }
         if (form.noDay && !form.repeats) {
             val mission = world.goal(form.goalId)?.takeIf { it.isMission }
-            Hint(lang.t("task.noDayHint", mapOf("name" to (mission?.name ?: lang.t("someday.title")))), Modifier.padding(top = 4.dp))
+            Hint(mission?.let { lang.t("task.waitsInMission", mapOf("name" to it.name)) } ?: lang.t("task.waitsInSomeday"), Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -403,15 +414,34 @@ private fun CategoryField(form: TaskForm, change: (TaskForm) -> Unit) {
     }
     Field(lang.t("task.goal")) {
         if (mission != null) {
+            // Fixed: a tap shakes it and says why for a few seconds. A new tap starts over.
+            var taps by remember { mutableIntStateOf(0) }
+            var showingNote by remember { mutableStateOf(false) }
+            val shake = remember { Animatable(0f) }
+            LaunchedEffect(taps) {
+                if (taps == 0) return@LaunchedEffect
+                showingNote = true
+                launch {
+                    for (x in listOf(-6f, 6f, -4f, 0f)) shake.animateTo(x, tween(50))
+                }
+                delay(4000)
+                showingNote = false
+            }
             Row(
-                Modifier.fillMaxWidth().testTag("category-field").clip(shape).background(p.lineColor.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 11.dp),
+                Modifier.fillMaxWidth().testTag("category-field").offset { IntOffset(shake.value.dp.roundToPx(), 0) }
+                    .clip(shape).background(p.lineColor.copy(alpha = 0.35f))
+                    .clickable(role = Role.Button) { taps += 1 }
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 mark()
                 Text(category?.name ?: lang.t("common.others"), Modifier.weight(1f), style = p.ui(15).copy(color = p.inkColor), maxLines = 1)
+                Icon(Icons.Filled.Lock, null, tint = p.mutedColor, modifier = Modifier.size(14.dp))
             }
-            Hint(lang.t("task.goalFromMission", mapOf("name" to mission.name)), Modifier.padding(top = 4.dp))
+            AnimatedVisibility(showingNote, enter = fadeIn(), exit = fadeOut()) {
+                Hint(lang.t("task.goalFromMission", mapOf("name" to mission.name)), Modifier.padding(top = 4.dp))
+            }
             return@Field
         }
         Column(Modifier.fillMaxWidth().clip(shape).background(p.bgColor).border(1.dp, p.lineColor, shape)) {

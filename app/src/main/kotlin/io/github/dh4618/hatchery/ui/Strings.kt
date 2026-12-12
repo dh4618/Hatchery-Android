@@ -396,7 +396,6 @@ object Strings {
         "tab.missions" to "Plans",
         "task.deadline" to "Deadline",
         "task.mission" to "Mission",
-        "task.noDayHint" to "With no day, it waits in {name} until you plan it.",
         "task.noDeadline" to "None",
         "task.noMission" to "No category",
         "task.setDeadline" to "Pick a date",
@@ -479,6 +478,8 @@ object Strings {
         "task.addToMission" to "Add to a mission",
         "task.changeMission" to "Change mission",
         "task.outOfMission" to "Not in a mission",
+        "task.waitsInMission" to "It waits in {name} until you give it a day.",
+        "task.waitsInSomeday" to "It waits in your Someday list until you give it a day.",
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -847,7 +848,6 @@ object Strings {
         "tab.missions" to "计划",
         "task.deadline" to "截止日期",
         "task.mission" to "目标",
-        "task.noDayHint" to "不定日期时，它会在「{name}」里等你安排。",
         "task.noDeadline" to "无",
         "task.noMission" to "无分类",
         "task.setDeadline" to "选个日期",
@@ -930,5 +930,7 @@ object Strings {
         "task.addToMission" to "加入目标",
         "task.changeMission" to "更换目标",
         "task.outOfMission" to "不属于任何目标",
+        "task.waitsInMission" to "它会在「{name}」里等你安排日期。",
+        "task.waitsInSomeday" to "它会在「某天」清单里等你安排日期。",
     )
 }
