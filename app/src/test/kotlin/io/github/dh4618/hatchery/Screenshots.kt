@@ -125,6 +125,18 @@ class Screenshots {
     }) {
         compose.mainClock.advanceTimeBy(1000)
     }
+    // A mission with nothing in it yet: "No tasks yet" in place of 0/0 and an empty bar.
+    private fun emptyMission(m: AppModel) {
+        val home = m.world().categories.first { it.name == "Home" }.id
+        m.saveMission(io.github.dh4618.hatchery.model.MissionDraft(name = "Sort the loft", parentId = home, deadline = io.github.dh4618.hatchery.core.Dates.addDays(m.today, 30)))
+    }
+    @Test fun missionEmpty() = shoot("mission-empty", Demo.Options(tab = "missions"), setup = ::emptyMission)
+    @Test fun missionsEmptyCard() = shoot("missions-empty-card", Demo.Options(tab = "missions"), setup = { m ->
+        emptyMission(m)
+        m.missionRoute = null
+    }) {
+        compose.onNodeWithText("Sort the loft").performScrollTo()
+    }
     @Test fun formAdvanced() = shoot("form-advanced", Demo.Options(form = "add")) {
         compose.onNodeWithText("Advanced settings").performScrollTo().performClick()
         compose.waitForIdle()
