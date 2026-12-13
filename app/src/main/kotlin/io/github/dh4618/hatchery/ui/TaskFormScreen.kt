@@ -2,6 +2,10 @@
 
 package io.github.dh4618.hatchery.ui
 
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TimeInputDefaults
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.TimeInput
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.IntOffset
@@ -38,7 +42,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.DatePickerColors
@@ -46,9 +49,6 @@ import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -286,41 +286,50 @@ fun DateSegments(
 private fun TimeField(form: TaskForm, change: (TaskForm) -> Unit) {
     val p = LocalPalette.current
     val lang = LocalLang.current
+    // Once set, the second choice shows the time itself, as Pick a day shows the day; choosing
+    // it opens the time under it, and choosing it again closes it.
     var picking by remember { mutableStateOf(false) }
     Field(lang.t("task.time")) {
-        Segmented(listOf(false to lang.t("task.anyTime"), true to lang.t("task.setTime")), form.hasTime, { change(form.copy(hasTime = it)) })
-        if (form.hasTime) PickerButton(form.time, { picking = true }, Modifier.padding(top = 4.dp))
-    }
-    if (picking) {
-        val parts = form.time.split(":").mapNotNull { it.toIntOrNull() }
-        val context = LocalContext.current
-        val state = rememberTimePickerState(parts.getOrElse(0) { 9 }, parts.getOrElse(1) { 0 }, android.text.format.DateFormat.is24HourFormat(context))
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            containerColor = p.surfaceColor,
-            text = {
-                TimePicker(
-                    state,
-                    colors = TimePickerDefaults.colors(
-                        clockDialColor = p.bgColor, selectorColor = p.accentColor, containerColor = p.surfaceColor,
-                        timeSelectorSelectedContainerColor = p.accentSoft, timeSelectorSelectedContentColor = p.accentColor,
-                        timeSelectorContainerColor = p.bgColor, timeSelectorContentColor = p.inkColor,
-                        clockDialSelectedContentColor = p.onAccentColor, clockDialContentColor = p.inkColor,
-                        periodSelectorSelectedContainerColor = p.accentSoft, periodSelectorSelectedContentColor = p.accentColor,
-                        periodSelectorContentColor = p.mutedColor, periodSelectorBorderColor = p.lineColor,
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    change(form.copy(time = "%02d:%02d".format(state.hour, state.minute)))
-                    picking = false
-                }) { Text(lang.t("common.done"), style = p.ui(14, FontWeight.SemiBold).copy(color = p.accentColor)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { picking = false }) { Text(lang.t("common.cancel"), style = p.ui(14).copy(color = p.mutedColor)) }
+        Segmented(
+            listOf(false to lang.t("task.anyTime"), true to (if (form.hasTime) form.time else lang.t("task.setTime"))),
+            form.hasTime,
+            { on ->
+                if (on && form.hasTime) picking = !picking
+                else {
+                    change(form.copy(hasTime = on))
+                    picking = on
+                }
             },
         )
+        if (form.hasTime && picking) {
+            val parts = form.time.split(":").mapNotNull { it.toIntOrNull() }
+            val context = LocalContext.current
+            val state = rememberTimePickerState(parts.getOrElse(0) { 9 }, parts.getOrElse(1) { 0 }, android.text.format.DateFormat.is24HourFormat(context))
+            val latest by rememberUpdatedState(form)
+            LaunchedEffect(state.hour, state.minute) {
+                val time = "%02d:%02d".format(state.hour, state.minute)
+                if (time != latest.time) change(latest.copy(time = time))
+            }
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                TimeInput(
+                    state,
+                    colors = TimeInputDefaults.colors(
+                        containerColor = p.surfaceColor,
+                        periodSelectorBorderColor = p.lineColor,
+                        periodSelectorSelectedContainerColor = p.accentSoft,
+                        periodSelectorContainerColor = p.bgColor,
+                        periodSelectorSelectedContentColor = p.accentColor,
+                        periodSelectorContentColor = p.mutedColor,
+                        timeTextFieldColors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = p.accentColor, unfocusedTextColor = p.inkColor,
+                            focusedContainerColor = p.accentSoft, unfocusedContainerColor = p.bgColor,
+                            focusedBorderColor = p.accentColor, unfocusedBorderColor = p.lineColor,
+                            cursorColor = p.accentColor,
+                        ),
+                    ),
+                )
+            }
+        }
     }
 }
 

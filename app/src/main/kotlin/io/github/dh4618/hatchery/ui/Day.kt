@@ -189,7 +189,7 @@ private fun WeekStrip(date: DateKey) {
     val lang = LocalLang.current
     val monday = Dates.startOfWeek(date)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        WeekArrow(Icons.Outlined.ChevronLeft, lang.t("common.previous")) { model.selectedDate = Dates.addDays(date, -7) }
+        WeekArrow(Icons.Outlined.ChevronLeft, lang.t("common.previous")) { model.selectedDate = Dates.weekJump(date, -1, world.today) }
         for (i in 0 until 7) {
             val key = Dates.addDays(monday, i)
             val tasks = world.log.tasksOn(key)
@@ -212,7 +212,7 @@ private fun WeekStrip(date: DateKey) {
                 ProgressDot(done, tasks.size, dimmed = selected)
             }
         }
-        WeekArrow(Icons.Outlined.ChevronRight, lang.t("common.next")) { model.selectedDate = Dates.addDays(date, 7) }
+        WeekArrow(Icons.Outlined.ChevronRight, lang.t("common.next")) { model.selectedDate = Dates.weekJump(date, 1, world.today) }
     }
 }
 
