@@ -480,6 +480,7 @@ object Strings {
         "task.outOfMission" to "Not in a mission",
         "task.waitsInMission" to "It waits in {name} until you give it a day.",
         "task.waitsInSomeday" to "It waits in your Someday list until you give it a day.",
+        "game.eggAdded" to "Added to your collection",
         "mission.noTasks" to "No tasks yet",
     )
 
@@ -933,6 +934,7 @@ object Strings {
         "task.outOfMission" to "不属于任何目标",
         "task.waitsInMission" to "它会在「{name}」里等你安排日期。",
         "task.waitsInSomeday" to "它会在「某天」清单里等你安排日期。",
+        "game.eggAdded" to "已放进你的合集",
         "mission.noTasks" to "还没有任务",
     )
 }

@@ -114,6 +114,8 @@ class StarFlight(
     /** How high it is thrown: a flick for a tick near the counter, a lob from the bottom. */
     val lift: Float,
     val id: String = UUID.randomUUID().toString(),
+    /** A bought egg on its way from the store to the Pet tab, rather than a star. */
+    val egg: Boolean = false,
 ) {
     companion object {
         const val DURATION_MS = 580L
@@ -420,6 +422,17 @@ class AppModel(
     var counterCenter: Offset? by mutableStateOf(null)
     /** Bumped as each star lands, so the counter can squeeze. */
     var landings by mutableIntStateOf(0)
+        private set
+    /** Where a bought egg lands: the Pet tab's icon. */
+    var petTabCenter: Offset? by mutableStateOf(null)
+    /** Counts eggs landing on the Pet tab, which bounces for each. */
+    var eggLandings by mutableIntStateOf(0)
+        private set
+    /** Counts eggs bought, so the store card can say where the last one went. */
+    var eggsBought by mutableIntStateOf(0)
+        private set
+    /** When the last egg was bought, so its note shows only for a few seconds after. */
+    var eggBoughtAt = 0L
         private set
 
     val lang: Lang get() = Lang(language, dateStyle)
@@ -924,7 +937,16 @@ class AppModel(
     /** Taking in a hidden achievement's egg. */
     fun acceptGift(id: String) = play { game, _ -> game.acceptingGift(id, newId(), world().facts) }
 
-    fun buyEgg() = play { game, total -> game.buyingEgg(total, newId()) }
+    /** Buys an egg, and throws it from `from` (the store's egg) to the Pet tab, where it goes. */
+    fun buyEgg(from: Offset? = null) {
+        val before = world().game.eggsLeft
+        play { game, total -> game.buyingEgg(total, newId()) }
+        if (world().game.eggsLeft >= before) return
+        eggBoughtAt = clock()
+        eggsBought += 1
+        val to = petTabCenter
+        if (from != null && to != null) launchFlight(from, to, egg = true)
+    }
     fun buyItem(itemId: String) = play { game, total -> game.buyingItem(itemId, total) }
     fun open(eggId: String) = play { game, _ -> game.openingEgg(eggId, Random.nextInt(0, 100_000)) }
     fun select(id: String) = play { game, _ -> game.selecting(id) }
@@ -1109,7 +1131,10 @@ class AppModel(
 
     private fun launchStar(from: Offset, delayMs: Long = 0) {
         // The count still goes up; it just arrives without the journey.
-        val to = counterCenter ?: return
+        launchFlight(from, counterCenter ?: return, delayMs)
+    }
+
+    private fun launchFlight(from: Offset, to: Offset, delayMs: Long = 0, egg: Boolean = false) {
         if (reduceMotion) return
         val span = hypot(to.x - from.x, to.y - from.y)
         val density = context.resources.displayMetrics.density
@@ -1118,12 +1143,13 @@ class AppModel(
             from, to, clock() + delayMs,
             steps = (spanDp / 14).roundToInt().coerceIn(9, 26),
             lift = minOf(130f, 36f + spanDp * 0.24f).roundToInt() * density,
+            egg = egg,
         )
         flights.add(flight)
         scope.launch {
             delay(StarFlight.DURATION_MS + delayMs)
             flights.removeAll { it.id == flight.id }
-            landings += 1
+            if (egg) eggLandings += 1 else landings += 1
         }
     }
 

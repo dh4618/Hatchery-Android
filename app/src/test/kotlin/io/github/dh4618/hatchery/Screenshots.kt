@@ -118,6 +118,13 @@ class Screenshots {
         compose.onNodeWithTag("category-field").performClick()
         compose.mainClock.advanceTimeBy(1000)
     }
+    @Test fun storeEggBought() = shoot("store-egg-bought", Demo.Options(tab = "store"), setup = { m ->
+        // Just bought: the card says where the egg went. The clock is held so the note stays.
+        compose.mainClock.autoAdvance = false
+        m.buyEgg()
+    }) {
+        compose.mainClock.advanceTimeBy(1000)
+    }
     // A mission with nothing in it yet: "No tasks yet" in place of 0/0 and an empty bar.
     private fun emptyMission(m: AppModel) {
         val home = m.world().categories.first { it.name == "Home" }.id

@@ -154,7 +154,22 @@ private fun TabBar() {
                             // The pet tab's icon is the pixel egg, in the bar's colour.
                             // A dot when the starter egg can be hatched.
                             AppTab.PET -> BadgedBox(badge = { if (world.starterReady) Badge(containerColor = p.accentColor) }) {
-                                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                                // Where a bought egg lands, and bounces as it does, like the
+                                // star counter.
+                                var squeeze by remember { mutableFloatStateOf(1f) }
+                                LaunchedEffect(model.eggLandings) {
+                                    if (model.eggLandings == 0) return@LaunchedEffect
+                                    squeeze = 1.25f
+                                    delay(119)
+                                    squeeze = 0.9f
+                                    delay(119)
+                                    squeeze = 1f
+                                }
+                                Box(
+                                    Modifier.size(24.dp).scale(squeeze)
+                                        .onGloballyPositioned { model.petTabCenter = it.boundsInRoot().center },
+                                    contentAlignment = Alignment.Center,
+                                ) {
                                     Icon(egg, null, Modifier.size(width = (eggBox.w * 4f / 3f).dp, height = (eggBox.h * 4f / 3f).dp))
                                 }
                             }
@@ -249,7 +264,7 @@ private fun StarCounter() {
         QuestRing(world.quest.ticked) { PixelImage(Sprites.starSmall, 14.dp) }
         // Holds back the stars still in the air, so the number goes up as each one lands
         // rather than before it arrives.
-        androidx.compose.material3.Text("${maxOf(0, world.balance - model.flights.size)}", style = p.pixel(15, FontWeight.SemiBold).copy(color = p.accentColor))
+        androidx.compose.material3.Text("${maxOf(0, world.balance - model.flights.count { !it.egg })}", style = p.pixel(15, FontWeight.SemiBold).copy(color = p.accentColor))
     }
 }
 

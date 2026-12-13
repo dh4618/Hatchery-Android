@@ -24,7 +24,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** Ticking a task earns a star, and the star flies from the checkbox to the counter so you
- *  can see where it went. Nothing about a flight is stored; it is gone when it lands.
+ *  can see where it went; a bought egg flies the same way from the store to the Pet tab. Nothing about a flight is stored; it is gone when it lands.
  *
  *  Thrown, not dragged: it travels the straight line between the two points in whole hops,
  *  while a rise and fall bends that line into an arc, and it pops on launch and blinks out on
@@ -55,14 +55,19 @@ private fun Star(f: StarFlight, elapsed: Long) {
     val rise = if (k >= 16) 0.0 else fall
     val x = f.from.x + (f.to.x - f.from.x) * travel
     val y = f.from.y + (f.to.y - f.from.y) * travel - f.lift * rise
-    val half = with(density) { 13.5.dp.toPx() }
+    val size = if (f.egg) 36.dp else 27.dp
+    val half = with(density) { (size / 2).toPx() }
     Box(
         Modifier
             .offset { IntOffset((x - half).roundToInt(), (y - half).roundToInt()) }
             .scale(if (p < 0.10) 0.667f else 1f)
             .alpha(if (p < 0.97) 1f else 0f),
     ) {
-        PixelImage(Sprites.star, 27.dp)
-        PixelImage(Sprites.plusOne, 21.dp, Modifier.offset(x = 24.dp, y = (-12).dp))
+        if (f.egg) {
+            PixelImage(Sprites.mysteryEgg, size)
+        } else {
+            PixelImage(Sprites.star, size)
+            PixelImage(Sprites.plusOne, 21.dp, Modifier.offset(x = 24.dp, y = (-12).dp))
+        }
     }
 }
