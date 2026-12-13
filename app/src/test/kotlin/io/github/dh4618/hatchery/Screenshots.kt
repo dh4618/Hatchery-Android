@@ -118,6 +118,13 @@ class Screenshots {
         compose.onNodeWithTag("category-field").performClick()
         compose.mainClock.advanceTimeBy(1000)
     }
+    @Test fun storeEggBought() = shoot("store-egg-bought", Demo.Options(tab = "store"), setup = { m ->
+        // Just bought: the card says where the egg went. The clock is held so the note stays.
+        compose.mainClock.autoAdvance = false
+        m.buyEgg()
+    }) {
+        compose.mainClock.advanceTimeBy(1000)
+    }
     @Test fun formAdvanced() = shoot("form-advanced", Demo.Options(form = "add")) {
         compose.onNodeWithText("Advanced settings").performScrollTo().performClick()
         compose.waitForIdle()

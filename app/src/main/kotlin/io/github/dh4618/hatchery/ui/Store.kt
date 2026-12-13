@@ -1,5 +1,20 @@
 package io.github.dh4618.hatchery.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +57,16 @@ fun StorePage() {
     val spaces = world.game.eggsLeft
     // An egg is only sold while there is a new pet for it to hold.
     val block = world.game.eggBlock()
+    var eggAt by remember { mutableStateOf<Offset?>(null) }
+    var justBought by remember { mutableStateOf(false) }
+    // Only just after buying: coming back to the store later doesn't say it again.
+    LaunchedEffect(model.eggsBought) {
+        val left = 3000 - (model.clock() - model.eggBoughtAt)
+        if (model.eggsBought == 0 || left <= 0) return@LaunchedEffect
+        justBought = true
+        delay(left)
+        justBought = false
+    }
     TabScaffold {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 2.dp, bottom = 30.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -52,7 +77,10 @@ fun StorePage() {
 
             FieldLabel(lang.t("game.store"), Modifier.padding(top = 20.dp, bottom = 6.dp))
             Row(Modifier.fillMaxWidth().pixelCard(p, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(56.dp).alpha(0.75f), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(56.dp).alpha(0.75f).onGloballyPositioned { eggAt = it.boundsInRoot().center },
+                    contentAlignment = Alignment.Center,
+                ) {
                     PixelImage(Sprites.mysteryEgg, 56.dp, saturation = 0.45f)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -60,8 +88,15 @@ fun StorePage() {
                     // The cap, in the open: a limit you only meet when the button stops
                     // working feels like a fault.
                     Text(lang.t("game.eggSpaces", mapOf("n" to "$spaces", "max" to "${Game.MAX_EGGS}")), style = p.ui(12).copy(color = p.mutedColor))
+                    // Where the egg went, for a few seconds after buying it.
+                    AnimatedVisibility(justBought, enter = fadeIn(), exit = fadeOut()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Outlined.Check, null, tint = p.accentColor, modifier = Modifier.size(14.dp))
+                            Text(lang.t("game.eggAdded"), style = p.ui(12, FontWeight.Medium).copy(color = p.accentColor))
+                        }
+                    }
                 }
-                FilledButton({ model.buyEgg() }, enabled = block == null && spaces > 0 && balance >= Game.EGG_PRICE) {
+                FilledButton({ model.buyEgg(eggAt) }, enabled = block == null && spaces > 0 && balance >= Game.EGG_PRICE) {
                     StarPrice(Game.EGG_PRICE, p.onAccentColor, tint = p.onAccent)
                 }
             }
