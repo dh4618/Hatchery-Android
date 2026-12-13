@@ -467,9 +467,11 @@ fun MissionCard(mission: Goal) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RoundIcon(Icons.Filled.Flag, color, p.bgColor, 28.dp, 14.dp)
             Text(mission.name, Modifier.weight(1f), style = p.ui(16, FontWeight.SemiBold), maxLines = 2)
-            Text("${progress.first}/${progress.second}", style = p.mono(13).copy(color = p.mutedColor))
+            if (progress.second > 0) Text("${progress.first}/${progress.second}", style = p.mono(13).copy(color = p.mutedColor))
         }
-        ProgressBar(fraction(progress), color)
+        // With nothing in it yet, a count and a bar would claim progress there is none of.
+        if (progress.second > 0) ProgressBar(fraction(progress), color)
+        else Text(lang.t("mission.noTasks"), style = p.ui(13).copy(color = p.mutedColor))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val achieved = mission.achievedDate
             val deadline = mission.deadline
@@ -589,13 +591,16 @@ private fun MissionPage(mission: Goal) {
             }
         }
         Row(Modifier.padding(top = 14.dp)) {
-            Text(lang.t("mission.progress", mapOf("done" to "${progress.first}", "total" to "${progress.second}")), Modifier.weight(1f), style = p.ui(13).copy(color = p.mutedColor))
+            Text(
+                if (progress.second > 0) lang.t("mission.progress", mapOf("done" to "${progress.first}", "total" to "${progress.second}")) else lang.t("mission.noTasks"),
+                Modifier.weight(1f), style = p.ui(13).copy(color = p.mutedColor),
+            )
             val deadline = mission.deadline
             if (deadline != null && !mission.isAchieved) {
                 Missions.pace(progress.second - progress.first, deadline, world.today)?.let { Text(paceText(it, lang), style = p.ui(13).copy(color = p.mutedColor)) }
             }
         }
-        ProgressBar(fraction(progress), color, Modifier.padding(top = 6.dp))
+        if (progress.second > 0) ProgressBar(fraction(progress), color, Modifier.padding(top = 6.dp))
         if (!mission.isAchieved && progress.second > 0 && progress.first == progress.second) {
             MissionDoneOffer(mission.id, Modifier.padding(top = 14.dp))
         }
