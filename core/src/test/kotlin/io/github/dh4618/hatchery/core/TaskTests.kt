@@ -66,6 +66,11 @@ class ScheduleTests {
         assertTrue(Schedule.sameTaskName(null, null) && Schedule.sameTaskName("", null))
         assertTrue(Schedule.weekdayOrder.first() == 1 && Schedule.weekdayOrder.last() == 0, "the week starts on Monday")
         assertEquals("2026-11-23", Dates.startOfWeek("2026-11-29"), "a Sunday belongs to the week before")
+        // The week strip's arrows land on a week's Monday, or today in today's week.
+        assertEquals("2026-12-14", Dates.weekJump("2026-12-13", 1, "2026-12-13"), "Sunday on: the next Monday")
+        assertEquals("2026-12-21", Dates.weekJump("2026-12-16", 1, "2026-12-13"))
+        assertEquals("2026-12-13", Dates.weekJump("2026-12-16", -1, "2026-12-13"), "back into today's week: today")
+        assertEquals("2026-11-23", Dates.weekJump("2026-12-02", -1, "2026-12-13"))
     }
 
     // A pet's spot, gait and blink all come from its id. Ids a character apart, as two bought

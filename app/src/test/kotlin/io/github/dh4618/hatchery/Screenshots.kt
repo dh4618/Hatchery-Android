@@ -137,6 +137,15 @@ class Screenshots {
     }) {
         compose.onNodeWithText("Sort the loft").performScrollTo()
     }
+    @Test fun formTime() = shoot("form-time", Demo.Options(form = "add")) {
+        // Advanced settings opened and a time chosen: the button shows the time, and the time
+        // opens under it.
+        compose.onNodeWithText("Advanced settings").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Set a time").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Time".uppercase()).performScrollTo()
+    }
     @Test fun formAdvanced() = shoot("form-advanced", Demo.Options(form = "add")) {
         compose.onNodeWithText("Advanced settings").performScrollTo().performClick()
         compose.waitForIdle()
