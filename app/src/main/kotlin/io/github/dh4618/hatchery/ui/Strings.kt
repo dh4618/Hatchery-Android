@@ -501,6 +501,11 @@ object Strings {
         "scene.kitchen" to "Kitchen",
         "scene.room" to "Living room",
         "game.roomSpace" to "Space for {n} pets",
+        "chest.missionTasksOne" to "{name} · 1 task",
+        "manage.today" to "today",
+        "streak.bestOne" to "Best: 1 day",
+        "undo.action" to "Undo",
+        "undo.deleted" to "Deleted “{name}”",
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -974,5 +979,10 @@ object Strings {
         "scene.kitchen" to "厨房",
         "scene.room" to "客厅",
         "game.roomSpace" to "可住 {n} 只伙伴",
+        "chest.missionTasksOne" to "{name} · 1 项任务",
+        "manage.today" to "今天",
+        "streak.bestOne" to "最长纪录：1 天",
+        "undo.action" to "撤销",
+        "undo.deleted" to "已删除“{name}”",
     )
 }

@@ -120,14 +120,14 @@ private fun StreakCard(streak: Streak) {
                 when {
                     !live -> lang.t("streak.startToday")
                     !streak.includesToday -> lang.t("streak.keepGoing")
-                    else -> lang.t("streak.best", streak.longest)
+                    else -> bestRun(lang, streak.longest)
                 },
                 style = p.ui(12).copy(color = p.mutedColor),
             )
         }
         // The best run only earns its space once it is better than now.
         if (live && !streak.includesToday && streak.longest > streak.current) {
-            Text(lang.t("streak.best", streak.longest), style = p.mono(11).copy(color = p.mutedColor))
+            Text(bestRun(lang, streak.longest), style = p.mono(11).copy(color = p.mutedColor))
         }
     }
 }
@@ -193,3 +193,6 @@ private fun Score(done: Int, due: Int) {
         style = p.mono(12).copy(color = p.mutedColor), maxLines = 1,
     )
 }
+
+/** "Best: 3 days", or "Best: 1 day". */
+private fun bestRun(lang: Lang, n: Int): String = if (n == 1) lang.t("streak.bestOne") else lang.t("streak.best", n)

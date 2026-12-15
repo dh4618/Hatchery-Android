@@ -696,9 +696,46 @@ class AppModel(
     }
 
     /** From the day it is stored on, which for a carried task is not the day it is shown. */
-    fun deleteTask(taskId: String) = perform { store.apply { Ledger.deleteTask(it, taskId) } }
+    /** Deletes a task at once, and offers to put it back: on its day again, ticked if it was. */
+    fun deleteTask(taskId: String) {
+        val r = store.records
+        val stored = r.tasks.firstOrNull { it.task.id == taskId }
+        val tick = stored?.let { s -> r.ticks.firstOrNull { it.date == s.date && it.taskId == taskId } }
+        perform { store.apply { Ledger.deleteTask(it, taskId) } }
+        if (stored != null) offerUndo(stored.task.name) {
+            store.apply { r2 ->
+                val put = Ledger.saveTask(r2, stored.task, stored.date)
+                if (tick == null) put
+                else Ledger.setDone(put.records, tick.done, taskId, tick.date, tick.at, tick.on).let { Change(it.records, put.writes + it.writes) }
+            }
+        }
+    }
 
-    fun deletePreset(presetId: String) = perform { store.apply { Ledger.deletePreset(it, presetId) } }
+    fun deletePreset(presetId: String) {
+        val preset = store.records.presets.firstOrNull { it.value.id == presetId }?.value
+        perform { store.apply { Ledger.deletePreset(it, presetId) } }
+        if (preset != null) offerUndo(preset.name) { store.apply { Ledger.savePreset(it, preset) } }
+    }
+
+    // ---- undo ----
+
+    /** A delete that can still be taken back, offered at the foot of the screen for a moment. */
+    class Undo(val message: String, val restore: () -> Unit) {
+        val id: String = UUID.randomUUID().toString()
+    }
+
+    var undo: Undo? by mutableStateOf(null)
+
+    private fun offerUndo(name: String, restore: () -> Unit) {
+        undo = Undo(lang.t("undo.deleted", mapOf("name" to name)), restore)
+    }
+
+    /** Puts back what was just deleted. */
+    fun takeBack() {
+        val u = undo ?: return
+        undo = null
+        perform { u.restore() }
+    }
 
     fun togglePreset(task: OneOffTask) = perform {
         val match = world().matchingPreset(task)
@@ -778,7 +815,11 @@ class AppModel(
         store.apply { r -> all(r, { Ledger.saveUndated(it, undated) }, { Ledger.deleteTask(it, taskId) }) }
     }
 
-    fun deleteUndated(id: String) = perform { store.apply { Ledger.deleteUndated(it, id) } }
+    fun deleteUndated(id: String) {
+        val task = store.records.undated.firstOrNull { it.value.id == id }?.value
+        perform { store.apply { Ledger.deleteUndated(it, id) } }
+        if (task != null) offerUndo(task.name) { store.apply { Ledger.saveUndated(it, task) } }
+    }
 
     /** Puts a one-off task, on a day or waiting, into a mission, or takes it out with null. Taken
      *  out, it stays in the mission's category. It keeps its day, or keeps waiting, as it was:

@@ -180,6 +180,7 @@ private class HistoryGroup(val id: String, val name: String, val rows: MutableLi
  *  ran, folded into one row per activity, newest first. */
 @Composable
 private fun History(belongs: (String?) -> Boolean) {
+    val model = LocalModel.current
     val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
@@ -199,7 +200,8 @@ private fun History(belongs: (String?) -> Boolean) {
                 Instance(group.rows[0], single = true)
             } else {
                 val isOpen = group.id in open
-                val notDone = group.rows.count { !it.completed }
+                // Today's are still to do, not missed.
+                val notDone = group.rows.count { !it.completed && it.date < model.today }
                 Row(
                     Modifier.fillMaxWidth().clickable { open = if (isOpen) open - group.id else open + group.id }.padding(vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -237,9 +239,12 @@ private fun Instance(row: HistoryRow, single: Boolean) {
         Text(lang.shortDate(row.date), style = p.ui(12).copy(color = p.mutedColor))
         row.task.time?.let { TimeBadge(it) }
         if (!row.completed) {
+            // Not ticked: today it is still to do; before today it was missed.
+            val today = row.date >= model.today
             Text(
-                lang.t("manage.notDone"), Modifier.background(p.mutedSoft, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
-                style = p.ui(11).copy(color = p.accentColor),
+                lang.t(if (today) "manage.today" else "manage.notDone"),
+                Modifier.background(p.mutedSoft, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                style = p.ui(11).copy(color = if (today) p.mutedColor else p.accentColor),
             )
         }
         Spacer(Modifier.weight(1f))

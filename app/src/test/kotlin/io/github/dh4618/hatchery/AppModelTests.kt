@@ -63,6 +63,36 @@ class AppModelTests {
     }
 
     @Test
+    fun aDeletedTaskComesBackTickedWithUndo() {
+        val m = model()
+        m.local.apply { Ledger.saveTask(it, OneOffTask("t", "Call the plumber"), today) }
+        m.settle()
+        m.toggle("t", today)
+        m.deleteTask("t")
+        assertTrue(world(m).log.tasksOn(today).isEmpty())
+        assertEquals("Deleted “Call the plumber”", m.undo?.message)
+        m.takeBack()
+        assertNull(m.undo, "offered once")
+        assertEquals(listOf("Call the plumber"), world(m).log.tasksOn(today).map { it.name })
+        assertTrue(world(m).log.isDone(today, "t"), "ticked, as it was")
+        assertEquals(listOf("Call the plumber"), world(model()).log.tasksOn(today).map { it.name }, "and saved")
+    }
+
+    @Test
+    fun aDeletedQuickAddAndSomedayTaskComeBackWithUndo() {
+        val m = model()
+        m.local.apply { Ledger.savePreset(it, io.github.dh4618.hatchery.core.Preset("p", "Laundry")) }
+        m.local.apply { Ledger.saveUndated(it, io.github.dh4618.hatchery.core.UndatedTask("u", "Sort old photos", addedOn = today)) }
+        m.settle()
+        m.deletePreset("p")
+        m.takeBack()
+        assertEquals(listOf("Laundry"), world(m).presets.map { it.name })
+        m.deleteUndated("u")
+        m.takeBack()
+        assertEquals(listOf("Sort old photos"), world(m).undated.map { it.name })
+    }
+
+    @Test
     fun aFormThatIsNotFitToSaveStaysOpenAndSavesNothing() {
         val m = model()
         assertFalse(m.save(TaskForm.adding(date = today, today = today)))
