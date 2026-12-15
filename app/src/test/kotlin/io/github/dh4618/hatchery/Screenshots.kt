@@ -118,6 +118,14 @@ class Screenshots {
         compose.onNodeWithTag("category-field").performClick()
         compose.mainClock.advanceTimeBy(1000)
     }
+    @Test fun undo() = shoot("undo", Demo.Options(), setup = { m ->
+        // Just deleted: "Deleted “Call the plumber” · Undo" above the tabs. The clock is held so
+        // it stays.
+        compose.mainClock.autoAdvance = false
+        m.deleteTask(m.world().log.tasksOn(m.today).first { it.name == "Call the plumber" }.id)
+    }) {
+        compose.mainClock.advanceTimeBy(500)
+    }
     @Test fun storeEggBought() = shoot("store-egg-bought", Demo.Options(tab = "store"), setup = { m ->
         // Just bought: the card says where the egg went. The clock is held so the note stays.
         compose.mainClock.autoAdvance = false

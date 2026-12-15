@@ -85,7 +85,7 @@ fun MissionChestPopup(chest: MissionChest) {
             }
             Text(lang.t("chest.missionTitle"), Modifier.padding(top = 12.dp), style = p.pixel(30, FontWeight.Bold).copy(color = p.accentColor))
             Text(
-                lang.t("chest.missionTasks", mapOf("name" to chest.name, "n" to "${chest.tasks}")),
+                lang.t(if (chest.tasks == 1) "chest.missionTasksOne" else "chest.missionTasks", mapOf("name" to chest.name, "n" to "${chest.tasks}")),
                 style = p.ui(16, FontWeight.SemiBold).copy(textAlign = TextAlign.Center),
             )
             chest.started?.let {

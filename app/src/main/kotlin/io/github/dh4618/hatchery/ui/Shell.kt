@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.dh4618.hatchery.core.Sprites
+import io.github.dh4618.hatchery.model.AppModel
 import io.github.dh4618.hatchery.model.AppTab
 import io.github.dh4618.hatchery.model.Confirmation
 import io.github.dh4618.hatchery.model.LocalWorld
@@ -81,6 +82,8 @@ fun AppShell() {
                     AppTab.PROGRESS -> ProgressPage()
                 }
             }
+            // Above the tabs, so a page's + button moves up out of its way.
+            model.undo?.let { u -> key(u.id) { UndoBar(u) } }
             TabBar()
         }
         // A reached milestone covers everything until it is collected — over the tabs and
@@ -338,3 +341,30 @@ private fun ConfirmDialog(c: Confirmation) {
 /** A gap of a given width, for rows. */
 @Composable
 fun Gap(width: Int) = Spacer(Modifier.width(width.dp))
+
+/** "Deleted “Call the plumber” · Undo", for a few seconds after a delete. */
+@Composable
+private fun UndoBar(u: AppModel.Undo) {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    LaunchedEffect(u.id) {
+        kotlinx.coroutines.delay(UNDO_SHOWN_MS)
+        if (model.undo?.id == u.id) model.undo = null
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .background(p.inkColor, RoundedCornerShape(12.dp)).padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Text(
+            u.message, Modifier.weight(1f).padding(vertical = 12.dp), maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = p.ui(14).copy(color = p.bgColor),
+        )
+        TextButton(onClick = { model.takeBack() }) {
+            androidx.compose.material3.Text(lang.t("undo.action"), style = p.ui(14, FontWeight.SemiBold).copy(color = p.bgColor))
+        }
+    }
+}
+
+private const val UNDO_SHOWN_MS = 5000L
