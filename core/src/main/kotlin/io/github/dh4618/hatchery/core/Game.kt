@@ -225,7 +225,7 @@ data class Game(
     fun ownsScene(id: String): Boolean = id == Scenes.LIVING_ROOM || (Scenes.scene(id) != null && id in owned)
 
     /** The rooms you have, in the store's order. */
-    val scenes: List<Scene> get() = Scenes.all.filter { ownsScene(it.id) }
+    val scenes: List<RoomScene> get() = Scenes.all.filter { ownsScene(it.id) }
 
     /** Where a pet lives: the room it was sent to, or the living room — always for an egg, in
      *  the nest, and for a pet whose room is not yours. */
@@ -237,7 +237,7 @@ data class Game(
 
     fun hasSpace(scene: String): Boolean = ownsScene(scene) && livingIn(scene).size < Scenes.CAPACITY
 
-    val scenesWithSpace: List<Scene> get() = scenes.filter { hasSpace(it.id) }
+    val scenesWithSpace: List<RoomScene> get() = scenes.filter { hasSpace(it.id) }
 
     /** Who is out on the floor on one visit. A room never takes more than it has space for,
      *  but a hatchery from before rooms, or two joined, can have more in the living room: then

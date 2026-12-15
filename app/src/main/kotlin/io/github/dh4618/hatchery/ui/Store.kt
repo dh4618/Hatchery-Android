@@ -3,7 +3,7 @@ package io.github.dh4618.hatchery.ui
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import io.github.dh4618.hatchery.core.Scenes
-import io.github.dh4618.hatchery.core.Scene
+import io.github.dh4618.hatchery.core.RoomScene
 import kotlinx.coroutines.delay
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
@@ -163,7 +163,7 @@ private fun ItemRow(item: Item, balance: Int) {
 
 /** A room for sale: a look at its scene, its name, and its price or that it is yours. */
 @Composable
-private fun SceneRow(scene: Scene, balance: Int) {
+private fun SceneRow(scene: RoomScene, balance: Int) {
     val model = LocalModel.current
     val world = LocalWorld.current
     val p = LocalPalette.current

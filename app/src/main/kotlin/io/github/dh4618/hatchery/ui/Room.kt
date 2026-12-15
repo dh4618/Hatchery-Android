@@ -6,7 +6,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.Icons
 import io.github.dh4618.hatchery.core.Scenes
-import io.github.dh4618.hatchery.core.Scene
+import io.github.dh4618.hatchery.core.RoomScene
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -251,7 +251,7 @@ private fun wander(seed: UInt, sPx: Int, t: Double): Pair<Int, Int> {
 /** A bought room's own scene: its wall over its floor, each 128 wide and repeated across the
  *  room's width, the night drawing in the dark theme. */
 @Composable
-private fun Backdrop(scene: Scene, night: Boolean, widthPx: Int, sPx: Int, s: Dp) {
+private fun Backdrop(scene: RoomScene, night: Boolean, widthPx: Int, sPx: Int, s: Dp) {
     val tile = Room.BASE_WIDTH * sPx
     val n = ceil(widthPx.toDouble() / tile).toInt()
     Column {

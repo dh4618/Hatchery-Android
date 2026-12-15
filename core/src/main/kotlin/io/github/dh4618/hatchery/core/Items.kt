@@ -89,7 +89,7 @@ data class Item(
 /** A place pets live. The living room has the nest, and its wall and floor come from the
  *  wallpaper slot; every other room is bought in the store and has its own fixed scene, a
  *  128-wide wall over a floor, each drawn again for night. */
-data class Scene(
+data class RoomScene(
     val id: String,
     /** 0 for the living room, which everyone has. */
     val price: Int,
@@ -112,14 +112,14 @@ object Scenes {
     const val FLOOR_HEIGHT = 26
 
     // TESTING VALUES, like the egg's price: a room should be something you save up for.
-    val all: List<Scene> = listOf(
-        Scene(LIVING_ROOM, 0),
-        Scene("garden", 3, "garden_wall", "garden_floor"),
-        Scene("attic", 3, "attic_wall", "attic_floor"),
-        Scene("kitchen", 3, "kitchen_wall", "kitchen_floor"),
+    val all: List<RoomScene> = listOf(
+        RoomScene(LIVING_ROOM, 0),
+        RoomScene("garden", 3, "garden_wall", "garden_floor"),
+        RoomScene("attic", 3, "attic_wall", "attic_floor"),
+        RoomScene("kitchen", 3, "kitchen_wall", "kitchen_floor"),
     )
 
-    fun scene(id: String?): Scene? = all.firstOrNull { it.id == id }
+    fun scene(id: String?): RoomScene? = all.firstOrNull { it.id == id }
 }
 
 object Catalogue {
