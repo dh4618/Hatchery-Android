@@ -1,6 +1,8 @@
 package io.github.dh4618.hatchery.core
 
 import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.sqrt
 
 // What can be in the room, what each thing costs, and where each thing goes.
 //
@@ -290,5 +292,51 @@ object Placement {
         if (rows.isNullOrEmpty() || n <= 0) return emptyList()
         val row = rows[minOf(n, rows.size) - 1]
         return (0 until n).map { row[minOf(it, row.size - 1)] }
+    }
+}
+
+/** How pets get about a room with no nest in it (the garden, the attic, the kitchen): the
+ *  whole floor is theirs, so each one stands a while, then walks to a new spot anywhere on it,
+ *  across and front to back, and stands there. Worked out from the clock alone, so every
+ *  look at the room agrees and nothing needs remembering. */
+object Roaming {
+    /** One leg: stand, then walk to the next spot, in seconds. */
+    const val LEG = 12.0
+    /** The longest walk in a leg; a longer way is walked faster. */
+    const val MAX_WALK = 9.0
+    /** Walking pace, in base pixels a second. */
+    const val SPEED = 12.0
+    /** How far back and how far forward a pet can stand: the top of its sprite's box. */
+    const val BACK = Room.BACK_LANE - 3
+    const val FRONT = Room.FRONT_LANE + 1
+
+    /** Where a pet is: `x` is the centre of its sprite as a fraction of the room's width,
+     *  `top` the top of its box in base pixels. */
+    data class At(val x: Double, val top: Int)
+
+    /** The spot a pet walks to at the end of leg `k`. */
+    fun spot(id: String, leg: Long, area: Span): At {
+        val h = Seeds.fromId("$id~$leg")
+        val x = area.lo + (h % 1001u).toDouble() / 1000 * (area.hi - area.lo)
+        val top = BACK + ((h / 1001u) % (FRONT - BACK + 1).toUInt()).toInt()
+        return At(x, top)
+    }
+
+    /** Where it is at `t` seconds, in a room `roomWidth` base pixels wide. It moves a whole
+     *  base pixel at a time, like everything else in the room. */
+    fun at(id: String, t: Double, area: Span, roomWidth: Double): At {
+        // So pets don't all set off together.
+        val s = t + (Seeds.fromId(id) % 120u).toDouble() / 10
+        val leg = floor(s / LEG).toLong()
+        val into = s - leg * LEG
+        val a = spot(id, leg, area)
+        val b = spot(id, leg + 1, area)
+        val dx = (b.x - a.x) * roomWidth
+        val dy = (b.top - a.top).toDouble()
+        val walk = minOf(MAX_WALK, sqrt(dx * dx + dy * dy) / SPEED)
+        val start = LEG - walk
+        val f = if (walk <= 0 || into <= start) 0.0 else (into - start) / walk
+        val px = floor(a.x * roomWidth + dx * f + 0.5)
+        return At(px / roomWidth, floor(a.top + dy * f + 0.5).toInt())
     }
 }
