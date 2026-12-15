@@ -129,6 +129,40 @@ class AppModelTests {
     }
 
     @Test
+    fun anEggAboutToHatchAsksWhichRoomItWillLiveIn() {
+        val m = model()
+        val hatchAt = io.github.dh4618.hatchery.core.Game.stageAt(io.github.dh4618.hatchery.core.Tier.COMMON, "puddi")[1]
+        val game = io.github.dh4618.hatchery.core.Game(
+            baseline = -100,
+            eggs = listOf(io.github.dh4618.hatchery.core.Entry("e", "puddi", hatchAt - 1)),
+            activeId = "e",
+        )
+        // One room with space: no question, it hatches there.
+        m.local.apply { Ledger.saveGame(it, game, m.deviceId, noon / 1000.0) }
+        m.feed()
+        assertNull(m.hatching)
+        assertTrue(world(m).game.creatures.any { it.id == "e" })
+
+        // Two rooms: it asks, and nothing is spent until it is answered.
+        m.local.apply { Ledger.saveGame(it, game.copy(owned = listOf("garden")), m.deviceId, noon / 1000.0 + 1) }
+        m.feed()
+        assertEquals("e", m.hatching)
+        assertTrue(world(m).game.eggs.any { it.id == "e" })
+        m.hatch("garden")
+        assertNull(m.hatching)
+        assertEquals("garden", world(m).game.homeOf("e"))
+        assertEquals("garden", m.viewingScene, "the room it went to is shown")
+
+        // Putting a pet on show takes the room to where it lives; moving it goes with it.
+        m.viewingScene = "room"
+        m.select("e")
+        assertEquals("garden", m.viewingScene)
+        m.moveTo("room")
+        assertEquals("room", world(m).game.homeOf("e"))
+        assertEquals("room", m.viewingScene)
+    }
+
+    @Test
     fun deletingAGoalClearsAFilterOnIt() {
         val m = model()
         m.local.apply { Ledger.saveGoal(it, Goal("g", "Home")) }
