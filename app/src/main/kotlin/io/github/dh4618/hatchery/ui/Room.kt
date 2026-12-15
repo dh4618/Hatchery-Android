@@ -51,15 +51,14 @@ import io.github.dh4618.hatchery.core.Item
 import io.github.dh4618.hatchery.core.Layer
 import io.github.dh4618.hatchery.core.Placement
 import io.github.dh4618.hatchery.core.Resident
+import io.github.dh4618.hatchery.core.Roaming
 import io.github.dh4618.hatchery.core.Room
-import io.github.dh4618.hatchery.core.Seeds
 import io.github.dh4618.hatchery.core.Sprites
 import io.github.dh4618.hatchery.core.Sleep
 import io.github.dh4618.hatchery.core.Stage
 import io.github.dh4618.hatchery.model.LocalWorld
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.roundToInt
 
 // The room: the wallpaper, every piece of furniture at its own depth, and everyone you have
@@ -122,11 +121,13 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
     val spots = Placement.clutchSpots(nest, clutch.size)
     val walkers = residents.filter { it.stage != Stage.EGG }
     // Every hatched pet has the run of the floor, the carpet included: none is tied to a piece
-    // of furniture, and choosing one moves nobody. Where each stands changes with every visit to
-    // the tab, as if they moved about while nobody was looking.
+    // of furniture, and choosing one moves nobody. Awake, each walks about it (Roaming, below);
+    // one standing still (asleep, or with less motion) stands at a spot that changes with every
+    // visit to the tab, as if it moved about while nobody was looking.
     val roomW = widthPx.toDouble() / sPx
+    val area = Placement.playArea(nest?.at, nest?.pieces?.firstOrNull()?.w ?: 0, roomW)
     val placed = Placement.scattered(
-        walkers.map { it.id }, Placement.playArea(nest?.at, nest?.pieces?.firstOrNull()?.w ?: 0, roomW), model.roomVisit,
+        walkers.map { it.id }, area, model.roomVisit,
         keep = model.roomKeep,
     )
     // Remembered, so a pet asleep next time stays here.
@@ -158,15 +159,17 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
         // Siblings of the furniture, so one table of depths orders the lot: an egg goes under
         // the nest's near rim, and every pet stands in front of the furniture.
         for (who in residents) {
-            val place = spot(who, clutch, spots, nest, floorSpots)
             val half = Room.SPRITE * sPx / 2
             // Asleep, with "Pets can sleep" on, in its sleeping hours (Sleep in core): it stays
             // where it stands, and a tap does nothing.
             val asleep = model.petsSleep && Sleep.isAsleep(who.species, who.stage, model.hour)
             val walks = who.stage != Stage.EGG && !model.reduceMotion && !asleep
-            val (wx, wy) = if (walks) wander(who.seed, sPx, now) else 0 to 0
-            val x = (place.centre * widthPx).roundToInt() - half + place.dx * sPx + wx
-            val y = place.top * sPx + wy
+            // Awake, it walks from spot to spot anywhere on the floor it has (Roaming in core):
+            // the whole floor in a room with no nest, the part beside the nest in the living room.
+            val roam = if (walks) Roaming.at(who.id, now, area, roomW) else null
+            val place = roam?.let { Spot(it.x, 0, it.top, depth(it.top)) } ?: spot(who, clutch, spots, nest, floorSpots)
+            val x = (place.centre * widthPx).roundToInt() - half + place.dx * sPx
+            val y = place.top * sPx
             // Its shadow follows its walk but not its bob, so it stays on the floor; an egg sits
             // in the nest's.
             if (who.stage != Stage.EGG) {
@@ -206,8 +209,11 @@ private fun spot(who: Resident, clutch: List<Resident>, spots: List<ClutchSpot>,
         else -> Room.FRONT_LANE to 0.5
     }
     // The furniture's front layer sits under every pet; the stack above it is by depth.
-    return Spot(centre, 0, top, (Layer.PETS + maxOf(0, top - Room.BACK_LANE)).toFloat())
+    return Spot(centre, 0, top, depth(top))
 }
+
+/** Further down the room is nearer: in front of whoever stands behind. */
+private fun depth(top: Int): Float = (Layer.PETS + maxOf(0, top - Roaming.BACK)).toFloat()
 
 @Composable
 private fun ResidentView(who: Resident, s: Dp, now: Double, pettedAt: Double?, asleep: Boolean, modifier: Modifier, pet: () -> Unit) {
@@ -229,23 +235,6 @@ private fun ResidentView(who: Resident, s: Dp, now: Double, pettedAt: Double?, a
                 .semantics { contentDescription = lang.t(if (asleep) "game.asleepAria" else "game.petAria", mapOf("name" to name)) },
         )
     }
-}
-
-/** A gentle sway rather than a stroll: far enough to read as alive, short enough that a pet
- *  does not walk into its neighbour or off the edge of the room. Six held steps between each
- *  of the four marks. In screen pixels. */
-private fun wander(seed: UInt, sPx: Int, t: Double): Pair<Int, Int> {
-    val duration = 7 + PetMotion.seconds(seed, 3, 81u)
-    val delay = PetMotion.seconds(seed, 4, 150u)
-    val sway = (Room.WALK_SWAY_MAX - Room.WALK_SWAY_MIN + 1).toUInt()
-    val drift = (Room.WALK_SWAY_MIN + (Seeds.at(seed, 5) % sway).toInt()) / 100.0 * Room.SPRITE * sPx
-    val marks = listOf(0.0 to 0.0, drift to -2.0 * sPx, drift * 0.4 to 1.0 * sPx, drift * -0.7 to -1.0 * sPx, 0.0 to 0.0)
-    val p = PetMotion.phase(t, duration, delay) * 4
-    val i = minOf(3, p.toInt())
-    val step = floor((p - i) * 6) / 6
-    val (ax, ay) = marks[i]
-    val (bx, by) = marks[i + 1]
-    return (ax + (bx - ax) * step).roundToInt() to (ay + (by - ay) * step).roundToInt()
 }
 
 /** A bought room's own scene: its wall over its floor, each 128 wide and repeated across the
