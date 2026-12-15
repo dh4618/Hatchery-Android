@@ -170,6 +170,8 @@ fun Game.Companion.merging(copies: List<SavedGame>): Game {
         missionsFrom = copies.mapNotNull { it.game.missionsFrom }.minOrNull(),
         missionChests = mostOf(copies.map { it.game.missionChests }),
         owned = owned,
+        // Where each pet lives is a choice, so the newest copy that says, per pet.
+        homes = byRecency.reversed().fold(emptyMap()) { all, copy -> all + copy.game.homes },
         activeFrom = null,
     ).settled()
 }

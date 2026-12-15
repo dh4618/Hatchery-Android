@@ -318,6 +318,8 @@ class CatalogueTests {
         val clashes = ArrayList<String>()
         drawn.forEachIndexed { i, a ->
             for (b in drawn.drop(i + 1)) {
+                // Things in different rooms never stand side by side.
+                if (a.scene != b.scene) continue
                 if (!(a.solid || b.solid || (a.isAccessory && b.isAccessory))) continue
                 val (a0, a1) = span(a)
                 val (b0, b1) = span(b)

@@ -78,10 +78,48 @@ data class Item(
     /** Takes the colour theme: a plain wall has a tile per theme. */
     val themed: Boolean = false,
     val shadow: ItemShadow? = null,
+    /** The room it belongs in, and the only one it shows in. */
+    val scene: String = Scenes.LIVING_ROOM,
 ) {
     val isAccessory: Boolean get() = slot == "accessory"
     /** The widest piece, which is how much floor it covers. */
     val width: Int get() = pieces.maxOfOrNull { it.w } ?: 0
+}
+
+/** A place pets live. The living room has the nest, and its wall and floor come from the
+ *  wallpaper slot; every other room is bought in the store and has its own fixed scene, a
+ *  128-wide wall over a floor, each drawn again for night. */
+data class Scene(
+    val id: String,
+    /** 0 for the living room, which everyone has. */
+    val price: Int,
+    /** The wall and floor pictures' names, without "_night"; null for the living room. */
+    val wall: String? = null,
+    val floor: String? = null,
+) {
+    val isLivingRoom: Boolean get() = id == Scenes.LIVING_ROOM
+    fun wallArt(night: Boolean): String? = wall?.let { if (night) "${it}_night" else it }
+    fun floorArt(night: Boolean): String? = floor?.let { if (night) "${it}_night" else it }
+}
+
+object Scenes {
+    const val LIVING_ROOM = "room"
+    /** How many hatched pets a room has space for. Eggs sit in the living room's nest and
+     *  take none. */
+    const val CAPACITY = 4
+    /** The scene art's size, in base pixels: the wall's height is the floor's top. */
+    const val WALL_HEIGHT = 46
+    const val FLOOR_HEIGHT = 26
+
+    // TESTING VALUES, like the egg's price: a room should be something you save up for.
+    val all: List<Scene> = listOf(
+        Scene(LIVING_ROOM, 0),
+        Scene("garden", 3, "garden_wall", "garden_floor"),
+        Scene("attic", 3, "attic_wall", "attic_floor"),
+        Scene("kitchen", 3, "kitchen_wall", "kitchen_floor"),
+    )
+
+    fun scene(id: String?): Scene? = all.firstOrNull { it.id == id }
 }
 
 object Catalogue {
@@ -116,6 +154,19 @@ object Catalogue {
         Item(
             id = "cushion", slot = "accessory", price = 3, at = 0.52,
             pieces = listOf(ItemPiece("cushion", 16, 9, 46, Layer.FLOOR)),
+        ),
+        // One for each room you can buy, in its own room only. TESTING VALUES, like the cushion's.
+        Item(
+            id = "planter-tulips", slot = "accessory", price = 3, at = 0.925, scene = "garden",
+            pieces = listOf(ItemPiece("planter_tulips", 18, 16, 36, Layer.FURNITURE_BACK)),
+        ),
+        Item(
+            id = "rocking-horse", slot = "accessory", price = 3, at = 0.46, scene = "attic",
+            pieces = listOf(ItemPiece("rocking_horse", 20, 22, 30, Layer.FURNITURE_BACK)),
+        ),
+        Item(
+            id = "kitchen-shelf", slot = "accessory", price = 3, at = 0.83, scene = "kitchen",
+            pieces = listOf(ItemPiece("kitchen_shelf", 24, 24, 12, Layer.FURNITURE_BACK)),
         ),
     )
 
