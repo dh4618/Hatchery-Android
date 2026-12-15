@@ -123,6 +123,9 @@ data class Game(
     /** The mission chests collected (MissionExtras.kt): what each mission's paid, by its id.
      *  Kept as paid, so deleting a mission's tasks afterwards doesn't change it. */
     val missionChests: Map<String, Int> = emptyMap(),
+    /** Which room each hatched pet lives in, by its id (Scenes in Items.kt). A pet not listed
+     *  lives in the living room. Written only once a pet lives elsewhere. */
+    val homes: Map<String, String> = emptyMap(),
 ) {
     /** Written in the shape it is read in, so a save round-trips exactly. */
     fun toJson(): JsonObject = buildMap {
@@ -143,6 +146,7 @@ data class Game(
         if (gifts.isNotEmpty()) put("gifts", gifts)
         missionsFrom?.let { put("missionsFrom", it) }
         if (missionChests.isNotEmpty()) put("missionChests", missionChests)
+        if (homes.isNotEmpty()) put("homes", homes)
     }
 
     // ---- stars ----
@@ -192,13 +196,72 @@ data class Game(
 
     /** Feed the one on show (or `id`): one star, one step of growth. The only way anything
      *  grows. */
-    fun feeding(total: Int, id: String? = null, tiers: Map<String, String> = Sprites.tiers): Game? {
+    fun feeding(total: Int, id: String? = null, tiers: Map<String, String> = Sprites.tiers, home: String? = null): Game? {
         val target = id?.takeIf { it.isNotEmpty() } ?: activeId ?: return null
         val entry = creatures.firstOrNull { it.id == target } ?: eggs.firstOrNull { it.id == target }
         if (entry?.species == null || isFullyGrown(entry.progress, Tier.of(entry.species, tiers), entry.species) ||
             stars(total).balance < FEED_COST) return null
+        // An egg this meal hatches needs a room with space to live in: the one asked for, or
+        // the first with space. With none, it can't hatch until a room is bought or freed.
+        val hatching = hatchesWhenFed(target, tiers)
+        val livesIn = if (hatching) (home?.takeIf { hasSpace(it) } ?: if (home == null) scenesWithSpace.firstOrNull()?.id else null) ?: return null
+            else null
         val grow = { e: Entry -> if (e.id == target) e.copy(progress = e.progress + 1) else e }
-        return copy(spent = spent + FEED_COST, eggs = eggs.map(grow), creatures = creatures.map(grow)).settled(tiers)
+        val fed = copy(spent = spent + FEED_COST, eggs = eggs.map(grow), creatures = creatures.map(grow)).settled(tiers)
+        return if (livesIn == null || livesIn == Scenes.LIVING_ROOM) fed else fed.copy(homes = fed.homes + (target to livesIn))
+    }
+
+    /** Whether one more meal hatches it: an opened egg one step short of its first stage. */
+    fun hatchesWhenFed(id: String? = null, tiers: Map<String, String> = Sprites.tiers): Boolean {
+        val target = id ?: activeId ?: return false
+        val egg = eggs.firstOrNull { it.id == target } ?: return false
+        val species = egg.species ?: return false
+        return egg.progress + 1 >= stageAt(Tier.of(species, tiers), species)[1]
+    }
+
+    // ---- rooms ----
+
+    /** The living room is everyone's; the others are bought (Scenes in Items.kt). */
+    fun ownsScene(id: String): Boolean = id == Scenes.LIVING_ROOM || (Scenes.scene(id) != null && id in owned)
+
+    /** The rooms you have, in the store's order. */
+    val scenes: List<RoomScene> get() = Scenes.all.filter { ownsScene(it.id) }
+
+    /** Where a pet lives: the room it was sent to, or the living room — always for an egg, in
+     *  the nest, and for a pet whose room is not yours. */
+    fun homeOf(id: String): String =
+        homes[id]?.takeIf { ownsScene(it) && creatures.any { c -> c.id == id } } ?: Scenes.LIVING_ROOM
+
+    /** The hatched pets living in a room. */
+    fun livingIn(scene: String): List<Entry> = creatures.filter { homeOf(it.id) == scene }
+
+    fun hasSpace(scene: String): Boolean = ownsScene(scene) && livingIn(scene).size < Scenes.CAPACITY
+
+    val scenesWithSpace: List<RoomScene> get() = scenes.filter { hasSpace(it.id) }
+
+    /** Who is out on the floor on one visit. A room never takes more than it has space for,
+     *  but a hatchery from before rooms, or two joined, can have more in the living room: then
+     *  they take turns, the pet on show always among them. The rest are waiting for a room. */
+    fun showing(scene: String, visit: UInt): List<Entry> {
+        val all = livingIn(scene)
+        if (all.size <= Scenes.CAPACITY) return all
+        val shown = all.filter { it.id == activeId }
+        val others = all.filter { it.id != activeId }.sortedWith(compareBy<Entry> { Seeds.fromId("${it.id}#$visit") }.thenBy { it.id })
+        return shown + others.take(Scenes.CAPACITY - shown.size)
+    }
+
+    /** Buy a room. Null when it does not exist, is free, is already yours, or costs more than
+     *  you have. */
+    fun buyingScene(id: String, total: Int): Game? {
+        val scene = Scenes.scene(id) ?: return null
+        if (scene.price <= 0 || id in owned || stars(total).balance < scene.price) return null
+        return copy(spent = spent + scene.price, owned = owned + id)
+    }
+
+    /** Send a hatched pet to live in another room with space. */
+    fun moving(id: String, to: String): Game? {
+        if (creatures.none { it.id == id } || homeOf(id) == to || !hasSpace(to)) return null
+        return copy(homes = if (to == Scenes.LIVING_ROOM) homes - id else homes + (id to to))
     }
 
     /** An egg that reaches its first threshold — its tier's — becomes a creature, keeping its
@@ -409,6 +472,9 @@ data class Game(
                 missionsFrom = o.nonEmptyString("missionsFrom")?.takeIf { DATE_KEY.matches(it) },
                 missionChests = asObject(o["missionChests"])
                     ?.mapNotNull { (id, n) -> wholeNumber(n)?.takeIf { id.isNotEmpty() && it in 1..Missions.CHEST_MAX }?.let { id to it } }
+                    ?.toMap() ?: emptyMap(),
+                homes = asObject(o["homes"])
+                    ?.mapNotNull { (id, v) -> (v as? String)?.takeIf { id.isNotEmpty() && it.isNotEmpty() }?.let { id to it } }
                     ?.toMap() ?: emptyMap(),
             )
         }

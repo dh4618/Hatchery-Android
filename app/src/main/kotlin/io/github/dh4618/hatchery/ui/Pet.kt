@@ -1,5 +1,11 @@
 package io.github.dh4618.hatchery.ui
 
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import io.github.dh4618.hatchery.model.AppTab
+import io.github.dh4618.hatchery.core.Scenes
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import io.github.dh4618.hatchery.core.Owned
@@ -84,10 +90,13 @@ fun PetPage() {
         delay(2200)
         if (tada == shown) tada = null
     }
+    // The tab opens on the room the pet on show lives in.
+    LaunchedEffect(Unit) { world.game.activeId?.let { model.viewingScene = world.game.homeOf(it) } }
     Box(Modifier.fillMaxSize()) {
         TabScaffold {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
                 RoomView()
+                WaitingForRoom()
                 PetNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
                 Column(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp)) {
                     FieldLabel(lang.t("game.raising"), Modifier.padding(top = 2.dp, bottom = 6.dp))
@@ -100,6 +109,113 @@ fun PetPage() {
             }
         }
         tada?.let { TadaView(it) { tada = null } }
+    }
+    if (model.hatching != null) HatchDialog()
+}
+
+/** A living room from before rooms, or two hatcheries joined, can hold more than a room has
+ *  space for: they take turns on the floor, and this says how many are waiting. */
+@Composable
+private fun WaitingForRoom() {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val extra = world.game.livingIn(model.viewingScene).size - Scenes.CAPACITY
+    if (extra <= 0) return
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button) { model.tab = AppTab.STORE }.padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(lang.t("game.waiting", mapOf("n" to "$extra")), Modifier.weight(1f), style = p.ui(13).copy(color = p.mutedColor))
+        Text(lang.t("tab.store") + " ›", style = p.ui(13, FontWeight.SemiBold).copy(color = p.accentColor))
+    }
+}
+
+/** An egg about to hatch: which room it will live in, from those with space. With none, it
+ *  can't hatch, and the way to a new room is the store. */
+@Composable
+private fun HatchDialog() {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val game = world.game
+    val open = game.scenesWithSpace
+    val close = { model.hatching = null }
+    AlertDialog(
+        onDismissRequest = close,
+        containerColor = p.surfaceColor,
+        title = { Text(lang.t(if (open.isEmpty()) "hatch.noRoomTitle" else "hatch.title"), style = p.ui(17, FontWeight.SemiBold)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(lang.t(if (open.isEmpty()) "hatch.noRoomBody" else "hatch.body"), style = p.ui(14))
+                for (scene in game.scenes) {
+                    val full = !game.hasSpace(scene.id)
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.bgColor)
+                            .clickable(enabled = !full, role = Role.Button) { model.hatch(scene.id) }
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(lang.t("scene.${scene.id}"), Modifier.weight(1f), style = p.ui(15, FontWeight.Medium).copy(color = if (full) p.mutedColor else p.inkColor))
+                        Text(
+                            if (full) lang.t("game.full") else "${game.livingIn(scene.id).size}/${Scenes.CAPACITY}",
+                            style = p.ui(13).copy(color = p.mutedColor),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (open.isEmpty()) TextButton({ close(); model.tab = AppTab.STORE }) {
+                Text(lang.t("hatch.toStore"), style = p.ui(14, FontWeight.SemiBold).copy(color = p.accentColor))
+            }
+        },
+        dismissButton = {
+            TextButton(close) { Text(lang.t("common.cancel"), style = p.ui(14).copy(color = p.mutedColor)) }
+        },
+    )
+}
+
+/** Where the pet on show lives, and the way to move it to another room with space: only once
+ *  there is more than one room. */
+@Composable
+private fun LivesIn(id: String) {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val game = world.game
+    if (game.scenes.size < 2) return
+    var menu by remember { mutableStateOf(false) }
+    val home = game.homeOf(id)
+    Box(Modifier.padding(top = 4.dp)) {
+        Row(
+            Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { menu = true }.padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(lang.t("game.livesIn"), style = p.ui(12).copy(color = p.mutedColor))
+            Text(lang.t("scene.$home"), style = p.ui(12, FontWeight.SemiBold).copy(color = p.accentColor))
+            Icon(Icons.Outlined.ExpandMore, null, tint = p.accentColor, modifier = Modifier.size(14.dp))
+        }
+        DropdownMenu(menu, { menu = false }, containerColor = p.surfaceColor) {
+            for (scene in game.scenes) {
+                val here = scene.id == home
+                val full = !here && !game.hasSpace(scene.id)
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            lang.t("scene.${scene.id}") + if (full) " · " + lang.t("game.full") else "",
+                            style = p.ui(15, if (here) FontWeight.SemiBold else FontWeight.Normal).copy(color = if (here) p.accentColor else if (full) p.mutedColor else p.inkColor),
+                        )
+                    },
+                    enabled = !full,
+                    onClick = { menu = false; if (!here) model.moveTo(scene.id) },
+                )
+            }
+        }
     }
 }
 
@@ -134,6 +250,7 @@ private fun FeedingCard() {
                 TierBadge(tier, 14.dp)
             }
             Text(lang.t("stage.${stage.raw}"), Modifier.padding(top = 1.dp), style = p.pixel(12).copy(color = p.accentColor))
+            if (stage != Stage.EGG) LivesIn(active.id)
             // Every pet's card is the same size, whatever it shows, so choosing another pet never
             // moves what is under it: two lines are kept for the line about the pet, and room for
             // the bar and the button once it is fully grown.

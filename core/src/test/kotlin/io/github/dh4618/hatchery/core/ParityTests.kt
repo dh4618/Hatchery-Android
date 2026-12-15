@@ -266,7 +266,14 @@ class ParityTests {
             }
             val rows = g.collection(t).map { mapOf("id" to it.id, "tier" to it.tier?.raw, "stage" to it.stage.raw) }
             assertEquals(norm(c["collection"]), norm(rows), "case $n: collection")
-            val fed = (g.eggs + g.creatures).map { e -> g.feeding(100, e.id, t)?.toJson() }
+            // The web prototype has no rooms, so it hatches into any number of pets; here a pet
+            // can't hatch with every room full. Its growth is checked with rooms to spare, the
+            // rooms and where it went left out.
+            val roomy = g.copy(owned = g.owned + Scenes.all.map { it.id })
+            val fed = (g.eggs + g.creatures).map { e ->
+                val full = g.hatchesWhenFed(e.id, t) && g.scenesWithSpace.isEmpty()
+                (if (full) roomy.feeding(100, e.id, t)?.copy(owned = g.owned, homes = emptyMap()) else g.feeding(100, e.id, t))?.toJson()
+            }
             assertEquals(norm(c["fed"]), norm(fed), "case $n: feeding")
         }
     }

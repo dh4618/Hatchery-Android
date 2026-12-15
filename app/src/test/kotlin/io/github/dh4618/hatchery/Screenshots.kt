@@ -146,6 +146,22 @@ class Screenshots {
         compose.waitForIdle()
         compose.onNodeWithText("Time".uppercase()).performScrollTo()
     }
+    // Rooms: two pets moved into a bought garden, the Pet tab showing it.
+    private fun garden(m: AppModel) {
+        val g = m.world().game
+        val moved = g.copy(owned = g.owned + "garden" + "planter-tulips", homes = mapOf("c-cloudlet" to "garden", "c-ember" to "garden"))
+        m.local.apply { io.github.dh4618.hatchery.core.Ledger.saveGame(it, moved, "demo", 0.0) }
+        m.viewingScene = "garden"
+    }
+    @Test fun petGarden() = shoot("pet-garden", Demo.Options(tab = "pet"), setup = ::garden)
+    @Test fun petGardenNight() = shoot("pet-garden-night", Demo.Options(tab = "pet", theme = "dark"), setup = ::garden)
+    @Test fun hatchRoom() = shoot("hatch-room", Demo.Options(tab = "pet"), setup = { m ->
+        garden(m)
+        m.hatching = "e-inky"
+    })
+    @Test fun storeRooms() = shoot("store-rooms", Demo.Options(tab = "store"), setup = ::garden) {
+        compose.onNodeWithText("Rooms".uppercase()).performScrollTo()
+    }
     @Test fun formAdvanced() = shoot("form-advanced", Demo.Options(form = "add")) {
         compose.onNodeWithText("Advanced settings").performScrollTo().performClick()
         compose.waitForIdle()

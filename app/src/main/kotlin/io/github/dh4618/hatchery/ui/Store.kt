@@ -1,5 +1,9 @@
 package io.github.dh4618.hatchery.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.dh4618.hatchery.core.Scenes
+import io.github.dh4618.hatchery.core.RoomScene
 import kotlinx.coroutines.delay
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
@@ -110,10 +114,19 @@ fun StorePage() {
             }
             Hint(lang.t("game.storeHint"), Modifier.padding(top = 14.dp))
 
-            if (Catalogue.forSale.isNotEmpty()) {
+            // Rooms: more places for pets to live, each with its own scene.
+            FieldLabel(lang.t("game.rooms"), Modifier.padding(top = 20.dp, bottom = 6.dp))
+            Hint(lang.t("game.roomsHint", mapOf("n" to "${Scenes.CAPACITY}")), Modifier.padding(bottom = 10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (scene in Scenes.all.filter { !it.isLivingRoom }) SceneRow(scene, balance)
+            }
+
+            // Decorations for the rooms you have, each for its own room.
+            val forSale = Catalogue.forSale.filter { world.game.ownsScene(it.scene) }
+            if (forSale.isNotEmpty()) {
                 FieldLabel(lang.t("game.furniture"), Modifier.padding(top = 20.dp, bottom = 10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (item in Catalogue.forSale) ItemRow(item, balance)
+                    for (item in forSale) ItemRow(item, balance)
                 }
             }
         }
@@ -130,7 +143,11 @@ private fun ItemRow(item: Item, balance: Int) {
         Box(Modifier.size(56.dp).clipToBounds(), contentAlignment = Alignment.Center) { Thumb(item) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(lang.t("item.${item.id}"), style = p.pixel(17, FontWeight.SemiBold))
-            Text(lang.t("slot.${item.slot}"), style = p.ui(12).copy(color = p.mutedColor))
+            // Which room it goes in, once there is more than one; until then, what kind of thing.
+            Text(
+                if (world.game.scenes.size > 1) lang.t("scene.${item.scene}") else lang.t("slot.${item.slot}"),
+                style = p.ui(12).copy(color = p.mutedColor),
+            )
         }
         // Bought once, and no selling it back, so an owned row is a label rather than a dead
         // button.
@@ -139,6 +156,34 @@ private fun ItemRow(item: Item, balance: Int) {
         } else {
             FilledButton({ model.buyItem(item.id) }, enabled = balance >= item.price) {
                 StarPrice(item.price, p.onAccentColor, tint = p.onAccent)
+            }
+        }
+    }
+}
+
+/** A room for sale: a look at its scene, its name, and its price or that it is yours. */
+@Composable
+private fun SceneRow(scene: RoomScene, balance: Int) {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    Row(Modifier.fillMaxWidth().pixelCard(p, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        // The scene itself, small: its wall over its floor, a whole scale that fits.
+        Column(Modifier.clip(RoundedCornerShape(6.dp))) {
+            val s = wholeScale(64.dp, Room.BASE_WIDTH)
+            scene.wallArt(p.isDark)?.let { ArtImage(it, Room.BASE_WIDTH, Scenes.WALL_HEIGHT, s) }
+            scene.floorArt(p.isDark)?.let { ArtImage(it, Room.BASE_WIDTH, Scenes.FLOOR_HEIGHT, s) }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(lang.t("scene.${scene.id}"), style = p.pixel(17, FontWeight.SemiBold))
+            Text(lang.t("game.roomSpace", mapOf("n" to "${Scenes.CAPACITY}")), style = p.ui(12).copy(color = p.mutedColor))
+        }
+        if (world.game.ownsScene(scene.id)) {
+            Text(lang.t("game.owned"), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor))
+        } else {
+            FilledButton({ model.buyScene(scene.id) }, enabled = balance >= scene.price) {
+                StarPrice(scene.price, p.onAccentColor, tint = p.onAccent)
             }
         }
     }

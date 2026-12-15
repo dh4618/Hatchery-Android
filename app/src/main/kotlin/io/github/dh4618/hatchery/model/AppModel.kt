@@ -16,6 +16,7 @@ import io.github.dh4618.hatchery.core.DateKey
 import io.github.dh4618.hatchery.core.Dates
 import io.github.dh4618.hatchery.core.EmailSignIn
 import io.github.dh4618.hatchery.core.Game
+import io.github.dh4618.hatchery.core.Scenes
 import io.github.dh4618.hatchery.core.Goal
 import io.github.dh4618.hatchery.core.GoalFilter
 import io.github.dh4618.hatchery.core.Goals
@@ -949,8 +950,45 @@ class AppModel(
     }
     fun buyItem(itemId: String) = play { game, total -> game.buyingItem(itemId, total) }
     fun open(eggId: String) = play { game, _ -> game.openingEgg(eggId, Random.nextInt(0, 100_000)) }
-    fun select(id: String) = play { game, _ -> game.selecting(id) }
-    fun feed() = play { game, total -> game.feeding(total) }
+    /** Putting a pet on show takes the room to where it lives. */
+    fun select(id: String) {
+        play { game, _ -> game.selecting(id) }
+        viewingScene = world().game.homeOf(id)
+    }
+
+    /** Feed the pet on show. A meal that hatches an egg first asks where it will live, when
+     *  there is more than one room to choose from, or none with space. */
+    fun feed() {
+        val game = world().game
+        if (game.hatchesWhenFed() && (game.scenes.size > 1 || game.scenesWithSpace.isEmpty())) {
+            hatching = game.activeId
+            return
+        }
+        play { g, total -> g.feeding(total) }
+    }
+
+    /** The egg about to hatch, while the room it will live in is asked for. */
+    var hatching by mutableStateOf<String?>(null)
+
+    /** Hatch it into a room with space, and show that room. */
+    fun hatch(into: String) {
+        val id = hatching ?: return
+        hatching = null
+        play { g, total -> g.feeding(total, id, home = into) }
+        viewingScene = into
+    }
+
+    /** The room on screen on the Pet tab. */
+    var viewingScene by mutableStateOf(Scenes.LIVING_ROOM)
+
+    /** Send the pet on show to live in another room, and go with it. */
+    fun moveTo(scene: String) {
+        val id = world().game.activeId ?: return
+        play { g, _ -> g.moving(id, scene) }
+        viewingScene = world().game.homeOf(id)
+    }
+
+    fun buyScene(id: String) = play { game, total -> game.buyingScene(id, total) }
     fun pin(species: String, stage: Stage) = play { game, _ -> game.pinning(species, stage) }
     fun unpin() = play { game, _ -> game.unpinned() }
 

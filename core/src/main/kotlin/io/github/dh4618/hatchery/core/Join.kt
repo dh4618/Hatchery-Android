@@ -144,6 +144,7 @@ fun Game.combining(other: Game): Game {
         activeId = activeId ?: other.activeId,
         icon = icon ?: other.icon,
         room = other.room + room,
+        homes = other.homes + homes,
         activeFrom = null,
     ).settled()
 }

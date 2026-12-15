@@ -11,11 +11,26 @@ import io.github.dh4618.hatchery.R
  *  name there is no picture of. */
 @DrawableRes
 fun artDrawable(name: String): Int? = when (name) {
+    "attic_floor" -> R.drawable.attic_floor
+    "attic_floor_night" -> R.drawable.attic_floor_night
+    "attic_wall" -> R.drawable.attic_wall
+    "attic_wall_night" -> R.drawable.attic_wall_night
     "carpet" -> R.drawable.carpet
     "cushion" -> R.drawable.cushion
+    "garden_floor" -> R.drawable.garden_floor
+    "garden_floor_night" -> R.drawable.garden_floor_night
+    "garden_wall" -> R.drawable.garden_wall
+    "garden_wall_night" -> R.drawable.garden_wall_night
     "heart" -> R.drawable.heart
+    "kitchen_floor" -> R.drawable.kitchen_floor
+    "kitchen_floor_night" -> R.drawable.kitchen_floor_night
+    "kitchen_shelf" -> R.drawable.kitchen_shelf
+    "kitchen_wall" -> R.drawable.kitchen_wall
+    "kitchen_wall_night" -> R.drawable.kitchen_wall_night
     "nest_back" -> R.drawable.nest_back
     "nest_front" -> R.drawable.nest_front
+    "planter_tulips" -> R.drawable.planter_tulips
+    "rocking_horse" -> R.drawable.rocking_horse
     "room_tile_dark" -> R.drawable.room_tile_dark
     "room_tile_light" -> R.drawable.room_tile_light
     "shadow" -> R.drawable.shadow

@@ -1,5 +1,12 @@
 package io.github.dh4618.hatchery.ui
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.Icons
+import io.github.dh4618.hatchery.core.Scenes
+import io.github.dh4618.hatchery.core.RoomScene
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -75,6 +82,7 @@ fun RoomView() {
         val heightPx = Room.BASE_HEIGHT * sPx
         Box(Modifier.fillMaxWidth().height(with(density) { heightPx.toDp() }).clipToBounds()) {
             RoomScene(widthPx, sPx)
+            SceneSwitcher(Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
         }
     }
 }
@@ -97,10 +105,19 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
     }
     val s = with(density) { sPx.toDp() }
     val game = world.game
+    // The room on screen. One you no longer have (a sync from a phone that never bought it)
+    // falls back to the living room.
+    val scene = Scenes.scene(model.viewingScene)?.takeIf { game.ownsScene(it.id) } ?: Scenes.all.first()
+    val living = scene.isLivingRoom
     val furnishing = game.furnishing
-    val nest = Catalogue.item(furnishing.slots["nest"])
+    // The nest, the carpet and the wallpaper are the living room's; every room has its own
+    // decorations.
+    val nest = if (living) Catalogue.item(furnishing.slots["nest"]) else null
     val wall = Catalogue.item(furnishing.slots["wallpaper"])
-    val residents = game.residents
+    // Eggs sit in the living room's nest; each room has the pets that live in it, no more than
+    // it has space for at a time.
+    val onFloor = game.showing(scene.id, model.roomVisit).map { it.id }.toSet()
+    val residents = game.residents.filter { if (it.stage == Stage.EGG) living else it.id in onFloor }
     val clutch = residents.filter { it.stage == Stage.EGG }.sortedBy { it.id }
     val spots = Placement.clutchSpots(nest, clutch.size)
     val walkers = residents.filter { it.stage != Stage.EGG }
@@ -118,14 +135,16 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
     val floorSpots = placed.indices.associate { i ->
         placed[i].first to (placed[i].second to if (lanes[i] == Placement.Lane.BACK) Room.BACK_LANE else Room.FRONT_LANE)
     }
-    val items = (Catalogue.slots.mapNotNull { furnishing.slots[it] } + furnishing.accessories).mapNotNull { Catalogue.item(it) }
+    val items = ((if (living) Catalogue.slots.mapNotNull { furnishing.slots[it] } else emptyList()) + furnishing.accessories)
+        .mapNotNull { Catalogue.item(it) }.filter { it.scene == scene.id }
     val shade = Color.Black.copy(alpha = if (p.isDark) 0.38f else 0.2f)
     val pieces = items.flatMap { item -> item.pieces.map { item to it } }
         .filter { !it.second.overNested || clutch.isNotEmpty() }
         .sortedBy { it.second.layer }
 
     Box(Modifier.fillMaxSize()) {
-        Wallpaper(if (wall != null && !wall.themed) wall.id.replace('-', '_') else model.theme.roomTile, widthPx, sPx, s)
+        if (living) Wallpaper(if (wall != null && !wall.themed) wall.id.replace('-', '_') else model.theme.roomTile, widthPx, sPx, s)
+        else Backdrop(scene, p.isDark, widthPx, sPx, s)
         for ((item, piece) in pieces) {
             val x = ((item.at ?: 0.5) * widthPx - piece.w * sPx / 2.0).roundToInt()
             ArtImage(piece.art, piece.w, piece.h, s, Modifier.zIndex(piece.layer.toFloat()).offset { IntOffset(x, piece.y * sPx) })
@@ -164,7 +183,7 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
         if (residents.isEmpty()) {
             Box(Modifier.fillMaxSize().zIndex(100f).background(p.scrim), contentAlignment = Alignment.Center) {
                 Text(
-                    lang.t("game.habitatEmpty"), Modifier.padding(horizontal = 24.dp),
+                    lang.t(if (living) "game.habitatEmpty" else "game.roomEmpty"), Modifier.padding(horizontal = 24.dp),
                     style = p.mono(12, FontWeight.Normal).copy(textAlign = TextAlign.Center),
                 )
             }
@@ -227,6 +246,43 @@ private fun wander(seed: UInt, sPx: Int, t: Double): Pair<Int, Int> {
     val (ax, ay) = marks[i]
     val (bx, by) = marks[i + 1]
     return (ax + (bx - ax) * step).roundToInt() to (ay + (by - ay) * step).roundToInt()
+}
+
+/** A bought room's own scene: its wall over its floor, each 128 wide and repeated across the
+ *  room's width, the night drawing in the dark theme. */
+@Composable
+private fun Backdrop(scene: RoomScene, night: Boolean, widthPx: Int, sPx: Int, s: Dp) {
+    val tile = Room.BASE_WIDTH * sPx
+    val n = ceil(widthPx.toDouble() / tile).toInt()
+    Column {
+        Row { repeat(n) { scene.wallArt(night)?.let { ArtImage(it, Room.BASE_WIDTH, Scenes.WALL_HEIGHT, s) } } }
+        Row { repeat(n) { scene.floorArt(night)?.let { ArtImage(it, Room.BASE_WIDTH, Scenes.FLOOR_HEIGHT, s) } } }
+    }
+}
+
+/** Which room is on screen, with the way to the others, over the top of the room: only once
+ *  there is more than one. */
+@Composable
+private fun SceneSwitcher(modifier: Modifier) {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val scenes = world.game.scenes
+    if (scenes.size < 2) return
+    val at = scenes.indexOfFirst { it.id == model.viewingScene }.coerceAtLeast(0)
+    val scene = scenes[at]
+    Row(
+        modifier.zIndex(200f).background(p.surfaceColor.copy(alpha = 0.88f), CircleShape).padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconAction(Icons.Outlined.ChevronLeft, lang.t("common.previous"), { model.viewingScene = scenes[(at + scenes.size - 1) % scenes.size].id }, size = 18.dp)
+        Text(
+            "${lang.t("scene.${scene.id}")} · ${world.game.livingIn(scene.id).size}/${Scenes.CAPACITY}",
+            style = p.pixel(12, FontWeight.SemiBold),
+        )
+        IconAction(Icons.Outlined.ChevronRight, lang.t("common.next"), { model.viewingScene = scenes[(at + 1) % scenes.size].id }, size = 18.dp)
+    }
 }
 
 /** The wall: one tile, repeated across the room's width. */
