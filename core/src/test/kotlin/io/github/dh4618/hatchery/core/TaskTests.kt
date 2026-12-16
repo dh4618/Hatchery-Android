@@ -174,6 +174,18 @@ class DayViewTests {
     }
 
     @Test
+    fun aTaskJustTickedOrUntickedHoldsItsPlaceForAMoment() {
+        val tasks = listOf(task("a", goal = "g1"), task("b", goal = "g1"), task("c", goal = "g1"))
+        val ticked = DayView(tasks, mapOf("a" to true), listOf(home), null, holding = mapOf("a" to false))
+        assertEquals(listOf("a", "b", "c"), ticked.sections[0].tasks.map { it.id }, "still where it was")
+        assertEquals(1, ticked.done, "but counted as done")
+        val unticked = DayView(tasks, mapOf("c" to true), listOf(home), null, holding = mapOf("a" to true))
+        assertEquals(listOf("b", "a", "c"), unticked.sections[0].tasks.map { it.id }, "an untick waits down with the done ones")
+        val timed = listOf(task("x", "08:00"), task("y", "09:00"))
+        assertEquals(listOf("x", "y"), DayView(timed, mapOf("x" to true), emptyList(), null, holding = mapOf("x" to false)).sections[0].tasks.map { it.id })
+    }
+
+    @Test
     fun theFilterAndTheCounts() {
         val tasks = listOf(task("h1", goal = "g1"), task("h2", goal = "g1"), task("w1", goal = "g2"), task("loose"), task("orphan", goal = "deleted"))
         val done = mapOf("h1" to true, "loose" to true)

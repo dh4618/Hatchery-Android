@@ -141,8 +141,8 @@ class World(val snapshot: Snapshot, val today: DateKey) {
 
     val balance: Int get() = game.stars(total).balance
 
-    fun dayView(date: DateKey, filter: GoalFilter?): DayView =
-        DayView(log.tasksOn(date), log.day(date).completed, goals, filter, missions = true)
+    fun dayView(date: DateKey, filter: GoalFilter?, holding: Map<String, Boolean> = emptyMap()): DayView =
+        DayView(log.tasksOn(date), log.day(date).completed, goals, filter, missions = true, holding = holding)
 
     /** The preset a task was made from, if one matches it exactly. */
     fun matchingPreset(task: OneOffTask): Preset? =
