@@ -1003,6 +1003,27 @@ class AppModel(
     fun select(id: String) {
         play { game, _ -> game.selecting(id) }
         viewingScene = world().game.homeOf(id)
+        lastShown[viewingScene] = id
+    }
+
+    /** The pet last on show in each room, so going back to a room brings it back too. */
+    private val lastShown = HashMap<String, String>()
+
+    /** Going to another room: the pet on show goes with it, so the feeding card is always
+     *  about a pet in the room on screen. The one last on show there, or else the first who
+     *  lives there (in the living room, an egg in the nest counts). A room with nobody in it
+     *  leaves the pet on show as it is. */
+    fun showRoom(scene: String) {
+        viewingScene = scene
+        val game = world().game
+        if (game.activeId?.let { game.homeOf(it) } == scene) return
+        val here = game.collection.filter { it.species != null && game.homeOf(it.id) == scene }
+        val pick = lastShown[scene]?.takeIf { id -> here.any { it.id == id } }
+            ?: here.firstOrNull { it.isCreature }?.id
+            ?: here.firstOrNull()?.id
+            ?: return
+        play { g, _ -> g.selecting(pick) }
+        lastShown[scene] = pick
     }
 
     /** Feed the pet on show. A meal that hatches an egg first asks where it will live, when

@@ -171,7 +171,7 @@ private fun MovedNote(modifier: Modifier) {
             Text(text, style = p.ui(15))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledButton(lang.t("moved.go"), {
-                    model.viewingScene = moves.first().to
+                    model.showRoom(moves.first().to)
                     model.moved = null
                 })
                 QuietButton(lang.t("moved.ok"), { model.moved = null })
