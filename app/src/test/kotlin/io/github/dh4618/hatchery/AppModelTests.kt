@@ -140,6 +140,24 @@ class AppModelTests {
     }
 
     @Test
+    fun goingToAnotherRoomPutsAPetFromThereOnShow() {
+        val m = model()
+        val pets = listOf("cloudlet", "pebble", "ember").map { io.github.dh4618.hatchery.core.Entry("c-$it", it, 99) }
+        val game = Game(baseline = 0, creatures = pets, activeId = "c-cloudlet", owned = listOf("garden"), homes = mapOf("c-ember" to "garden"))
+        m.local.apply { Ledger.saveGame(it, game, m.deviceId, noon / 1000.0) }
+        m.select("c-pebble")
+        m.showRoom("garden")
+        assertEquals("garden", m.viewingScene)
+        assertEquals("c-ember", world(m).game.activeId, "the only one there")
+        m.showRoom(io.github.dh4618.hatchery.core.Scenes.LIVING_ROOM)
+        assertEquals("c-pebble", world(m).game.activeId, "the one last on show there")
+        m.showRoom("garden")
+        m.moveTo(io.github.dh4618.hatchery.core.Scenes.LIVING_ROOM)
+        m.showRoom("garden")
+        assertEquals("c-ember", world(m).game.activeId, "nobody in the garden now: the pet on show stays")
+    }
+
+    @Test
     fun aFormThatIsNotFitToSaveStaysOpenAndSavesNothing() {
         val m = model()
         assertFalse(m.save(TaskForm.adding(date = today, today = today)))
