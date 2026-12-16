@@ -58,6 +58,7 @@ import io.github.dh4618.hatchery.ui.ThemeId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.math.hypot
@@ -678,8 +679,27 @@ class AppModel(
             }
         }
         // A tick earns no star of its own: it moves the daily quest on, and a milestone it
-        // reaches pops up a reward to collect.
+        // reaches is collected in a banner.
+        hold(taskId, wasDone)
         store.apply { Ledger.setDone(it, !wasDone, taskId, date, nowSeconds(), if (wasDone) null else today) }
+    }
+
+    /** Tasks just ticked or unticked, with whether they were done before: they keep their
+     *  place on the day for a moment (DayView), so the row doesn't jump from under the finger. */
+    val holding = mutableStateMapOf<String, Boolean>()
+    private val holdUntil = HashMap<String, Long>()
+
+    private fun hold(taskId: String, wasDone: Boolean) {
+        if (taskId !in holding) holding[taskId] = wasDone
+        val until = clock() + HOLD_MS
+        holdUntil[taskId] = until
+        scope.launch {
+            delay(HOLD_MS)
+            if (holdUntil[taskId] == until) {
+                holding.remove(taskId)
+                holdUntil.remove(taskId)
+            }
+        }
     }
 
     fun skip(repeatId: String, date: DateKey) = perform { store.apply { Ledger.skip(it, repeatId, date) } }
@@ -1255,6 +1275,8 @@ class AppModel(
     }
 
     companion object {
+        /** How long a just-ticked task keeps its place. */
+        const val HOLD_MS = 1200L
         const val THEME_KEY = "theme"
         const val THEME_BY_TIME_KEY = "themeByTime"
         const val PETS_SLEEP_KEY = "petsSleep"

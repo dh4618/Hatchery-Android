@@ -134,6 +134,14 @@ class Screenshots {
     }) {
         compose.mainClock.advanceTimeBy(240)
     }
+    @Test fun questBanner() = shoot("quest-banner", Demo.Options(), setup = { m ->
+        // The third tick of the day: a banner under the header says the quest is complete and
+        // will collect itself. The clock is held before it does.
+        compose.mainClock.autoAdvance = false
+        m.toggle(m.world().log.tasksOn(m.today).first { it.name == "Morning run" }.id, m.today)
+    }) {
+        compose.mainClock.advanceTimeBy(500)
+    }
     @Test fun storeEggBought() = shoot("store-egg-bought", Demo.Options(tab = "store"), setup = { m ->
         // Just bought: the card says where the egg went. The clock is held so the note stays.
         compose.mainClock.autoAdvance = false

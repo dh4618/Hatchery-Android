@@ -234,7 +234,7 @@ object Strings {
         "report.empty" to "Nothing recorded in this period.",
         "report.month" to "Month",
         "report.next" to "Later",
-        "report.onDemand" to "On demand",
+        "report.onDemand" to "One-off",
         "report.prev" to "Earlier",
         "report.soFar" to "so far",
         "report.thisWeek" to "This week",
@@ -513,6 +513,7 @@ object Strings {
         "moved.ok" to "OK",
         "moved.one" to "{name} moved to the {room}, where there’s more room.",
         "moved.comma" to ", ",
+
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -740,7 +741,7 @@ object Strings {
         "report.empty" to "这段时间还没有记录。",
         "report.month" to "本月",
         "report.next" to "更近",
-        "report.onDemand" to "随时安排",
+        "report.onDemand" to "一次性",
         "report.prev" to "更早",
         "report.soFar" to "截至今天",
         "report.thisWeek" to "这一周",
@@ -998,5 +999,6 @@ object Strings {
         "moved.ok" to "好的",
         "moved.one" to "{name}搬去了{room}，那里更宽敞。",
         "moved.comma" to "、",
+
     )
 }

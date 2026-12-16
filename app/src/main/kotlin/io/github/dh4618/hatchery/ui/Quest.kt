@@ -11,6 +11,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -200,58 +207,59 @@ private fun QuestRow(
     }
 }
 
-/** A milestone reached. It covers everything until it is collected: nothing to tap away, no
- *  close button, and Back does nothing, because the reward is the point. One at a time, oldest
- *  first. */
+/** A quest milestone reached: a banner under the header says so, then collects it by itself
+ *  — its stars fly to the counter — and goes. Nothing to tap, and nothing stops the next tick. */
 @Composable
-fun RewardPopup(reward: Quest.Reward) {
+fun RewardBanner(next: Quest.Reward?, modifier: Modifier = Modifier) {
     val model = LocalModel.current
     val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    BackHandler {}
-    var shown by remember(reward) { mutableLongStateOf(model.clock()) }
-    var now by remember { mutableLongStateOf(model.clock()) }
-    LaunchedEffect(reward) {
-        shown = model.clock()
-        while (model.clock() - shown < 1000) withFrameMillis { now = model.clock() }
-        now = model.clock()
+    var shown by remember { mutableStateOf<Quest.Reward?>(null) }
+    var starAt by remember { mutableStateOf<Offset?>(null) }
+    LaunchedEffect(next) {
+        if (next == null) {
+            // Collected: it stays a moment so it can be read, then goes.
+            delay(BANNER_STAYS_MS)
+            shown = null
+            return@LaunchedEffect
+        }
+        shown = next
+        delay(BANNER_COLLECTS_MS)
+        model.collect(next, starAt)
     }
-    val e = (now - shown) / 1000.0
-    val one = reward.at == 1
-    val whenText = if (reward.date == world.today) lang.t(if (one) "quest.reachedOne" else "quest.reached", reward.at)
-    else lang.t(if (one) "quest.reachedOneOn" else "quest.reachedOn", mapOf("n" to "${reward.at}", "date" to lang.shortDate(reward.date)))
-    Box(
-        Modifier.fillMaxSize()
-            .background(p.bgColor.copy(alpha = 0.88f))
-            // Swallows every tap that isn't Collect.
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-            .semantics { contentDescription = lang.t("quest.complete") },
-        contentAlignment = Alignment.Center,
+    AnimatedVisibility(
+        shown != null, modifier,
+        enter = fadeIn() + scaleIn(initialScale = 0.8f, animationSpec = spring(dampingRatio = 0.5f)),
+        exit = fadeOut(),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-            Box(Modifier.height(120.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (e < 0.7) for (i in 0 until 8) {
-                    Box(
-                        Modifier.rotate(i * 45f).offset(y = (-minOf(110.0, 20 + e * 160)).dp)
-                            .size(6.dp).background(p.accentColor),
-                    )
-                }
-                val pop = if (e < 0.12) 0.4f else if (e < 0.25) 1.18f else if (e < 0.4) 0.94f else 1f
-                Row(Modifier.scale(pop), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(reward.stars) { PixelImage(Sprites.star, 54.dp) }
+        val reward = shown ?: return@AnimatedVisibility
+        val one = reward.at == 1
+        val whenText = if (reward.date == world.today) lang.t(if (one) "quest.reachedOne" else "quest.reached", reward.at)
+        else lang.t(if (one) "quest.reachedOneOn" else "quest.reachedOn", mapOf("n" to "${reward.at}", "date" to lang.shortDate(reward.date)))
+        Row(
+            Modifier.padding(horizontal = 20.dp).fillMaxWidth().pixelCard(p, on = true, padding = 12.dp)
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(reward.stars) { i ->
+                    PixelImage(Sprites.star, 22.dp, if (i == 0) Modifier.onGloballyPositioned { starAt = it.boundsInRoot().center } else Modifier)
                 }
             }
-            Text(lang.t("quest.complete"), Modifier.padding(top = 12.dp), style = p.pixel(32, FontWeight.Bold).copy(color = p.accentColor))
-            Text(whenText, style = p.pixel(18, FontWeight.SemiBold))
-            Text(lang.t(if (reward.stars == 1) "quest.rewardOne" else "quest.reward", reward.stars),
-                Modifier.padding(top = 4.dp), style = p.pixel(15, FontWeight.SemiBold).copy(color = p.accentColor))
-            Box(Modifier.padding(top = 18.dp)) {
-                CollectButton(lang.t("quest.collect"), large = true) { from -> model.collect(reward, from) }
+            Column(Modifier.weight(1f)) {
+                Text(lang.t("quest.complete"), style = p.pixel(15, FontWeight.Bold).copy(color = p.accentColor))
+                Text(whenText, style = p.ui(12).copy(color = p.mutedColor))
             }
+            Text(lang.t(if (reward.stars == 1) "quest.rewardOne" else "quest.reward", reward.stars), style = p.pixel(13, FontWeight.SemiBold).copy(color = p.accentColor))
         }
     }
 }
+
+/** How long a reached milestone shows before it collects itself, and stays after. */
+private const val BANNER_COLLECTS_MS = 900L
+private const val BANNER_STAYS_MS = 1600L
 
 /** The all-done bonus at the end of today's progress bar: shut and quiet until every task
  *  today is ticked, then shaking with a dot on it until it is tapped for the star, then open.

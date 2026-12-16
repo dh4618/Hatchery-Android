@@ -86,18 +86,17 @@ fun AppShell() {
             model.undo?.let { u -> key(u.id) { UndoBar(u) } }
             TabBar()
         }
-        // A reached milestone covers everything until it is collected — over the tabs and
-        // under the stars it throws. Not while the account is still arriving.
+        // Not while the account is still arriving.
         val world = LocalWorld.current
         if (model.isStoreComplete) {
-            val reward = world.pending.firstOrNull()
             val gift = world.gift
             val chest = world.chests.firstOrNull()
-            if (reward != null) RewardPopup(reward)
-            // A finished mission's chest, after any quest reward.
-            else if (chest != null) MissionChestPopup(chest)
-            // A hidden achievement's egg, after any quest reward, once there is room.
+            // A finished mission's chest covers everything until it is opened.
+            if (chest != null) MissionChestPopup(chest)
+            // A hidden achievement's egg, once there is room.
             else if (gift != null && world.giftFits) GiftPopup(gift)
+            // A quest milestone: a banner under the header that collects itself.
+            RewardBanner(world.pending.firstOrNull(), Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
         }
         StarFlightLayer()
     }
