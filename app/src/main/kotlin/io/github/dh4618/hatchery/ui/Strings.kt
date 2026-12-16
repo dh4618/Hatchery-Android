@@ -307,7 +307,6 @@ object Strings {
         "task.anyTime" to "Any time",
         "task.carriedFrom" to "from {date}",
         "task.datesHint" to "Leave either blank — starts today, or repeats with no end.",
-        "task.deleteRepeatingConfirm" to "Delete this repeating task? It will disappear from every day, including past history.",
         "task.edit" to "Edit task",
         "task.editAffectsAll" to "Editing this updates it everywhere it appears, including past days.",
         "task.emptyBody" to "Add what needs doing on {date}.",
@@ -513,6 +512,7 @@ object Strings {
         "moved.ok" to "OK",
         "moved.one" to "{name} moved to the {room}, where there’s more room.",
         "moved.comma" to ", ",
+        "undo.stopped" to "Stopped repeating “{name}”",
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -792,7 +792,6 @@ object Strings {
         "task.anyTime" to "不限时间",
         "task.carriedFrom" to "来自 {date}",
         "task.datesHint" to "任一项留空即可 —— 从今天开始，或永不结束。",
-        "task.deleteRepeatingConfirm" to "删除这个重复任务？它将从每一天消失，包括过去的记录。",
         "task.edit" to "编辑任务",
         "task.editAffectsAll" to "修改会影响它出现的所有日期，包括过去的日期。",
         "task.emptyBody" to "添加 {date} 需要做的事。",
@@ -998,5 +997,6 @@ object Strings {
         "moved.ok" to "好的",
         "moved.one" to "{name}搬去了{room}，那里更宽敞。",
         "moved.comma" to "、",
+        "undo.stopped" to "已停止重复“{name}”",
     )
 }

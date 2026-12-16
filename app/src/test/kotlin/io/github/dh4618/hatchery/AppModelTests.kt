@@ -118,6 +118,28 @@ class AppModelTests {
     }
 
     @Test
+    fun aStoppedOrDeletedRepeatComesBackWithUndo() {
+        val m = model()
+        val walk = io.github.dh4618.hatchery.core.RepeatingTask("r", "Walk the dog", freq = "daily", createdDate = "2026-11-01")
+        m.local.apply { Ledger.saveRepeat(it, walk) }
+        m.settle()
+        assertTrue(world(m).log.tasksOn(today).any { it.name == "Walk the dog" })
+
+        m.stopRepeating("r", today)
+        assertTrue(world(m).log.tasksOn(today).none { it.name == "Walk the dog" }, "gone from today on")
+        assertEquals("Stopped repeating “Walk the dog”", m.undo?.message)
+        m.takeBack()
+        assertEquals(walk, world(m).recurring.single(), "as it was")
+
+        m.deleteRepeat("r")
+        assertNull(m.confirm, "no question first")
+        assertTrue(world(m).recurring.isEmpty())
+        assertEquals("Deleted “Walk the dog”", m.undo?.message)
+        m.takeBack()
+        assertEquals(walk, world(model()).recurring.single(), "back, and saved")
+    }
+
+    @Test
     fun aFormThatIsNotFitToSaveStaysOpenAndSavesNothing() {
         val m = model()
         assertFalse(m.save(TaskForm.adding(date = today, today = today)))
