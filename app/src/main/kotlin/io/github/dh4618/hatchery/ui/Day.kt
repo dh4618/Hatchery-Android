@@ -101,7 +101,7 @@ fun DayPage() {
     val world = LocalWorld.current
     val lang = LocalLang.current
     val date = model.selectedDate
-    val view = world.dayView(date, model.goalFilter)
+    val view = world.dayView(date, model.goalFilter, model.holding)
     val filterName = when (val f = model.goalFilter) {
         null -> null
         GoalFilter.NoGoal -> lang.t("common.others")

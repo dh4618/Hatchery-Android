@@ -14,7 +14,13 @@ sealed interface GoalFilter {
     data object NoGoal : GoalFilter
 }
 
-class DayView(all: List<TaskInstance>, completed: Map<String, Boolean>, allGoals: List<Goal>, filter: GoalFilter?, missions: Boolean = false) {
+/** `holding`: tasks just ticked or unticked, by id, with whether they were done before. They
+ *  keep the place they had for a moment, so the row doesn't jump from under the finger; the
+ *  counts go by what is done now. */
+class DayView(
+    all: List<TaskInstance>, completed: Map<String, Boolean>, allGoals: List<Goal>, filter: GoalFilter?,
+    missions: Boolean = false, holding: Map<String, Boolean> = emptyMap(),
+) {
     sealed interface SectionKind {
         /** Keep-until-complete tasks carried from earlier days, first of all. */
         data object Earlier : SectionKind
@@ -50,13 +56,14 @@ class DayView(all: List<TaskInstance>, completed: Map<String, Boolean>, allGoals
         // Everything with a time first in time order, then a group per goal in the pills'
         // order, then anything without a goal. Done tasks sink to the bottom of their own
         // section, and tasks that tie keep the order they were added in.
-        val doneLast = { a: TaskInstance, b: TaskInstance -> !isDone(a) && isDone(b) }
+        val sunk = { t: TaskInstance -> holding[t.id] ?: isDone(t) }
+        val doneLast = { a: TaskInstance, b: TaskInstance -> !sunk(a) && sunk(b) }
         val out = ArrayList<Section>()
         val earlier = if (missions) tasks.filter { it.carriedFrom != null }.stableSorted(doneLast) else emptyList()
         if (earlier.isNotEmpty()) out.add(Section(SectionKind.Earlier, earlier))
         val own = if (missions) tasks.filter { it.carriedFrom == null } else tasks
         val timed = own.filter { it.time != null }.stableSorted { a, b ->
-            if (isDone(a) != isDone(b)) !isDone(a) else a.time!! < b.time!!
+            if (sunk(a) != sunk(b)) !sunk(a) else a.time!! < b.time!!
         }
         if (timed.isNotEmpty()) out.add(Section(SectionKind.Timed, timed))
         val untimed = own.filter { it.time == null }
