@@ -91,12 +91,17 @@ fun PetPage() {
         if (tada == shown) tada = null
     }
     // The tab opens on the room the pet on show lives in.
-    LaunchedEffect(Unit) { world.game.activeId?.let { model.viewingScene = world.game.homeOf(it) } }
+    // Pets a room can't fit move first, to rooms with space.
+    LaunchedEffect(Unit) {
+        model.settleRooms()
+        model.world().game.let { g -> g.activeId?.let { model.viewingScene = g.homeOf(it) } }
+    }
     Box(Modifier.fillMaxSize()) {
         TabScaffold {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
                 RoomView()
-                WaitingForRoom()
+                RoomStatus()
+                MovedNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
                 PetNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
                 Column(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp)) {
                     FieldLabel(lang.t("game.raising"), Modifier.padding(top = 2.dp, bottom = 6.dp))
@@ -113,22 +118,65 @@ fun PetPage() {
     if (model.hatching != null) HatchDialog()
 }
 
-/** A living room from before rooms, or two hatcheries joined, can hold more than a room has
- *  space for: they take turns on the floor, and this says how many are waiting. */
+/** Under the room, once there is more than one: how many of its spaces are taken. A room can
+ *  hold more than it has space for (a living room from before rooms, or two hatcheries
+ *  joined) when no other room has space: then they take turns on the floor, and the way to
+ *  another room is the store. */
 @Composable
-private fun WaitingForRoom() {
+private fun RoomStatus() {
     val model = LocalModel.current
     val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    val extra = world.game.livingIn(model.viewingScene).size - Scenes.CAPACITY
-    if (extra <= 0) return
+    val game = world.game
+    val scene = Scenes.scene(model.viewingScene)?.takeIf { game.ownsScene(it.id) } ?: Scenes.all.first()
+    val n = game.livingIn(scene.id).size
+    val counts = mapOf("n" to "$n", "cap" to "${Scenes.CAPACITY}")
+    if (n > Scenes.CAPACITY) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { model.tab = AppTab.STORE }.padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(lang.t("game.overfull", counts), Modifier.weight(1f), style = p.ui(13).copy(color = p.mutedColor))
+            Text(lang.t("tab.store") + " ›", style = p.ui(13, FontWeight.SemiBold).copy(color = p.accentColor))
+        }
+    } else if (game.scenes.size > 1) {
+        Text(lang.t("game.spaces", counts), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = p.ui(13).copy(color = p.mutedColor))
+    }
+}
+
+/** "Blip moved to the Garden, where there's more room.": after `settleRooms` moved someone. */
+@Composable
+private fun MovedNote(modifier: Modifier) {
+    val model = LocalModel.current
+    val world = LocalWorld.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val moves = model.moved ?: return
+    val rows = world.game.collection.associateBy { it.id }
+    fun name(id: String) = world.creatureName(rows[id]?.species, lang)
+    val text = moves.groupBy { it.to }.entries.joinToString(" ") { (room, here) ->
+        val names = here.map { name(it.id) }
+        val vars = mapOf("room" to lang.t("scene.$room"))
+        if (names.size == 1) lang.t("moved.one", vars + ("name" to names[0]))
+        else lang.t("moved.many", vars + ("names" to names.dropLast(1).joinToString(lang.t("moved.comma")) + lang.t("moved.and") + names.last()))
+    }
+    val first = rows[moves.first().id]
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button) { model.tab = AppTab.STORE }.padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surfaceColor).padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(lang.t("game.waiting", mapOf("n" to "$extra")), Modifier.weight(1f), style = p.ui(13).copy(color = p.mutedColor))
-        Text(lang.t("tab.store") + " ›", style = p.ui(13, FontWeight.SemiBold).copy(color = p.accentColor))
+        if (first?.species != null) PixelImage(Sprites.sprite(first.species, first.stage), 40.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(text, style = p.ui(15))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledButton(lang.t("moved.go"), {
+                    model.viewingScene = moves.first().to
+                    model.moved = null
+                })
+                QuietButton(lang.t("moved.ok"), { model.moved = null })
+            }
+        }
     }
 }
 
@@ -160,7 +208,7 @@ private fun HatchDialog() {
                     ) {
                         Text(lang.t("scene.${scene.id}"), Modifier.weight(1f), style = p.ui(15, FontWeight.Medium).copy(color = if (full) p.mutedColor else p.inkColor))
                         Text(
-                            if (full) lang.t("game.full") else "${game.livingIn(scene.id).size}/${Scenes.CAPACITY}",
+                            if (full) lang.t("game.full") else lang.t("game.spaces", mapOf("n" to "${game.livingIn(scene.id).size}", "cap" to "${Scenes.CAPACITY}")),
                             style = p.ui(13).copy(color = p.mutedColor),
                         )
                     }

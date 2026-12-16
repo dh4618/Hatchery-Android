@@ -1037,6 +1037,17 @@ class AppModel(
         viewingScene = world().game.homeOf(id)
     }
 
+    /** Pets just moved to a room with space (Game.rehoming), told on the Pet tab. */
+    var moved: List<Game.Move>? by mutableStateOf(null)
+
+    /** Moves the pets a room can't fit to rooms with space, if there are any; on opening the
+     *  Pet tab. */
+    fun settleRooms() {
+        val moves = world().game.rehoming()?.second ?: return
+        play { game, _ -> game.rehoming()?.first }
+        moved = moves
+    }
+
     fun buyScene(id: String) {
         play { game, total -> game.buyingScene(id, total) }
         if (world().game.ownsScene(id)) bought = Bought(id, clock())

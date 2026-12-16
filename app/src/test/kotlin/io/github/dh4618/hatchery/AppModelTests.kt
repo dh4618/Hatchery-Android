@@ -105,6 +105,19 @@ class AppModelTests {
     }
 
     @Test
+    fun petsARoomCantFitMoveToOneWithSpace() {
+        val m = model()
+        val five = listOf("cloudlet", "pebble", "ember", "sprig", "puddi").map { io.github.dh4618.hatchery.core.Entry("c-$it", it, 99) }
+        m.local.apply { Ledger.saveGame(it, Game(baseline = 0, creatures = five, activeId = "c-cloudlet"), m.deviceId, noon / 1000.0) }
+        m.settleRooms()
+        assertNull(m.moved, "no other room yet")
+        m.local.apply { Ledger.saveGame(it, world(m).game.copy(owned = listOf("garden")), m.deviceId, noon / 1000.0) }
+        m.settleRooms()
+        assertEquals(listOf(Game.Move("c-puddi", "garden")), m.moved)
+        assertEquals("garden", world(model()).game.homeOf("c-puddi"), "and saved")
+    }
+
+    @Test
     fun aFormThatIsNotFitToSaveStaysOpenAndSavesNothing() {
         val m = model()
         assertFalse(m.save(TaskForm.adding(date = today, today = today)))

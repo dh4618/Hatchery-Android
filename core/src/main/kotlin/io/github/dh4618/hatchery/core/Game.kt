@@ -264,6 +264,29 @@ data class Game(
         return copy(homes = if (to == Scenes.LIVING_ROOM) homes - id else homes + (id to to))
     }
 
+    /** A pet moved to another room by `rehoming`. */
+    data class Move(val id: String, val to: String)
+
+    /** Pets beyond a room's space moved to rooms with space, in the store's order. The pet on
+     *  show stays where it is, and the last to arrive go first. A hatchery from before rooms,
+     *  or two joined, can have more than fit in the living room; once another room has space,
+     *  they move there. Null when nobody needs to move or there is nowhere to go. */
+    fun rehoming(): Pair<Game, List<Move>>? {
+        var game = this
+        val moves = ArrayList<Move>()
+        for (scene in scenes) {
+            val living = game.livingIn(scene.id)
+            val extra = living.size - Scenes.CAPACITY
+            if (extra <= 0) continue
+            for (who in living.filter { it.id != activeId }.reversed().take(extra)) {
+                val to = game.scenesWithSpace.firstOrNull { it.id != scene.id } ?: break
+                game = game.moving(who.id, to.id) ?: break
+                moves += Move(who.id, to.id)
+            }
+        }
+        return if (moves.isEmpty()) null else game to moves
+    }
+
     /** An egg that reaches its first threshold — its tier's — becomes a creature, keeping its
      *  id and so its place on show. Unchanged when there is nothing to do. */
     fun settled(tiers: Map<String, String> = Sprites.tiers): Game {
