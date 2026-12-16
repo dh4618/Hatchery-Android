@@ -487,7 +487,6 @@ object Strings {
         "game.roomEmpty" to "Nobody lives here yet.",
         "game.rooms" to "Rooms",
         "game.roomsHint" to "Each room has space for {n} pets. An egg can only hatch into a room with space.",
-        "game.waiting" to "+{n} waiting for a room",
         "hatch.body" to "Your egg is about to hatch. Pick a room with space.",
         "hatch.noRoomBody" to "Every room is full. Buy a new room in the store, or move a pet to make space.",
         "hatch.noRoomTitle" to "No room to hatch into",
@@ -506,6 +505,14 @@ object Strings {
         "streak.bestOne" to "Best: 1 day",
         "undo.action" to "Undo",
         "undo.deleted" to "Deleted “{name}”",
+        "game.overfull" to "{n} live here, {cap} fit at a time",
+        "game.spaces" to "{n} of {cap} spaces",
+        "moved.and" to " and ",
+        "moved.go" to "Go see",
+        "moved.many" to "{names} moved to the {room}, where there’s more room.",
+        "moved.ok" to "OK",
+        "moved.one" to "{name} moved to the {room}, where there’s more room.",
+        "moved.comma" to ", ",
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -965,7 +972,6 @@ object Strings {
         "game.roomEmpty" to "这里还没有住客。",
         "game.rooms" to "房间",
         "game.roomsHint" to "每个房间可以住 {n} 只伙伴。蛋只能在有空位的房间里孵化。",
-        "game.waiting" to "还有 {n} 只在等房间",
         "hatch.body" to "你的蛋就要孵化了。选一个有空位的房间。",
         "hatch.noRoomBody" to "所有房间都满了。去商店买一个新房间，或者把伙伴搬到别处腾出空位。",
         "hatch.noRoomTitle" to "没有房间可以孵化",
@@ -984,5 +990,13 @@ object Strings {
         "streak.bestOne" to "最长纪录：1 天",
         "undo.action" to "撤销",
         "undo.deleted" to "已删除“{name}”",
+        "game.overfull" to "住了 {n} 只，一次只能出来 {cap} 只",
+        "game.spaces" to "{cap} 个位置，已住 {n} 个",
+        "moved.and" to "和",
+        "moved.go" to "去看看",
+        "moved.many" to "{names}搬去了{room}，那里更宽敞。",
+        "moved.ok" to "好的",
+        "moved.one" to "{name}搬去了{room}，那里更宽敞。",
+        "moved.comma" to "、",
     )
 }

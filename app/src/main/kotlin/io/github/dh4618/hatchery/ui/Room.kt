@@ -2,6 +2,7 @@ package io.github.dh4618.hatchery.ui
 
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.Icons
@@ -266,10 +267,15 @@ private fun SceneSwitcher(modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconAction(Icons.Outlined.ChevronLeft, lang.t("common.previous"), { model.viewingScene = scenes[(at + scenes.size - 1) % scenes.size].id }, size = 18.dp)
-        Text(
-            "${lang.t("scene.${scene.id}")} · ${world.game.livingIn(scene.id).size}/${Scenes.CAPACITY}",
-            style = p.pixel(12, FontWeight.SemiBold),
-        )
+        // The room's name, and a dot for each room you have: where you are among them.
+        Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(lang.t("scene.${scene.id}"), style = p.pixel(12, FontWeight.SemiBold))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                scenes.forEachIndexed { i, _ ->
+                    Box(Modifier.size(5.dp).background(if (i == at) p.inkColor else p.lineColor, CircleShape))
+                }
+            }
+        }
         IconAction(Icons.Outlined.ChevronRight, lang.t("common.next"), { model.viewingScene = scenes[(at + 1) % scenes.size].id }, size = 18.dp)
     }
 }

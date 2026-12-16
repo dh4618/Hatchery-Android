@@ -989,7 +989,15 @@ class AppModel(
         val to = petTabCenter
         if (from != null && to != null) launchFlight(from, to, egg = true)
     }
-    fun buyItem(itemId: String) = play { game, total -> game.buyingItem(itemId, total) }
+    fun buyItem(itemId: String) {
+        play { game, total -> game.buyingItem(itemId, total) }
+        if (world().game.isOwned(itemId)) bought = Bought(itemId, clock())
+    }
+
+    /** A room or decoration just bought: its row in the store celebrates for a moment. */
+    data class Bought(val id: String, val at: Long)
+
+    var bought: Bought? by mutableStateOf(null)
     fun open(eggId: String) = play { game, _ -> game.openingEgg(eggId, Random.nextInt(0, 100_000)) }
     /** Putting a pet on show takes the room to where it lives. */
     fun select(id: String) {
@@ -1029,7 +1037,21 @@ class AppModel(
         viewingScene = world().game.homeOf(id)
     }
 
-    fun buyScene(id: String) = play { game, total -> game.buyingScene(id, total) }
+    /** Pets just moved to a room with space (Game.rehoming), told on the Pet tab. */
+    var moved: List<Game.Move>? by mutableStateOf(null)
+
+    /** Moves the pets a room can't fit to rooms with space, if there are any; on opening the
+     *  Pet tab. */
+    fun settleRooms() {
+        val moves = world().game.rehoming()?.second ?: return
+        play { game, _ -> game.rehoming()?.first }
+        moved = moves
+    }
+
+    fun buyScene(id: String) {
+        play { game, total -> game.buyingScene(id, total) }
+        if (world().game.ownsScene(id)) bought = Bought(id, clock())
+    }
     fun pin(species: String, stage: Stage) = play { game, _ -> game.pinning(species, stage) }
     fun unpin() = play { game, _ -> game.unpinned() }
 

@@ -93,6 +93,31 @@ class AppModelTests {
     }
 
     @Test
+    fun buyingARoomOrDecorationMarksItJustBought() {
+        val m = model()
+        // Three stars: enough for the Garden, and then none.
+        m.local.apply { Ledger.saveGame(it, Game(baseline = -3), m.deviceId, noon / 1000.0) }
+        m.buyScene("garden")
+        assertEquals("garden", m.bought?.id)
+        assertEquals(noon, m.bought?.at)
+        m.buyItem("planter-tulips")
+        assertEquals("garden", m.bought?.id, "no stars left: nothing bought, nothing to celebrate")
+    }
+
+    @Test
+    fun petsARoomCantFitMoveToOneWithSpace() {
+        val m = model()
+        val five = listOf("cloudlet", "pebble", "ember", "sprig", "puddi").map { io.github.dh4618.hatchery.core.Entry("c-$it", it, 99) }
+        m.local.apply { Ledger.saveGame(it, Game(baseline = 0, creatures = five, activeId = "c-cloudlet"), m.deviceId, noon / 1000.0) }
+        m.settleRooms()
+        assertNull(m.moved, "no other room yet")
+        m.local.apply { Ledger.saveGame(it, world(m).game.copy(owned = listOf("garden")), m.deviceId, noon / 1000.0) }
+        m.settleRooms()
+        assertEquals(listOf(Game.Move("c-puddi", "garden")), m.moved)
+        assertEquals("garden", world(model()).game.homeOf("c-puddi"), "and saved")
+    }
+
+    @Test
     fun aFormThatIsNotFitToSaveStaysOpenAndSavesNothing() {
         val m = model()
         assertFalse(m.save(TaskForm.adding(date = today, today = today)))

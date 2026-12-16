@@ -75,7 +75,7 @@ fun StorePage() {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 2.dp, bottom = 30.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PixelImage(Sprites.star, 18.dp)
-                Text("$balance", style = p.pixel(28, FontWeight.SemiBold).copy(color = p.accentColor))
+                Text("${countedStars(balance)}", style = p.pixel(28, FontWeight.SemiBold).copy(color = p.accentColor))
                 Text(lang.t("game.starsLabel"), style = p.ui(12).copy(color = p.mutedColor))
             }
 
@@ -139,7 +139,8 @@ private fun ItemRow(item: Item, balance: Int) {
     val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    Row(Modifier.fillMaxWidth().pixelCard(p, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    val party = rememberCelebration(item.id)
+    Row(Modifier.fillMaxWidth().celebrating(party).pixelCard(p, on = party < 1f, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.size(56.dp).clipToBounds(), contentAlignment = Alignment.Center) { Thumb(item) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(lang.t("item.${item.id}"), style = p.pixel(17, FontWeight.SemiBold))
@@ -152,7 +153,7 @@ private fun ItemRow(item: Item, balance: Int) {
         // Bought once, and no selling it back, so an owned row is a label rather than a dead
         // button.
         if (world.game.isOwned(item.id)) {
-            Text(lang.t("game.owned"), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor))
+            OwnedStamp(item.id)
         } else {
             FilledButton({ model.buyItem(item.id) }, enabled = balance >= item.price) {
                 StarPrice(item.price, p.onAccentColor, tint = p.onAccent)
@@ -168,7 +169,8 @@ private fun SceneRow(scene: RoomScene, balance: Int) {
     val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    Row(Modifier.fillMaxWidth().pixelCard(p, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    val party = rememberCelebration(scene.id)
+    Row(Modifier.fillMaxWidth().celebrating(party).pixelCard(p, on = party < 1f, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         // The scene itself, small: its wall over its floor, a whole scale that fits.
         Column(Modifier.clip(RoundedCornerShape(6.dp))) {
             val s = wholeScale(64.dp, Room.BASE_WIDTH)
@@ -180,7 +182,7 @@ private fun SceneRow(scene: RoomScene, balance: Int) {
             Text(lang.t("game.roomSpace", mapOf("n" to "${Scenes.CAPACITY}")), style = p.ui(12).copy(color = p.mutedColor))
         }
         if (world.game.ownsScene(scene.id)) {
-            Text(lang.t("game.owned"), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor))
+            OwnedStamp(scene.id)
         } else {
             FilledButton({ model.buyScene(scene.id) }, enabled = balance >= scene.price) {
                 StarPrice(scene.price, p.onAccentColor, tint = p.onAccent)

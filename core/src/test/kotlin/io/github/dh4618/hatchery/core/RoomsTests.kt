@@ -114,4 +114,39 @@ class RoomsTests {
         assertEquals(Scenes.LIVING_ROOM, merged.homes["c-cloudlet"])
         assertEquals("garden", merged.homes["c-pebble"])
     }
+
+    /** `names` hatched pets, all in the living room, and the first on show. */
+    private fun crowded(names: List<String>, owned: List<String> = emptyList()) = Game(
+        baseline = 0,
+        creatures = names.map { Entry("c-$it", it, hatchAt) },
+        activeId = "c-${names.first()}",
+        owned = owned,
+    )
+
+    @Test
+    fun theExtraPetsMoveToARoomWithSpace() {
+        val five = listOf("cloudlet", "pebble", "ember", "sprig", "puddi")
+        assertNull(crowded(five).rehoming(), "nowhere to go")
+        assertNull(crowded(five.take(4), owned = listOf("garden")).rehoming(), "nobody over")
+
+        val (moved, moves) = assertNotNull(crowded(five, owned = listOf("garden")).rehoming())
+        // The last to arrive goes.
+        assertEquals(listOf(Game.Move("c-puddi", "garden")), moves)
+        assertEquals(4, moved.livingIn(Scenes.LIVING_ROOM).size)
+        assertEquals(listOf("c-puddi"), moved.livingIn("garden").map { it.id })
+        assertNull(moved.rehoming(), "settled")
+    }
+
+    @Test
+    fun thePetOnShowStaysAndTheRoomsFillInTheStoresOrder() {
+        val names = listOf("cloudlet", "pebble", "ember", "sprig", "puddi", "inky", "lune", "toast", "wobbly", "lumi")
+        // The last on show: it stays, and the next ones back go.
+        val game = crowded(names, owned = listOf("kitchen", "garden")).copy(activeId = "c-lumi")
+        val (moved, moves) = assertNotNull(game.rehoming())
+        assertEquals(6, moves.size)
+        assertEquals(listOf("garden", "garden", "garden", "garden", "kitchen", "kitchen"), moves.map { it.to })
+        assertEquals(listOf("c-wobbly", "c-toast", "c-lune", "c-inky", "c-puddi", "c-sprig"), moves.map { it.id })
+        assertEquals(Scenes.LIVING_ROOM, moved.homeOf("c-lumi"))
+        assertEquals(4, moved.livingIn(Scenes.LIVING_ROOM).size)
+    }
 }

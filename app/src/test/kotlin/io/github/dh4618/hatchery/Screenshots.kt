@@ -126,6 +126,14 @@ class Screenshots {
     }) {
         compose.mainClock.advanceTimeBy(500)
     }
+    @Test fun storeRoomBought() = shoot("store-room-bought", Demo.Options(tab = "store"), setup = { m ->
+        // The Garden just bought: the card lit and mid-pulse, sparkles out from "Owned", the
+        // stars counting down. The clock is held part of the way through.
+        compose.mainClock.autoAdvance = false
+        m.buyScene("garden")
+    }) {
+        compose.mainClock.advanceTimeBy(240)
+    }
     @Test fun storeEggBought() = shoot("store-egg-bought", Demo.Options(tab = "store"), setup = { m ->
         // Just bought: the card says where the egg went. The clock is held so the note stays.
         compose.mainClock.autoAdvance = false
@@ -166,6 +174,14 @@ class Screenshots {
     @Test fun hatchRoom() = shoot("hatch-room", Demo.Options(tab = "pet"), setup = { m ->
         garden(m)
         m.hatching = "e-inky"
+    })
+    @Test fun petMoved() = shoot("pet-moved", Demo.Options(tab = "pet"), setup = { m ->
+        // Five in the living room, which fits four, and a Garden with space: opening the tab
+        // moves the last to arrive there, and says so.
+        val g = m.world().game
+        val more = listOf(io.github.dh4618.hatchery.core.Entry("c-sprig", "sprig", 99), io.github.dh4618.hatchery.core.Entry("c-pebble", "pebble", 99))
+        val crowded = g.copy(owned = g.owned + "garden", creatures = g.creatures + more)
+        m.local.apply { io.github.dh4618.hatchery.core.Ledger.saveGame(it, crowded, "demo", 0.0) }
     })
     @Test fun storeRooms() = shoot("store-rooms", Demo.Options(tab = "store"), setup = ::garden) {
         compose.onNodeWithText("Rooms".uppercase()).performScrollTo()
