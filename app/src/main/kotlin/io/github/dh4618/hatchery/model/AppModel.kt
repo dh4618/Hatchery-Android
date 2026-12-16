@@ -706,13 +706,17 @@ class AppModel(
 
     /** Ends the repeat the day before, so it is gone from the day you stopped it on and stays
      *  in the history of every day before. */
-    fun stopRepeating(repeatId: String, date: DateKey) = perform {
-        val r = world().recurring.firstOrNull { it.id == repeatId } ?: return@perform
-        store.apply { Ledger.saveRepeat(it, r.copy(endDate = Dates.addDays(date, -1))) }
+    fun stopRepeating(repeatId: String, date: DateKey) {
+        val r = store.records.repeats.firstOrNull { it.value.id == repeatId }?.value ?: return
+        perform { store.apply { Ledger.saveRepeat(it, r.copy(endDate = Dates.addDays(date, -1))) } }
+        offerUndo(r.name, "undo.stopped") { store.apply { Ledger.saveRepeat(it, r) } }
     }
 
-    fun deleteRepeat(repeatId: String) = ask(lang.t("task.deleteRepeatingConfirm")) {
+    /** Deletes a repeat at once, and offers to put it back as it was. Its ticks stay either way. */
+    fun deleteRepeat(repeatId: String) {
+        val r = store.records.repeats.firstOrNull { it.value.id == repeatId }?.value ?: return
         perform { store.apply { Ledger.deleteRepeat(it, repeatId) } }
+        offerUndo(r.name) { store.apply { Ledger.saveRepeat(it, r) } }
     }
 
     /** From the day it is stored on, which for a carried task is not the day it is shown. */
@@ -746,8 +750,8 @@ class AppModel(
 
     var undo: Undo? by mutableStateOf(null)
 
-    private fun offerUndo(name: String, restore: () -> Unit) {
-        undo = Undo(lang.t("undo.deleted", mapOf("name" to name)), restore)
+    private fun offerUndo(name: String, message: String = "undo.deleted", restore: () -> Unit) {
+        undo = Undo(lang.t(message, mapOf("name" to name)), restore)
     }
 
     /** Puts back what was just deleted. */
