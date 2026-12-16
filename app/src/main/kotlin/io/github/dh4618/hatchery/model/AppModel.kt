@@ -989,7 +989,15 @@ class AppModel(
         val to = petTabCenter
         if (from != null && to != null) launchFlight(from, to, egg = true)
     }
-    fun buyItem(itemId: String) = play { game, total -> game.buyingItem(itemId, total) }
+    fun buyItem(itemId: String) {
+        play { game, total -> game.buyingItem(itemId, total) }
+        if (world().game.isOwned(itemId)) bought = Bought(itemId, clock())
+    }
+
+    /** A room or decoration just bought: its row in the store celebrates for a moment. */
+    data class Bought(val id: String, val at: Long)
+
+    var bought: Bought? by mutableStateOf(null)
     fun open(eggId: String) = play { game, _ -> game.openingEgg(eggId, Random.nextInt(0, 100_000)) }
     /** Putting a pet on show takes the room to where it lives. */
     fun select(id: String) {
@@ -1029,7 +1037,10 @@ class AppModel(
         viewingScene = world().game.homeOf(id)
     }
 
-    fun buyScene(id: String) = play { game, total -> game.buyingScene(id, total) }
+    fun buyScene(id: String) {
+        play { game, total -> game.buyingScene(id, total) }
+        if (world().game.ownsScene(id)) bought = Bought(id, clock())
+    }
     fun pin(species: String, stage: Stage) = play { game, _ -> game.pinning(species, stage) }
     fun unpin() = play { game, _ -> game.unpinned() }
 

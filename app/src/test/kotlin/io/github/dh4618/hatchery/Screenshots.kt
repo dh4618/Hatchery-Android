@@ -126,6 +126,14 @@ class Screenshots {
     }) {
         compose.mainClock.advanceTimeBy(500)
     }
+    @Test fun storeRoomBought() = shoot("store-room-bought", Demo.Options(tab = "store"), setup = { m ->
+        // The Garden just bought: the card lit and mid-pulse, sparkles out from "Owned", the
+        // stars counting down. The clock is held part of the way through.
+        compose.mainClock.autoAdvance = false
+        m.buyScene("garden")
+    }) {
+        compose.mainClock.advanceTimeBy(240)
+    }
     @Test fun storeEggBought() = shoot("store-egg-bought", Demo.Options(tab = "store"), setup = { m ->
         // Just bought: the card says where the egg went. The clock is held so the note stays.
         compose.mainClock.autoAdvance = false

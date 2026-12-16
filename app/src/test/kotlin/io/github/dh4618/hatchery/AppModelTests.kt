@@ -93,6 +93,18 @@ class AppModelTests {
     }
 
     @Test
+    fun buyingARoomOrDecorationMarksItJustBought() {
+        val m = model()
+        // Three stars: enough for the Garden, and then none.
+        m.local.apply { Ledger.saveGame(it, Game(baseline = -3), m.deviceId, noon / 1000.0) }
+        m.buyScene("garden")
+        assertEquals("garden", m.bought?.id)
+        assertEquals(noon, m.bought?.at)
+        m.buyItem("planter-tulips")
+        assertEquals("garden", m.bought?.id, "no stars left: nothing bought, nothing to celebrate")
+    }
+
+    @Test
     fun aFormThatIsNotFitToSaveStaysOpenAndSavesNothing() {
         val m = model()
         assertFalse(m.save(TaskForm.adding(date = today, today = today)))
