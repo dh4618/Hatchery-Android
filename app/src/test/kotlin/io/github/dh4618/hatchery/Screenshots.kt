@@ -191,6 +191,24 @@ class Screenshots {
         val crowded = g.copy(owned = g.owned + "garden", creatures = g.creatures + more)
         m.local.apply { io.github.dh4618.hatchery.core.Ledger.saveGame(it, crowded, "demo", 0.0) }
     })
+    @Test fun petNewItem() = shoot("pet-new-item", Demo.Options(tab = "pet"), setup = { m ->
+        // The tulip planter just bought: the Pet tab opens on the Garden, the planter sparkling.
+        garden(m)
+        m.viewingScene = io.github.dh4618.hatchery.core.Scenes.LIVING_ROOM
+        compose.mainClock.autoAdvance = false
+        m.unseen = AppModel.Unseen("planter-tulips", "garden", isRoom = false)
+    }) {
+        compose.mainClock.advanceTimeBy(400)
+    }
+    @Test fun petNewRoom() = shoot("pet-new-room", Demo.Options(tab = "pet"), setup = { m ->
+        // The Garden just bought: the Pet tab opens on it, "New" by its name.
+        garden(m)
+        m.viewingScene = io.github.dh4618.hatchery.core.Scenes.LIVING_ROOM
+        compose.mainClock.autoAdvance = false
+        m.unseen = AppModel.Unseen("garden", "garden", isRoom = true)
+    }) {
+        compose.mainClock.advanceTimeBy(400)
+    }
     @Test fun storeRooms() = shoot("store-rooms", Demo.Options(tab = "store"), setup = ::garden) {
         compose.onNodeWithText("Rooms".uppercase()).performScrollTo()
     }

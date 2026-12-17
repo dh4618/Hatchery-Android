@@ -158,6 +158,22 @@ class AppModelTests {
     }
 
     @Test
+    fun somethingBoughtIsShownOnThePetTabOnce() {
+        val m = model()
+        m.local.apply { Ledger.saveGame(it, Game(baseline = -10, owned = listOf("garden")), m.deviceId, noon / 1000.0) }
+        assertFalse(m.showUnseen(), "nothing new yet")
+        m.buyItem("planter-tulips")
+        assertEquals(AppModel.Unseen("planter-tulips", "garden", isRoom = false), m.unseen, "the Pet tab has a dot")
+        assertTrue(m.showUnseen())
+        assertEquals("garden", m.viewingScene, "opened on its room")
+        assertEquals("planter-tulips", m.arrived?.id, "shown as new")
+        assertNull(m.unseen, "the dot goes")
+        assertFalse(m.showUnseen(), "once")
+        m.buyScene("attic")
+        assertEquals(AppModel.Unseen("attic", "attic", isRoom = true), m.unseen)
+    }
+
+    @Test
     fun aFormThatIsNotFitToSaveStaysOpenAndSavesNothing() {
         val m = model()
         assertFalse(m.save(TaskForm.adding(date = today, today = today)))

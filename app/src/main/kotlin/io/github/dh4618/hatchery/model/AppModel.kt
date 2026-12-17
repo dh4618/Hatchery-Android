@@ -17,6 +17,7 @@ import io.github.dh4618.hatchery.core.Dates
 import io.github.dh4618.hatchery.core.EmailSignIn
 import io.github.dh4618.hatchery.core.Game
 import io.github.dh4618.hatchery.core.Scenes
+import io.github.dh4618.hatchery.core.Catalogue
 import io.github.dh4618.hatchery.core.Goal
 import io.github.dh4618.hatchery.core.GoalFilter
 import io.github.dh4618.hatchery.core.Goals
@@ -1015,7 +1016,33 @@ class AppModel(
     }
     fun buyItem(itemId: String) {
         play { game, total -> game.buyingItem(itemId, total) }
-        if (world().game.isOwned(itemId)) bought = Bought(itemId, clock())
+        if (world().game.isOwned(itemId)) {
+            bought = Bought(itemId, clock())
+            unseen = Unseen(itemId, Catalogue.item(itemId)?.scene ?: Scenes.LIVING_ROOM, isRoom = false)
+        }
+    }
+
+    /** A room or decoration bought and not yet seen on the Pet tab, which has a dot until it is. */
+    data class Unseen(val id: String, val scene: String, val isRoom: Boolean)
+
+    var unseen: Unseen? by mutableStateOf(null)
+
+    /** What the Pet tab is showing as new just now: "New" by a room's name, or sparkles on a
+     *  decoration in its place. */
+    var arrived: Unseen? by mutableStateOf(null)
+
+    /** Opening the Pet tab with something bought and not yet seen: go to its room and show it
+     *  as new, once. False when there is nothing new. */
+    fun showUnseen(): Boolean {
+        val u = unseen ?: return false
+        unseen = null
+        showRoom(u.scene)
+        arrived = u
+        scope.launch {
+            delay(ARRIVED_MS)
+            if (arrived == u) arrived = null
+        }
+        return true
     }
 
     /** A room or decoration just bought: its row in the store celebrates for a moment. */
@@ -1095,7 +1122,10 @@ class AppModel(
 
     fun buyScene(id: String) {
         play { game, total -> game.buyingScene(id, total) }
-        if (world().game.ownsScene(id)) bought = Bought(id, clock())
+        if (world().game.ownsScene(id)) {
+            bought = Bought(id, clock())
+            unseen = Unseen(id, id, isRoom = true)
+        }
     }
     fun pin(species: String, stage: Stage) = play { game, _ -> game.pinning(species, stage) }
     fun unpin() = play { game, _ -> game.unpinned() }
@@ -1300,6 +1330,8 @@ class AppModel(
     }
 
     companion object {
+        /** How long something just bought is shown as new on the Pet tab. */
+        const val ARRIVED_MS = 3000L
         /** How long a just-ticked task keeps its place. */
         const val HOLD_MS = 1200L
         const val THEME_KEY = "theme"

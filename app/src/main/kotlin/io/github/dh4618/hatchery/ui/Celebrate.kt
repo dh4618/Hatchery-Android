@@ -7,7 +7,11 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -23,6 +27,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -145,3 +150,34 @@ fun countedStars(target: Int): Int {
 }
 
 private const val COUNT_STEP_MS = 90L
+
+/** Sparkles bursting out again and again around a point (in screen pixels), from just outside
+ *  `reach` of it: something just bought, in its place in the room. White-edged, so they show
+ *  on any wall or floor. */
+@Composable
+fun ArrivalSparkles(cx: Int, cy: Int, reach: Int, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val model = LocalModel.current
+    val burst = rememberInfiniteTransition(label = "arrival")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "burst")
+    val t = if (model.reduceMotion) 0.3f else burst.value
+    val colour = p.accentColor
+    Box(modifier.offset { androidx.compose.ui.unit.IntOffset(cx, cy) }.drawBehind {
+        val step = floor(t * 6) / 6
+        val u = 3.dp.toPx()
+        val r = reach + 4.dp.toPx() + 16.dp.toPx() * step
+        val alpha = 1f - step * 0.7f
+        val edge = Color.White.copy(alpha = alpha)
+        for (i in 0 until 8) {
+            val a = 2 * PI * i / 8 + PI / 8
+            val x = (cos(a) * r).toFloat()
+            val y = (sin(a) * r * 0.8).toFloat()
+            val arm = if (i % 2 == 0) 2.5f * u else 1.5f * u
+            val e = 1.dp.toPx()
+            drawRect(edge, Offset(x - arm - e, y - u / 2 - e), Size(arm * 2 + 2 * e, u + 2 * e))
+            drawRect(edge, Offset(x - u / 2 - e, y - arm - e), Size(u + 2 * e, arm * 2 + 2 * e))
+            drawRect(colour.copy(alpha = alpha), Offset(x - arm, y - u / 2), Size(arm * 2, u))
+            drawRect(colour.copy(alpha = alpha), Offset(x - u / 2, y - arm), Size(u, arm * 2))
+        }
+    })
+}

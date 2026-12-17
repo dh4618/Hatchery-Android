@@ -155,7 +155,7 @@ private fun TabBar() {
                         when (tab) {
                             // The pet tab's icon is the pixel egg, in the bar's colour.
                             // A dot when the starter egg can be hatched.
-                            AppTab.PET -> BadgedBox(badge = { if (world.starterReady) Badge(containerColor = p.accentColor) }) {
+                            AppTab.PET -> BadgedBox(badge = { if (world.starterReady || model.unseen != null) Badge(containerColor = p.accentColor) }) {
                                 // Where a bought egg lands, and bounces as it does, like the
                                 // star counter.
                                 var squeeze by remember { mutableFloatStateOf(1f) }

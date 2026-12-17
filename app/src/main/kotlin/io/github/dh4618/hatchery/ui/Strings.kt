@@ -513,6 +513,7 @@ object Strings {
         "moved.one" to "{name} moved to the {room}, where there’s more room.",
         "moved.comma" to ", ",
         "undo.stopped" to "Stopped repeating “{name}”",
+        "room.new" to "New",
     )
 
     val zhCN: Map<String, String> = mapOf(
@@ -998,5 +999,6 @@ object Strings {
         "moved.one" to "{name}搬去了{room}，那里更宽敞。",
         "moved.comma" to "、",
         "undo.stopped" to "已停止重复“{name}”",
+        "room.new" to "新",
     )
 }
