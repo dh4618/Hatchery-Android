@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import io.github.dh4618.hatchery.core.Scenes
 import io.github.dh4618.hatchery.core.RoomScene
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -151,6 +152,14 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
             val x = ((item.at ?: 0.5) * widthPx - piece.w * sPx / 2.0).roundToInt()
             ArtImage(piece.art, piece.w, piece.h, s, Modifier.zIndex(piece.layer.toFloat()).offset { IntOffset(x, piece.y * sPx) })
         }
+        // A decoration just bought sparkles where it stands, once.
+        model.arrived?.takeIf { !it.isRoom }?.let { new -> items.firstOrNull { it.id == new.id } }?.let { item ->
+            val piece = item.pieces.first()
+            ArrivalSparkles(
+                ((item.at ?: 0.5) * widthPx).roundToInt(), (piece.y * sPx + piece.h * sPx / 2),
+                maxOf(piece.w, piece.h) * sPx / 2, Modifier.zIndex(150f),
+            )
+        }
         // Shadows on the floor (Shadows in core): under every piece that stands on it, over the
         // rug, under everything else.
         for (item in items) {
@@ -269,7 +278,16 @@ private fun SceneSwitcher(modifier: Modifier) {
         IconAction(Icons.Outlined.ChevronLeft, lang.t("common.previous"), { model.showRoom(scenes[(at + scenes.size - 1) % scenes.size].id) }, size = 18.dp)
         // The room's name, and a dot for each room you have: where you are among them.
         Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(lang.t("scene.${scene.id}"), style = p.pixel(12, FontWeight.SemiBold))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(lang.t("scene.${scene.id}"), style = p.pixel(12, FontWeight.SemiBold))
+                // Just bought: "New", once.
+                if (model.arrived?.let { it.isRoom && it.id == scene.id } == true) {
+                    Text(
+                        lang.t("room.new"), Modifier.background(p.accentColor, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
+                        style = p.pixel(10, FontWeight.Bold).copy(color = p.onAccentColor),
+                    )
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 scenes.forEachIndexed { i, _ ->
                     Box(Modifier.size(5.dp).background(if (i == at) p.inkColor else p.lineColor, CircleShape))

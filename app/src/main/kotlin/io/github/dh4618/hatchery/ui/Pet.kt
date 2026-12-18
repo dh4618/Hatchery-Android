@@ -92,9 +92,10 @@ fun PetPage() {
     }
     // The tab opens on the room the pet on show lives in.
     // Pets a room can't fit move first, to rooms with space.
+    // Something just bought opens on its room instead.
     LaunchedEffect(Unit) {
         model.settleRooms()
-        model.world().game.let { g -> g.activeId?.let { model.viewingScene = g.homeOf(it) } }
+        if (!model.showUnseen()) model.world().game.let { g -> g.activeId?.let { model.viewingScene = g.homeOf(it) } }
     }
     Box(Modifier.fillMaxSize()) {
         TabScaffold {
