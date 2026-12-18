@@ -193,14 +193,6 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
                 Modifier.zIndex(place.depth).offset { IntOffset(x, y) },
             ) { petted = who.id to model.clock() / 1000.0 }
         }
-        if (residents.isEmpty()) {
-            Box(Modifier.fillMaxSize().zIndex(100f).background(p.scrim), contentAlignment = Alignment.Center) {
-                Text(
-                    lang.t(if (living) "game.habitatEmpty" else "game.roomEmpty"), Modifier.padding(horizontal = 24.dp),
-                    style = p.mono(12, FontWeight.Normal).copy(textAlign = TextAlign.Center),
-                )
-            }
-        }
     }
 }
 
