@@ -1049,7 +1049,22 @@ class AppModel(
     data class Bought(val id: String, val at: Long)
 
     var bought: Bought? by mutableStateOf(null)
-    fun open(eggId: String) = play { game, _ -> game.openingEgg(eggId, Random.nextInt(0, 100_000)) }
+
+    /** A blind box being opened, and the egg found inside: the Pet tab plays it (UnboxView). */
+    data class Unboxed(val id: String, val species: String, val at: Long)
+
+    var unboxed: Unboxed? by mutableStateOf(null)
+
+    /** Opens a blind box. The egg goes on show, in the nest, with the page brought up to it
+     *  behind the opening. */
+    fun open(eggId: String, pick: Int = Random.nextInt(0, 100_000)) {
+        play { game, _ -> game.openingEgg(eggId, pick) }
+        val species = world().game.eggs.firstOrNull { it.id == eggId }?.species ?: return
+        select(eggId)
+        unboxed = Unboxed(eggId, species, clock())
+        roomCalls += 1
+    }
+
     /** Putting a pet on show takes the room to where it lives. */
     fun select(id: String) {
         play { game, _ -> game.selecting(id) }
@@ -1077,27 +1092,35 @@ class AppModel(
         lastShown[scene] = pick
     }
 
-    /** Feed the pet on show. A meal that hatches an egg first asks where it will live, when
-     *  there is more than one room to choose from, or none with space. */
+    /** Feed the pet on show. A meal that hatches an egg puts it in a room with space, any of
+     *  them, and goes there: the new pet is on show already, so you meet it where it lives. With
+     *  no space anywhere it can't hatch, and says so. */
     fun feed() {
         val game = world().game
-        if (game.hatchesWhenFed() && (game.scenes.size > 1 || game.scenesWithSpace.isEmpty())) {
-            hatching = game.activeId
+        val id = game.activeId
+        if (id == null || !game.hatchesWhenFed()) {
+            play { g, total -> g.feeding(total) }
             return
         }
-        play { g, total -> g.feeding(total) }
+        val room = game.scenesWithSpace.randomOrNull()?.id
+        if (room == null) {
+            noRoomToHatch = true
+            return
+        }
+        play { g, total -> g.feeding(total, id, home = room) }
+        if (world().game.creatures.none { it.id == id }) return
+        viewingScene = room
+        lastShown[room] = id
+        roomCalls += 1
     }
 
-    /** The egg about to hatch, while the room it will live in is asked for. */
-    var hatching by mutableStateOf<String?>(null)
+    /** An egg was about to hatch, with every room full. */
+    var noRoomToHatch by mutableStateOf(false)
 
-    /** Hatch it into a room with space, and show that room. */
-    fun hatch(into: String) {
-        val id = hatching ?: return
-        hatching = null
-        play { g, total -> g.feeding(total, id, home = into) }
-        viewingScene = into
-    }
+    /** Goes up each time the Pet tab should bring the room into view: something just happened
+     *  there, and the page may be scrolled down to the collection. */
+    var roomCalls by mutableIntStateOf(0)
+        private set
 
     /** The room on screen on the Pet tab. */
     var viewingScene by mutableStateOf(Scenes.LIVING_ROOM)

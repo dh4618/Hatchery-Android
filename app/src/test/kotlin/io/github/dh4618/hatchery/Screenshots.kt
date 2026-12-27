@@ -179,10 +179,23 @@ class Screenshots {
     }
     @Test fun petGarden() = shoot("pet-garden", Demo.Options(tab = "pet"), setup = ::garden)
     @Test fun petGardenNight() = shoot("pet-garden-night", Demo.Options(tab = "pet", theme = "dark"), setup = ::garden)
-    @Test fun hatchRoom() = shoot("hatch-room", Demo.Options(tab = "pet"), setup = { m ->
+    @Test fun hatchNoRoom() = shoot("hatch-no-room", Demo.Options(tab = "pet"), setup = { m ->
         garden(m)
-        m.hatching = "e-inky"
+        m.noRoomToHatch = true
     })
+
+    /** A blind box opened, `seconds` into it. */
+    private fun unbox(name: String, seconds: Double, theme: String? = null) = shoot(name, Demo.Options(tab = "pet", theme = theme), setup = { m ->
+        compose.mainClock.autoAdvance = false
+        m.open("e-new", pick = 7)
+        m.unboxed = m.unboxed?.let { it.copy(at = it.at - (seconds * 1000).toLong()) }
+    }) {
+        compose.mainClock.advanceTimeBy(100)
+    }
+    @Test fun unboxShut() = unbox("unbox-shut", 0.0)
+    @Test fun unboxLid() = unbox("unbox-lid", 1.2)
+    @Test fun unboxed() = unbox("unbox", 3.0)
+    @Test fun unboxedDark() = unbox("unbox-dark", 3.0, theme = "dark")
     @Test fun petMoved() = shoot("pet-moved", Demo.Options(tab = "pet"), setup = { m ->
         // Five in the living room, which fits four, and a Garden with space: opening the tab
         // moves the last to arrive there, and says so.

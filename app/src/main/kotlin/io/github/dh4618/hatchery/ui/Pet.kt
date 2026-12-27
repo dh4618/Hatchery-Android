@@ -4,6 +4,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
+import io.github.dh4618.hatchery.model.AppModel
 import io.github.dh4618.hatchery.model.AppTab
 import io.github.dh4618.hatchery.core.Scenes
 import androidx.compose.material3.TextButton
@@ -37,6 +38,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,6 +58,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.dh4618.hatchery.core.Game
@@ -97,9 +101,17 @@ fun PetPage() {
         model.settleRooms()
         if (!model.showUnseen()) model.world().game.let { g -> g.activeId?.let { model.viewingScene = g.homeOf(it) } }
     }
+    // The room brought back into view, at once rather than gliding: a hatching or an opened box
+    // covers the page meanwhile, and is gone to show the pet in its room.
+    val scroll = rememberScrollState()
+    var called by remember { mutableIntStateOf(model.roomCalls) }
+    LaunchedEffect(model.roomCalls) {
+        if (model.roomCalls != called) scroll.scrollTo(0)
+        called = model.roomCalls
+    }
     Box(Modifier.fillMaxSize()) {
         TabScaffold {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 30.dp)) {
                 RoomView()
                 RoomStatus()
                 MovedNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
@@ -114,9 +126,11 @@ fun PetPage() {
                 }
             }
         }
-        tada?.let { TadaView(it) { tada = null } }
+        val box = model.unboxed
+        if (box != null) key(box.id) { UnboxView(box) { model.unboxed = null } }
+        else tada?.let { TadaView(it) { tada = null } }
     }
-    if (model.hatching != null) HatchDialog()
+    if (model.noRoomToHatch) NoRoomDialog()
 }
 
 /** Under the room, once there is more than one: how many of its spaces are taken. A room can
@@ -181,43 +195,21 @@ private fun MovedNote(modifier: Modifier) {
     }
 }
 
-/** An egg about to hatch: which room it will live in, from those with space. With none, it
- *  can't hatch, and the way to a new room is the store. */
+/** An egg about to hatch with every room full: it can't until there is space, and the way to a
+ *  new room is the store. */
 @Composable
-private fun HatchDialog() {
+private fun NoRoomDialog() {
     val model = LocalModel.current
-    val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    val game = world.game
-    val open = game.scenesWithSpace
-    val close = { model.hatching = null }
+    val close = { model.noRoomToHatch = false }
     AlertDialog(
         onDismissRequest = close,
         containerColor = p.surfaceColor,
-        title = { Text(lang.t(if (open.isEmpty()) "hatch.noRoomTitle" else "hatch.title"), style = p.ui(17, FontWeight.SemiBold)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(lang.t(if (open.isEmpty()) "hatch.noRoomBody" else "hatch.body"), style = p.ui(14))
-                for (scene in game.scenes) {
-                    val full = !game.hasSpace(scene.id)
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.bgColor)
-                            .clickable(enabled = !full, role = Role.Button) { model.hatch(scene.id) }
-                            .padding(horizontal = 12.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(lang.t("scene.${scene.id}"), Modifier.weight(1f), style = p.ui(15, FontWeight.Medium).copy(color = if (full) p.mutedColor else p.inkColor))
-                        Text(
-                            if (full) lang.t("game.full") else lang.t("game.spaces", mapOf("n" to "${game.livingIn(scene.id).size}", "cap" to "${Scenes.CAPACITY}")),
-                            style = p.ui(13).copy(color = p.mutedColor),
-                        )
-                    }
-                }
-            }
-        },
+        title = { Text(lang.t("hatch.noRoomTitle"), style = p.ui(17, FontWeight.SemiBold)) },
+        text = { Text(lang.t("hatch.noRoomBody"), style = p.ui(14)) },
         confirmButton = {
-            if (open.isEmpty()) TextButton({ close(); model.tab = AppTab.STORE }) {
+            TextButton({ close(); model.tab = AppTab.STORE }) {
                 Text(lang.t("hatch.toStore"), style = p.ui(14, FontWeight.SemiBold).copy(color = p.accentColor))
             }
         },
@@ -406,7 +398,7 @@ private fun CollectionGrid() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                         ) {
-                            PixelImage(Sprites.mysteryEgg, 56.dp, fit = PixelFit.CANVAS)
+                            PixelImage(Sprites.blindBox, 56.dp, fit = PixelFit.CANVAS)
                             QuietButton(lang.t("game.open"), { model.open(row.id) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.AutoAwesome)
                         }
                     }
@@ -515,6 +507,90 @@ private fun TadaView(tada: Tada, close: () -> Unit) {
         // Feeding card and the collection already say.
         Text(name, Modifier.padding(top = 2.dp), style = p.pixel(18, FontWeight.SemiBold))
     }
+}
+
+/** A blind box opened: it shakes, its lid flies off, and the egg inside rises out, with its
+ *  rarity. A tap while it plays skips to the egg; one after that closes it, and so does time. */
+@Composable
+private fun UnboxView(box: AppModel.Unboxed, close: () -> Unit) {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    var skipped by remember { mutableStateOf(false) }
+    val now by rememberClock()
+    val e = if (model.reduceMotion || skipped) 10.0 else now - box.at / 1000.0
+    val told = e >= Unboxing.TOLD
+    LaunchedEffect(box) {
+        delay(Unboxing.LASTS_MS)
+        close()
+    }
+    val tier = Tier.of(box.species)
+    val line = lang.t("box.reveal", mapOf("tier" to lang.t("tier.${tier.raw}")))
+    val nest = lang.t("box.nest")
+    // Six to a pixel: whole on every screen.
+    val u = 6.dp
+    val side = u * 24
+    Column(
+        Modifier.fillMaxSize().background(p.bgColor.copy(alpha = 0.9f))
+            .clickable(remember { MutableInteractionSource() }, indication = null) { if (told) close() else skipped = true }
+            .clearAndSetSemantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = "$line $nest"
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.padding(top = u * 12).size(side), contentAlignment = Alignment.Center) {
+            val spark = spark(e - Unboxing.OPENS)
+            for (i in 0 until 8) {
+                Box(Modifier.size(side).rotate(i * 45f + 22.5f), contentAlignment = Alignment.Center) {
+                    Box(Modifier.offset(y = (spark.first * 1.2f).dp).size(u).scale(spark.second).alpha(spark.third).background(p.accentColor))
+                }
+            }
+            Box(Modifier.offset(x = u * Unboxing.shake(e))) {
+                PixelImage(Sprites.boxBack, side, fit = PixelFit.CANVAS)
+                // In the box until it opens: its top would show over the lid.
+                PixelImage(
+                    Sprites.sprite(box.species, Stage.EGG), side,
+                    Modifier.offset(y = u * Unboxing.rise(e)).alpha(if (e < Unboxing.OPENS) 0f else 1f), fit = PixelFit.CANVAS,
+                )
+                PixelImage(Sprites.boxFront, side, fit = PixelFit.CANVAS)
+                val (x, y, alpha) = Unboxing.lid(e)
+                PixelImage(Sprites.boxLid, side, Modifier.offset(u * x, u * y).alpha(alpha), fit = PixelFit.CANVAS)
+            }
+        }
+        Column(
+            Modifier.padding(horizontal = 24.dp).padding(top = 12.dp).alpha(if (told) 1f else 0f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(line, style = p.pixel(28, FontWeight.Bold).copy(color = p.accentColor, textAlign = TextAlign.Center))
+            TierBadge(tier, 14.dp)
+            Text(nest, Modifier.padding(top = 2.dp), style = p.ui(15).copy(textAlign = TextAlign.Center))
+        }
+    }
+}
+
+/** The opening, in held steps like everything pixel: where each part is, in sprite pixels. The
+ *  iOS app's numbers. */
+private object Unboxing {
+    /** When the lid goes, when the words come, and when it closes by itself. */
+    const val OPENS = 1.0
+    const val TOLD = 1.7
+    const val LASTS_MS = 4600L
+
+    private val shakes = listOf(0, -1, 1, 0, 0, -1, 1, -2, 2, -1)
+    private val lids = listOf(Triple(1, -5, 1f), Triple(4, -11, 1f), Triple(8, -14, 1f), Triple(13, -14, 1f), Triple(18, -11, 0.6f))
+    private val rises = listOf(0, -2, -5, -8, -11, -13, -12)
+
+    /** The box rattles, harder as it goes. */
+    fun shake(e: Double): Int = if (e < 0) 0 else shakes.getOrElse((e / 0.1).toInt()) { 0 }
+
+    fun lid(e: Double): Triple<Int, Int, Float> =
+        if (e < OPENS) Triple(0, 0, 1f) else lids.getOrElse(((e - OPENS) / 0.08).toInt()) { Triple(18, -11, 0f) }
+
+    /** The egg, up out of the box until only its foot is behind the edge. */
+    fun rise(e: Double): Int = if (e < OPENS) 0 else rises[minOf(rises.lastIndex, ((e - OPENS) / 0.09).toInt())]
 }
 
 /** A pet's rarity: one sparkle for Common, two for Rare, three for Legendary. Common is quiet,

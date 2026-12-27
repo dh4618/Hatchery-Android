@@ -240,7 +240,29 @@ class AppModelTests {
     }
 
     @Test
-    fun anEggAboutToHatchAsksWhichRoomItWillLiveIn() {
+    fun openingABlindBoxPutsItsEggOnShowInTheNest() {
+        val m = model()
+        val game = io.github.dh4618.hatchery.core.Game(
+            baseline = -100, owned = listOf("garden"),
+            creatures = listOf(io.github.dh4618.hatchery.core.Entry("c", "blip", 99)), homes = mapOf("c" to "garden"),
+            eggs = listOf(io.github.dh4618.hatchery.core.Entry("box")), activeId = "c",
+        )
+        m.local.apply { Ledger.saveGame(it, game, m.deviceId, noon / 1000.0) }
+        m.viewingScene = "garden"
+        m.open("box")
+        val egg = world(m).game.eggs.single()
+        assertEquals("box", world(m).game.activeId)
+        assertEquals(io.github.dh4618.hatchery.core.Scenes.LIVING_ROOM, m.viewingScene, "where the nest is")
+        assertEquals(egg.species, m.unboxed?.species)
+        assertEquals(1, m.roomCalls)
+        // Opened once only: what is inside doesn't change.
+        m.unboxed = null
+        m.open("box", pick = 1)
+        assertEquals(egg.species, world(m).game.eggs.single().species)
+    }
+
+    @Test
+    fun anEggHatchesIntoAnyRoomWithSpaceAndIsShownThere() {
         val m = model()
         val hatchAt = io.github.dh4618.hatchery.core.Game.stageAt(io.github.dh4618.hatchery.core.Tier.COMMON, "puddi")[1]
         val game = io.github.dh4618.hatchery.core.Game(
@@ -248,21 +270,32 @@ class AppModelTests {
             eggs = listOf(io.github.dh4618.hatchery.core.Entry("e", "puddi", hatchAt - 1)),
             activeId = "e",
         )
-        // One room with space: no question, it hatches there.
-        m.local.apply { Ledger.saveGame(it, game, m.deviceId, noon / 1000.0) }
+        // The only room with space: it hatches there, however scattered the choice.
+        val full = (1..io.github.dh4618.hatchery.core.Scenes.CAPACITY).map { io.github.dh4618.hatchery.core.Entry("c$it", "blip", 99) }
+        m.local.apply { Ledger.saveGame(it, game.copy(creatures = full, owned = listOf("garden")), m.deviceId, noon / 1000.0) }
+        val calls = m.roomCalls
         m.feed()
-        assertNull(m.hatching)
-        assertTrue(world(m).game.creatures.any { it.id == "e" })
-
-        // Two rooms: it asks, and nothing is spent until it is answered.
-        m.local.apply { Ledger.saveGame(it, game.copy(owned = listOf("garden")), m.deviceId, noon / 1000.0 + 1) }
-        m.feed()
-        assertEquals("e", m.hatching)
-        assertTrue(world(m).game.eggs.any { it.id == "e" })
-        m.hatch("garden")
-        assertNull(m.hatching)
         assertEquals("garden", world(m).game.homeOf("e"))
         assertEquals("garden", m.viewingScene, "the room it went to is shown")
+        assertEquals("e", world(m).game.activeId, "and the new pet is the one on show")
+        assertEquals(calls + 1, m.roomCalls, "with the page brought up to it")
+
+        // Every room with space gets its turn.
+        val rooms = (1..60).map {
+            m.local.apply { r -> Ledger.saveGame(r, game.copy(owned = listOf("garden", "attic")), m.deviceId, noon / 1000.0 + it) }
+            m.feed()
+            world(m).game.homeOf("e")
+        }
+        assertEquals(setOf("room", "garden", "attic"), rooms.toSet())
+
+        // Nowhere to live: it stays an egg, nothing is spent, and it says so.
+        m.local.apply { Ledger.saveGame(it, game.copy(creatures = full), m.deviceId, noon / 1000.0 + 100) }
+        m.feed()
+        assertTrue(m.noRoomToHatch)
+        assertTrue(world(m).game.eggs.any { it.id == "e" })
+        assertEquals(0, world(m).game.spent)
+        m.noRoomToHatch = false
+        m.local.apply { Ledger.saveGame(it, game.copy(owned = listOf("garden"), eggs = emptyList(), creatures = listOf(io.github.dh4618.hatchery.core.Entry("e", "puddi", 9)), homes = mapOf("e" to "garden")), m.deviceId, noon / 1000.0 + 101) }
 
         // Putting a pet on show takes the room to where it lives; moving it goes with it.
         m.viewingScene = "room"
