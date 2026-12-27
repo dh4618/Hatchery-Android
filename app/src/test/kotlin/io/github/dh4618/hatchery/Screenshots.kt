@@ -197,6 +197,18 @@ class Screenshots {
         compose.onNodeWithText("Open").performScrollTo()
         compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.5f) }
     }
+    @Test fun petHint() = hint("pet-hint", nth = 0)
+    @Test fun petHintDark() = hint("pet-hint-dark", theme = "dark", nth = 4)
+    /** A pet not yet met, tapped: what it would take, in a bubble over its card. */
+    private fun hint(name: String, nth: Int, theme: String = "light") =
+        shoot(name, Demo.Options(tab = "pet", theme = theme), setup = ::garden) {
+            compose.onNodeWithText("Open").performScrollTo()
+            compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.55f) }
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            compose.onAllNodesWithContentDescription("A pet you haven’t met yet")[nth].performClick()
+            compose.mainClock.advanceTimeBy(500)
+        }
     @Test fun unboxShut() = unbox("unbox-shut", boxed = 0)
     @Test fun unboxBag() = unbox("unbox-bag")
     @Test fun unboxTear() = unbox("unbox-tear", torn = 130)

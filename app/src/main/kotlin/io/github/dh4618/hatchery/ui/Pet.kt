@@ -49,9 +49,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -68,6 +72,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -79,6 +84,9 @@ import io.github.dh4618.hatchery.core.Stage
 import io.github.dh4618.hatchery.core.Tier
 import io.github.dh4618.hatchery.model.LocalWorld
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A stage change, shown for two seconds: the thing the stars were for. */
 private data class Tada(val species: String, val stage: Stage, val at: Double)
@@ -123,10 +131,17 @@ fun PetPage() {
     // The room stays put while the rest scrolls under it: whoever you tap below, you see up here.
     // On a phone on its side it would leave nothing to scroll, so there it goes with the page.
     val pinned = LocalConfiguration.current.screenHeightDp >= 560
-    Box(Modifier.fillMaxSize()) {
+    val peek = remember { Peek() }
+    LaunchedEffect(peek.unmet) {
+        if (peek.unmet == null) return@LaunchedEffect
+        // Scrolling closes a hint, or a few seconds.
+        withTimeoutOrNull(HINT_SHOWN_MS) { snapshotFlow { scroll.value }.drop(1).first() }
+        peek.unmet = null
+    }
+    Box(Modifier.fillMaxSize().closesOnTap(peek)) {
         TabScaffold {
             if (pinned) RoomView()
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 30.dp)) {
+            Column(Modifier.fillMaxSize().onGloballyPositioned { peek.top = it.positionInWindow().y }.verticalScroll(scroll).padding(bottom = 30.dp)) {
                 if (!pinned) RoomView()
                 RoomStatus()
                 MovedNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
@@ -135,7 +150,7 @@ fun PetPage() {
                     FieldLabel(lang.t("game.raising"), Modifier.padding(top = 2.dp, bottom = 6.dp))
                     FeedingCard()
                     FieldLabel(lang.t("game.collection"), Modifier.padding(top = 20.dp, bottom = 6.dp))
-                    CollectionGrid()
+                    CollectionGrid(peek)
                     FieldLabel(lang.t("game.album"), Modifier.padding(top = 20.dp, bottom = 6.dp))
                     AlbumList()
                 }
@@ -341,7 +356,7 @@ private fun FeedingCard() {
 }
 
 @Composable
-private fun CollectionGrid() {
+private fun CollectionGrid(peek: Peek) {
     val model = LocalModel.current
     val world = LocalWorld.current
     val p = LocalPalette.current
@@ -357,86 +372,81 @@ private fun CollectionGrid() {
             style = p.ui(13, FontWeight.SemiBold).copy(color = p.accentColor),
         )
     }
-    // The greyed-out pet whose card is open, if any.
-    var peek by remember { mutableStateOf<Achievements.Unmet?>(null) }
+    // What it would take to meet it: a hint, for a pet from a hidden achievement.
+    fun hint(unmet: Achievements.Unmet) = lang.t(unmet.from?.let { "hint.$it" } ?: "dex.fromEgg")
     // What you own, then every pet not yet met.
     val cells: List<Any> = rows + world.dex
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (line in cells.chunked(3)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (cell in line) {
-                    if (cell is Achievements.Unmet) {
-                        // Greyed out: its shape and nothing else. Tapping says only what it would
-                        // take to meet it — for a pet from a hidden achievement, a hint.
-                        Box(
-                            Modifier.weight(1f).pixelCard(p).aspectRatio(1f)
-                                .clickable { peek = cell }
-                                .clearAndSetSemantics { contentDescription = lang.t("dex.unknown") }
-                                .padding(6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PixelImage(Sprites.sprite(cell.species, Stage.ADULT).silhouette, 56.dp, Modifier.alpha(0.45f), fit = PixelFit.CANVAS, tint = p.muted)
+    // The bubble is over what comes after the grid, when it is under the last row.
+    Box(Modifier.zIndex(1f)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (line in cells.chunked(3)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (cell in line) {
+                        if (cell is Achievements.Unmet) {
+                            // Greyed out: its shape and nothing else. Tapping says only what it would
+                            // take to meet it, in a bubble over its card.
+                            val shown = peek.unmet == cell
+                            Box(
+                                Modifier.weight(1f).pixelCard(p, frame = if (shown) p.mutedColor else p.lineColor).aspectRatio(1f)
+                                    .clickable { peek.tap(cell) }
+                                    .clearAndSetSemantics {
+                                        contentDescription = lang.t("dex.unknown")
+                                        if (shown) stateDescription = hint(cell)
+                                    }
+                                    .padding(6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PixelImage(Sprites.sprite(cell.species, Stage.ADULT).silhouette, 56.dp, Modifier.alpha(0.45f), fit = PixelFit.CANVAS, tint = p.muted)
+                            }
+                            continue
                         }
-                        continue
-                    }
-                    val row = cell as Owned
-                    val species = row.species
-                    if (species != null) {
-                        // The card is the button: tapping a pet puts it on show.
-                        val on = game.activeId == row.id
-                        Column(
-                            Modifier.weight(1f).tierCard(p, row.tier, on = on).aspectRatio(1f)
-                                .clickable(role = Role.RadioButton) { model.select(row.id) }
-                                .semantics {
-                                    selected = on
-                                    contentDescription = "${world.creatureName(species, lang)} · ${lang.t("tier.${(row.tier ?: Tier.COMMON).raw}")} · ${lang.t("stage.${row.stage.raw}")}"
+                        val row = cell as Owned
+                        val species = row.species
+                        if (species != null) {
+                            // The card is the button: tapping a pet puts it on show.
+                            val on = game.activeId == row.id
+                            Column(
+                                Modifier.weight(1f).tierCard(p, row.tier, on = on).aspectRatio(1f)
+                                    .clickable(role = Role.RadioButton) { model.select(row.id) }
+                                    .semantics {
+                                        selected = on
+                                        contentDescription = "${world.creatureName(species, lang)} · ${lang.t("tier.${(row.tier ?: Tier.COMMON).raw}")} · ${lang.t("stage.${row.stage.raw}")}"
+                                    }
+                                    .padding(6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                            ) {
+                                PixelImage(Sprites.sprite(species, row.stage), 56.dp, fit = PixelFit.CANVAS)
+                                // Rarity shows as soon as the egg is opened, before the name does.
+                                row.tier?.let { TierBadge(it) }
+                                // Fully grown, it has earned its name, and the card shows it.
+                                if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON, row.species)) {
+                                    Text(world.creatureName(species, lang), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                .padding(6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                        ) {
-                            PixelImage(Sprites.sprite(species, row.stage), 56.dp, fit = PixelFit.CANVAS)
-                            // Rarity shows as soon as the egg is opened, before the name does.
-                            row.tier?.let { TierBadge(it) }
-                            // Fully grown, it has earned its name, and the card shows it.
-                            if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON, row.species)) {
-                                Text(world.creatureName(species, lang), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        } else {
+                            // Holds the Open button, so it is a plain card: a button inside a button
+                            // is not a thing.
+                            Column(
+                                Modifier.weight(1f).pixelCard(p).aspectRatio(1f)
+                                    .semantics(mergeDescendants = false) { contentDescription = lang.t("game.unopened") }
+                                    .padding(6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                            ) {
+                                EggBox(60.dp)
+                                QuietButton(lang.t("game.open"), { model.open(row.id) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.AutoAwesome)
                             }
                         }
-                    } else {
-                        // Holds the Open button, so it is a plain card: a button inside a button
-                        // is not a thing.
-                        Column(
-                            Modifier.weight(1f).pixelCard(p).aspectRatio(1f)
-                                .semantics(mergeDescendants = false) { contentDescription = lang.t("game.unopened") }
-                                .padding(6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                        ) {
-                            EggBox(60.dp)
-                            QuietButton(lang.t("game.open"), { model.open(row.id) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.AutoAwesome)
-                        }
                     }
+                    repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
                 }
-                repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-    }
-    peek?.let { unmet ->
-        AlertDialog(
-            onDismissRequest = { peek = null },
-            confirmButton = { TextButton({ peek = null }) { Text(lang.t("common.close"), style = p.ui(14, FontWeight.SemiBold).copy(color = p.accentColor)) } },
-            containerColor = p.surfaceColor,
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    PixelImage(Sprites.sprite(unmet.species, Stage.ADULT).silhouette, 72.dp, fit = PixelFit.CANVAS, tint = p.muted)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(lang.t("game.unknownName"), style = p.ui(16, FontWeight.SemiBold))
-                        Text(lang.t(unmet.from?.let { "hint.$it" } ?: "dex.fromEgg"), style = p.ui(14))
-                    }
-                }
-            },
-        )
+        peek.unmet?.let { unmet ->
+            val at = cells.indexOf(unmet)
+            if (at >= 0) HintBubble(hint(unmet), at, peek)
+        }
     }
 }
 
