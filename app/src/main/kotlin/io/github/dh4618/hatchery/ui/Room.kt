@@ -192,10 +192,11 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
                 who, s, now, petted?.takeIf { it.first == who.id }?.second, asleep,
                 Modifier.zIndex(place.depth).offset { IntOffset(x, y) },
             ) { petted = who.id to model.clock() / 1000.0 }
-            // Which one is on show, when there is a choice: a pointer that goes with it, bobbing
+            // Which one is on show, when there is a choice, alone in this room or not: a pointer
+            // that goes with it, bobbing
             // just above the middle of its head, in front of everyone. The zzz of a pet asleep
             // starts below it and rises to its right, clear of it.
-            if (who.id == game.activeId && residents.size > 1 && petted?.first != who.id) {
+            if (who.id == game.activeId && game.residents.size > 1 && petted?.first != who.id) {
                 val sprite = Sprites.sprite(who.species, who.stage)
                 val box = Sprites.contentBox(sprite.rows, sprite.w, sprite.h)
                 val arrow = Sprites.pointer
