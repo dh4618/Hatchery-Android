@@ -192,10 +192,16 @@ class Screenshots {
     }) {
         compose.mainClock.advanceTimeBy(100)
     }
+    @Test fun petCollection() = shoot("pet-collection", Demo.Options(tab = "pet")) {
+        // Further down: every pet, and a blind box still to open.
+        compose.onNodeWithText("Open").performScrollTo()
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.5f) }
+    }
     @Test fun unboxShut() = unbox("unbox-shut", 0.0)
-    @Test fun unboxLid() = unbox("unbox-lid", 1.2)
-    @Test fun unboxed() = unbox("unbox", 3.0)
-    @Test fun unboxedDark() = unbox("unbox-dark", 3.0, theme = "dark")
+    @Test fun unboxBag() = unbox("unbox-bag", 0.65)
+    @Test fun unboxTear() = unbox("unbox-tear", 0.92)
+    @Test fun unboxed() = unbox("unbox", 2.0)
+    @Test fun unboxedDark() = unbox("unbox-dark", 2.0, theme = "dark")
     @Test fun petMoved() = shoot("pet-moved", Demo.Options(tab = "pet"), setup = { m ->
         // Five in the living room, which fits four, and a Garden with space: opening the tab
         // moves the last to arrive there, and says so.

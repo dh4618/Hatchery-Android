@@ -112,13 +112,19 @@ fun ArtImage(name: String, w: Int, h: Int, scale: Dp, modifier: Modifier = Modif
     }
 }
 
-/** One square frame of a strip of them, side by side in one picture: the zzz's four. */
+/** The egg blind box (art/box/egg_box.png), shut: as big as fits `height` with every pixel of
+ *  it the same size. */
 @Composable
-fun ArtFrame(name: String, frameSize: Int, frame: Int, scale: Dp, modifier: Modifier = Modifier) {
+fun EggBox(height: Dp) = ArtImage("egg_box", 32, 36, wholeScale(height, 36))
+
+/** One frame of a strip of them, side by side in one picture: the zzz's four, square unless
+ *  a height says otherwise. */
+@Composable
+fun ArtFrame(name: String, frameSize: Int, frame: Int, scale: Dp, modifier: Modifier = Modifier, frameHeight: Int = frameSize) {
     val image = ImageBitmap.imageResource(art(name))
-    Canvas(modifier.size(scale * frameSize, scale * frameSize)) {
+    Canvas(modifier.size(scale * frameSize, scale * frameHeight)) {
         drawImage(
-            image, srcOffset = IntOffset(frame * frameSize, 0), srcSize = IntSize(frameSize, frameSize),
+            image, srcOffset = IntOffset(frame * frameSize, 0), srcSize = IntSize(frameSize, frameHeight),
             dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.None,
         )
     }

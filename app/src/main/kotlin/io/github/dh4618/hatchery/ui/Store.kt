@@ -82,10 +82,10 @@ fun StorePage() {
             FieldLabel(lang.t("game.store"), Modifier.padding(top = 20.dp, bottom = 6.dp))
             Row(Modifier.fillMaxWidth().pixelCard(p, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(
-                    Modifier.size(60.dp).onGloballyPositioned { eggAt = it.boundsInRoot().center },
+                    Modifier.size(64.dp, 72.dp).onGloballyPositioned { eggAt = it.boundsInRoot().center },
                     contentAlignment = Alignment.Center,
                 ) {
-                    PixelImage(Sprites.blindBox, 60.dp)
+                    EggBox(72.dp)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(lang.t("game.blindBox"), style = p.pixel(17, FontWeight.SemiBold))
