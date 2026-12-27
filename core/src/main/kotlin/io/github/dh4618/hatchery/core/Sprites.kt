@@ -84,6 +84,7 @@ object Sprites {
     val sparkle: Sprite get() = SpriteGlyphs.sparkle
     /** "+1", drawn rather than typeset, to ride with a flying star. */
     val plusOne: Sprite get() = SpriteGlyphs.plusOne
+    val pointer: Sprite get() = SpriteGlyphs.pointer
 
     /** The sprite for a species at a stage. An unknown species gives the mystery egg. */
     fun sprite(species: String?, stage: Stage): Sprite {

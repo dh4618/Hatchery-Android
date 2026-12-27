@@ -1,9 +1,11 @@
 package io.github.dh4618.hatchery.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
+import io.github.dh4618.hatchery.model.AppModel
 import io.github.dh4618.hatchery.model.AppTab
 import io.github.dh4618.hatchery.core.Scenes
 import androidx.compose.material3.TextButton
@@ -37,9 +39,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,9 +58,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.dh4618.hatchery.core.Game
@@ -97,9 +105,17 @@ fun PetPage() {
         model.settleRooms()
         if (!model.showUnseen()) model.world().game.let { g -> g.activeId?.let { model.viewingScene = g.homeOf(it) } }
     }
+    // The room brought back into view, at once rather than gliding: a hatching or an opened box
+    // covers the page meanwhile, and is gone to show the pet in its room.
+    val scroll = rememberScrollState()
+    var called by remember { mutableIntStateOf(model.roomCalls) }
+    LaunchedEffect(model.roomCalls) {
+        if (model.roomCalls != called) scroll.scrollTo(0)
+        called = model.roomCalls
+    }
     Box(Modifier.fillMaxSize()) {
         TabScaffold {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 30.dp)) {
                 RoomView()
                 RoomStatus()
                 MovedNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
@@ -114,9 +130,11 @@ fun PetPage() {
                 }
             }
         }
-        tada?.let { TadaView(it) { tada = null } }
+        val box = model.unboxed
+        if (box != null) key(box.id) { UnboxView(box) { model.unboxed = null } }
+        else tada?.let { TadaView(it) { tada = null } }
     }
-    if (model.hatching != null) HatchDialog()
+    if (model.noRoomToHatch) NoRoomDialog()
 }
 
 /** Under the room, once there is more than one: how many of its spaces are taken. A room can
@@ -181,43 +199,21 @@ private fun MovedNote(modifier: Modifier) {
     }
 }
 
-/** An egg about to hatch: which room it will live in, from those with space. With none, it
- *  can't hatch, and the way to a new room is the store. */
+/** An egg about to hatch with every room full: it can't until there is space, and the way to a
+ *  new room is the store. */
 @Composable
-private fun HatchDialog() {
+private fun NoRoomDialog() {
     val model = LocalModel.current
-    val world = LocalWorld.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    val game = world.game
-    val open = game.scenesWithSpace
-    val close = { model.hatching = null }
+    val close = { model.noRoomToHatch = false }
     AlertDialog(
         onDismissRequest = close,
         containerColor = p.surfaceColor,
-        title = { Text(lang.t(if (open.isEmpty()) "hatch.noRoomTitle" else "hatch.title"), style = p.ui(17, FontWeight.SemiBold)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(lang.t(if (open.isEmpty()) "hatch.noRoomBody" else "hatch.body"), style = p.ui(14))
-                for (scene in game.scenes) {
-                    val full = !game.hasSpace(scene.id)
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.bgColor)
-                            .clickable(enabled = !full, role = Role.Button) { model.hatch(scene.id) }
-                            .padding(horizontal = 12.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(lang.t("scene.${scene.id}"), Modifier.weight(1f), style = p.ui(15, FontWeight.Medium).copy(color = if (full) p.mutedColor else p.inkColor))
-                        Text(
-                            if (full) lang.t("game.full") else lang.t("game.spaces", mapOf("n" to "${game.livingIn(scene.id).size}", "cap" to "${Scenes.CAPACITY}")),
-                            style = p.ui(13).copy(color = p.mutedColor),
-                        )
-                    }
-                }
-            }
-        },
+        title = { Text(lang.t("hatch.noRoomTitle"), style = p.ui(17, FontWeight.SemiBold)) },
+        text = { Text(lang.t("hatch.noRoomBody"), style = p.ui(14)) },
         confirmButton = {
-            if (open.isEmpty()) TextButton({ close(); model.tab = AppTab.STORE }) {
+            TextButton({ close(); model.tab = AppTab.STORE }) {
                 Text(lang.t("hatch.toStore"), style = p.ui(14, FontWeight.SemiBold).copy(color = p.accentColor))
             }
         },
@@ -406,7 +402,7 @@ private fun CollectionGrid() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                         ) {
-                            PixelImage(Sprites.mysteryEgg, 56.dp, fit = PixelFit.CANVAS)
+                            EggBox(60.dp)
                             QuietButton(lang.t("game.open"), { model.open(row.id) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.AutoAwesome)
                         }
                     }
@@ -514,6 +510,86 @@ private fun TadaView(tada: Tada, close: () -> Unit) {
         // Just the name: the moment is meeting it, not reading its stage or tier, which the
         // Feeding card and the collection already say.
         Text(name, Modifier.padding(top = 2.dp), style = p.pixel(18, FontWeight.SemiBold))
+    }
+}
+
+/** A blind box opened: it shakes, a foil bag slides out and tears, and the egg inside jumps
+ *  clear, with its rarity. A tap while it plays skips to the egg, which then hovers until
+ *  another (or Back) closes it. */
+@Composable
+private fun UnboxView(box: AppModel.Unboxed, close: () -> Unit) {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    var skipped by remember { mutableStateOf(false) }
+    // Its own clock: some frames are held for less time than the room's clock takes to tick.
+    var now by remember { mutableLongStateOf(model.clock()) }
+    if (!model.reduceMotion) LaunchedEffect(box) { while (true) withFrameMillis { now = model.clock() } }
+    val played = now - box.at
+    val e = if (model.reduceMotion) Unboxing.INTRO else if (skipped) maxOf(played, Unboxing.INTRO) else played
+    val told = e >= Unboxing.INTRO
+    val frame = Unboxing.frame(e)
+    val tap = { if (told) close() else skipped = true }
+    BackHandler(onBack = close)
+    val tier = Tier.of(box.species)
+    val line = lang.t("box.reveal", mapOf("tier" to lang.t("tier.${tier.raw}")))
+    val nest = lang.t("box.nest")
+    val u = wholeScale(288.dp, 48)
+    Column(
+        Modifier.fillMaxSize().background(p.bgColor.copy(alpha = 0.96f))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = tap)
+            .clearAndSetSemantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = "$line $nest"
+                onClick { tap(); true }
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box {
+            ArtFrame("unbox_back", 48, frame, u, frameHeight = 58)
+            Unboxing.egg(frame)?.let { (x, y) ->
+                PixelImage(Sprites.sprite(box.species, Stage.EGG), u * 24, Modifier.offset(u * x, u * y), fit = PixelFit.CANVAS)
+            }
+            ArtFrame("unbox_front", 48, frame, u, frameHeight = 58)
+        }
+        Column(
+            Modifier.padding(horizontal = 24.dp).padding(top = 8.dp).alpha(if (told) 1f else 0f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(line, style = p.pixel(28, FontWeight.Bold).copy(color = p.accentColor, textAlign = TextAlign.Center))
+            TierBadge(tier, 14.dp)
+            Text(nest, Modifier.padding(top = 2.dp), style = p.ui(15).copy(textAlign = TextAlign.Center))
+        }
+    }
+}
+
+/** The opening's frames (art/box in the iOS repository): how long each is held, and where the
+ *  egg is in it, in pixels of the art, once it shows. The iOS app's numbers. */
+private object Unboxing {
+    /** Frames 0 to 10, once, in milliseconds; 11 and 12 then take turns. */
+    private val holds = listOf(200L, 70L, 70L, 110L, 140L, 200L, 90L, 90L, 100L, 90L, 140L)
+    private const val HOVER = 450L
+    const val INTRO = 1300L
+
+    fun frame(e: Long): Int {
+        if (e >= INTRO) return holds.size + ((e - INTRO) / HOVER % 2).toInt()
+        var end = 0L
+        for ((i, held) in holds.withIndex()) {
+            end += held
+            if (e < end) return i
+        }
+        return holds.size
+    }
+
+    fun egg(frame: Int): Pair<Int, Int>? = when (frame) {
+        8 -> 12 to 15
+        9 -> 12 to 11
+        10 -> 12 to 3
+        11 -> 12 to 7
+        12 -> 12 to 6
+        else -> null
     }
 }
 

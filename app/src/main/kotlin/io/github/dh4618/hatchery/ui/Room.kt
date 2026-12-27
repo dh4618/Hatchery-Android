@@ -192,6 +192,18 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
                 who, s, now, petted?.takeIf { it.first == who.id }?.second, asleep,
                 Modifier.zIndex(place.depth).offset { IntOffset(x, y) },
             ) { petted = who.id to model.clock() / 1000.0 }
+            // Which one is on show, when there is a choice: a pointer that goes with it, bobbing
+            // just above its head, in front of everyone.
+            if (who.id == game.activeId && residents.size > 1 && petted?.first != who.id) {
+                val sprite = Sprites.sprite(who.species, who.stage)
+                val box = Sprites.contentBox(sprite.rows, sprite.w, sprite.h)
+                val arrow = Sprites.pointer
+                // Aside for the zzz of a pet asleep, which rises from the same place.
+                val ax = x + (box.x * 2 + box.w - arrow.w) * sPx / 2 - if (asleep) 5 * sPx else 0
+                val bob = if (model.reduceMotion) 0 else PetMotion.hover(0u, now)
+                val ay = y + (box.y - arrow.h - 3 + bob) * sPx
+                PixelImage(arrow, s * arrow.w, Modifier.zIndex(140f).offset { IntOffset(ax, ay) }, fit = PixelFit.CANVAS)
+            }
         }
     }
 }

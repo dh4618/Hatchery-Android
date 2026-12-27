@@ -2,6 +2,7 @@ package io.github.dh4618.hatchery.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -10,6 +11,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
@@ -55,7 +57,7 @@ private fun Star(f: StarFlight, elapsed: Long) {
     val rise = if (k >= 16) 0.0 else fall
     val x = f.from.x + (f.to.x - f.from.x) * travel
     val y = f.from.y + (f.to.y - f.from.y) * travel - f.lift * rise
-    val size = if (f.egg) 36.dp else 27.dp
+    val size = if (f.egg) 40.dp else 27.dp
     val half = with(density) { (size / 2).toPx() }
     Box(
         Modifier
@@ -64,7 +66,7 @@ private fun Star(f: StarFlight, elapsed: Long) {
             .alpha(if (p < 0.97) 1f else 0f),
     ) {
         if (f.egg) {
-            PixelImage(Sprites.mysteryEgg, size)
+            Box(Modifier.size(size), contentAlignment = Alignment.Center) { EggBox(size) }
         } else {
             PixelImage(Sprites.star, size)
             PixelImage(Sprites.plusOne, 21.dp, Modifier.offset(x = 24.dp, y = (-12).dp))

@@ -82,13 +82,13 @@ fun StorePage() {
             FieldLabel(lang.t("game.store"), Modifier.padding(top = 20.dp, bottom = 6.dp))
             Row(Modifier.fillMaxWidth().pixelCard(p, padding = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(
-                    Modifier.size(56.dp).alpha(0.75f).onGloballyPositioned { eggAt = it.boundsInRoot().center },
+                    Modifier.size(64.dp, 72.dp).onGloballyPositioned { eggAt = it.boundsInRoot().center },
                     contentAlignment = Alignment.Center,
                 ) {
-                    PixelImage(Sprites.mysteryEgg, 56.dp, saturation = 0.45f)
+                    EggBox(72.dp)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(lang.t("game.mysteryEgg"), style = p.pixel(17, FontWeight.SemiBold))
+                    Text(lang.t("game.blindBox"), style = p.pixel(17, FontWeight.SemiBold))
                     // The cap, in the open: a limit you only meet when the button stops
                     // working feels like a fault.
                     Text(lang.t("game.eggSpaces", mapOf("n" to "$spaces", "max" to "${Game.MAX_EGGS}")), style = p.ui(12).copy(color = p.mutedColor))
