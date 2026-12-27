@@ -1,6 +1,8 @@
 package io.github.dh4618.hatchery.ui
 
 import androidx.activity.compose.BackHandler
+import android.os.Build
+import android.view.HapticFeedbackConstants
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DropdownMenuItem
@@ -15,6 +17,7 @@ import io.github.dh4618.hatchery.core.Achievements
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +47,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -54,6 +58,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -518,23 +524,39 @@ private fun TadaView(tada: Tada, close: () -> Unit) {
     }
 }
 
-/** A blind box opened: it shakes, a foil bag slides out and tears, and the egg inside jumps
- *  clear, with its rarity. A tap while it plays skips to the egg, which then hovers until
- *  another (or Back) closes it. */
+/** A blind box opened: it shakes, and a foil bag slides out and waits. A tap or a swipe tears
+ *  it, and the egg inside jumps clear, with its rarity, and hovers until another tap closes it.
+ *  Back closes it at any time: the egg is already in the nest. */
 @Composable
 private fun UnboxView(box: AppModel.Unboxed, close: () -> Unit) {
     val model = LocalModel.current
     val p = LocalPalette.current
     val lang = LocalLang.current
-    var skipped by remember { mutableStateOf(false) }
+    val view = LocalView.current
     // Its own clock: some frames are held for less time than the room's clock takes to tick.
     var now by remember { mutableLongStateOf(model.clock()) }
-    if (!model.reduceMotion) LaunchedEffect(box) { while (true) withFrameMillis { now = model.clock() } }
+    if (!model.reduceMotion) LaunchedEffect(Unit) { while (true) withFrameMillis { now = model.clock() } }
+    // With less motion there is nothing to play: the egg, at once and still.
+    val torn = if (model.reduceMotion) Unboxing.TEARING else box.tornAt?.let { now - it }
     val played = now - box.at
-    val e = if (model.reduceMotion) Unboxing.INTRO else if (skipped) maxOf(played, Unboxing.INTRO) else played
-    val told = e >= Unboxing.INTRO
-    val frame = Unboxing.frame(e)
-    val tap = { if (told) close() else skipped = true }
+    val told = torn != null && torn >= Unboxing.TEARING
+    val sealed = torn == null && played >= Unboxing.SEALED
+    val frame = Unboxing.frame(played, torn)
+    val tear by rememberUpdatedState {
+        if (sealed) {
+            model.unboxed = box.copy(tornAt = model.clock())
+            // Felt as it tears. Before Android 11 the nearest is a long press's.
+            view.performHapticFeedback(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS)
+        }
+    }
+    val tap = {
+        when {
+            told -> close()
+            sealed -> tear()
+            // Still in the box: on to the bag.
+            torn == null -> model.unboxed = box.copy(at = model.clock() - Unboxing.SEALED)
+        }
+    }
     BackHandler(onBack = close)
     val tier = Tier.of(box.species)
     val line = lang.t("box.reveal", mapOf("tier" to lang.t("tier.${tier.raw}")))
@@ -542,10 +564,11 @@ private fun UnboxView(box: AppModel.Unboxed, close: () -> Unit) {
     val u = wholeScale(288.dp, 48)
     Column(
         Modifier.fillMaxSize().background(p.bgColor.copy(alpha = 0.96f))
+            .pointerInput(Unit) { detectDragGestures(onDragStart = { tear() }) { _, _ -> } }
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = tap)
             .clearAndSetSemantics {
                 liveRegion = LiveRegionMode.Polite
-                contentDescription = "$line $nest"
+                contentDescription = if (told) "$line $nest" else lang.t("box.tear")
                 onClick { tap(); true }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -558,34 +581,45 @@ private fun UnboxView(box: AppModel.Unboxed, close: () -> Unit) {
             }
             ArtFrame("unbox_front", 48, frame, u, frameHeight = 58)
         }
-        Column(
-            Modifier.padding(horizontal = 24.dp).padding(top = 8.dp).alpha(if (told) 1f else 0f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(line, style = p.pixel(28, FontWeight.Bold).copy(color = p.accentColor, textAlign = TextAlign.Center))
-            TierBadge(tier, 14.dp)
-            Text(nest, Modifier.padding(top = 2.dp), style = p.ui(15).copy(textAlign = TextAlign.Center))
+        Box(Modifier.padding(horizontal = 24.dp).padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
+            Text(lang.t("box.tear"), Modifier.alpha(if (sealed) 1f else 0f), style = p.pixel(20, FontWeight.SemiBold).copy(textAlign = TextAlign.Center))
+            Column(
+                Modifier.alpha(if (told) 1f else 0f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(line, style = p.pixel(28, FontWeight.Bold).copy(color = p.accentColor, textAlign = TextAlign.Center))
+                TierBadge(tier, 14.dp)
+                Text(nest, Modifier.padding(top = 2.dp), style = p.ui(15).copy(textAlign = TextAlign.Center))
+            }
         }
     }
 }
 
 /** The opening's frames (art/box in the iOS repository): how long each is held, and where the
- *  egg is in it, in pixels of the art, once it shows. The iOS app's numbers. */
-private object Unboxing {
-    /** Frames 0 to 10, once, in milliseconds; 11 and 12 then take turns. */
-    private val holds = listOf(200L, 70L, 70L, 110L, 140L, 200L, 90L, 90L, 100L, 90L, 140L)
-    private const val HOVER = 450L
-    const val INTRO = 1300L
+ *  egg is in it, in pixels of the art, once it shows. The iOS app's numbers, in milliseconds. */
+internal object Unboxing {
+    /** Frames 0 to 4, once: the box, until the bag is out of it. 5 is the bag, sealed. */
+    private val box = listOf(200L, 70L, 70L, 110L, 140L)
+    const val SEALED = 590L
 
-    fun frame(e: Long): Int {
-        if (e >= INTRO) return holds.size + ((e - INTRO) / HOVER % 2).toInt()
+    /** Frames 6 to 10, once: the tear, and the egg jumping clear. 11 and 12 then take turns. */
+    private val tear = listOf(90L, 90L, 100L, 90L, 140L)
+    const val TEARING = 510L
+    private const val HOVER = 450L
+
+    fun frame(played: Long, torn: Long?): Int =
+        if (torn == null) at(played, box) ?: 5
+        else at(torn, tear)?.let { 6 + it } ?: (11 + ((torn - TEARING) / HOVER % 2).toInt())
+
+    /** Which of these it is `e` in; null once they have all played. */
+    private fun at(e: Long, holds: List<Long>): Int? {
         var end = 0L
         for ((i, held) in holds.withIndex()) {
             end += held
             if (e < end) return i
         }
-        return holds.size
+        return null
     }
 
     fun egg(frame: Int): Pair<Int, Int>? = when (frame) {

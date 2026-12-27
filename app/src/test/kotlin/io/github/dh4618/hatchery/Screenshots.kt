@@ -184,11 +184,11 @@ class Screenshots {
         m.noRoomToHatch = true
     })
 
-    /** A blind box opened, `seconds` into it. */
-    private fun unbox(name: String, seconds: Double, theme: String? = null) = shoot(name, Demo.Options(tab = "pet", theme = theme), setup = { m ->
+    /** A blind box opened, `boxed` milliseconds into it, or `torn` after its bag was torn. */
+    private fun unbox(name: String, boxed: Long = 5000, torn: Long? = null, theme: String? = null) = shoot(name, Demo.Options(tab = "pet", theme = theme), setup = { m ->
         compose.mainClock.autoAdvance = false
         m.open("e-new", pick = 7)
-        m.unboxed = m.unboxed?.let { it.copy(at = it.at - (seconds * 1000).toLong()) }
+        m.unboxed = m.unboxed?.let { it.copy(at = it.at - boxed, tornAt = torn?.let { t -> it.at - t }) }
     }) {
         compose.mainClock.advanceTimeBy(100)
     }
@@ -197,11 +197,11 @@ class Screenshots {
         compose.onNodeWithText("Open").performScrollTo()
         compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.5f) }
     }
-    @Test fun unboxShut() = unbox("unbox-shut", 0.0)
-    @Test fun unboxBag() = unbox("unbox-bag", 0.65)
-    @Test fun unboxTear() = unbox("unbox-tear", 0.92)
-    @Test fun unboxed() = unbox("unbox", 2.0)
-    @Test fun unboxedDark() = unbox("unbox-dark", 2.0, theme = "dark")
+    @Test fun unboxShut() = unbox("unbox-shut", boxed = 0)
+    @Test fun unboxBag() = unbox("unbox-bag")
+    @Test fun unboxTear() = unbox("unbox-tear", torn = 130)
+    @Test fun unboxed() = unbox("unbox", torn = 1200)
+    @Test fun unboxedDark() = unbox("unbox-dark", torn = 1200, theme = "dark")
     @Test fun petMoved() = shoot("pet-moved", Demo.Options(tab = "pet"), setup = { m ->
         // Five in the living room, which fits four, and a Garden with space: opening the tab
         // moves the last to arrive there, and says so.
