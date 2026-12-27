@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -105,18 +106,22 @@ fun PetPage() {
         model.settleRooms()
         if (!model.showUnseen()) model.world().game.let { g -> g.activeId?.let { model.viewingScene = g.homeOf(it) } }
     }
-    // The room brought back into view, at once rather than gliding: a hatching or an opened box
-    // covers the page meanwhile, and is gone to show the pet in its room.
+    // Up to the Feeding card, at once rather than gliding: a hatching or an opened box covers the
+    // page meanwhile, and is gone to show the pet on show there and in its room.
     val scroll = rememberScrollState()
     var called by remember { mutableIntStateOf(model.roomCalls) }
     LaunchedEffect(model.roomCalls) {
         if (model.roomCalls != called) scroll.scrollTo(0)
         called = model.roomCalls
     }
+    // The room stays put while the rest scrolls under it: whoever you tap below, you see up here.
+    // On a phone on its side it would leave nothing to scroll, so there it goes with the page.
+    val pinned = LocalConfiguration.current.screenHeightDp >= 560
     Box(Modifier.fillMaxSize()) {
         TabScaffold {
+            if (pinned) RoomView()
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 30.dp)) {
-                RoomView()
+                if (!pinned) RoomView()
                 RoomStatus()
                 MovedNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
                 PetNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))

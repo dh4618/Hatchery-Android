@@ -192,8 +192,8 @@ class Screenshots {
     }) {
         compose.mainClock.advanceTimeBy(100)
     }
-    @Test fun petCollection() = shoot("pet-collection", Demo.Options(tab = "pet")) {
-        // Further down: every pet, and a blind box still to open.
+    @Test fun petCollection() = shoot("pet-collection", Demo.Options(tab = "pet"), setup = ::garden) {
+        // Further down, the room still above it: every pet, and a blind box still to open.
         compose.onNodeWithText("Open").performScrollTo()
         compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.5f) }
     }
