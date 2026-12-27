@@ -1050,8 +1050,9 @@ class AppModel(
 
     var bought: Bought? by mutableStateOf(null)
 
-    /** A blind box being opened, and the egg found inside: the Pet tab plays it (UnboxView). */
-    data class Unboxed(val id: String, val species: String, val at: Long)
+    /** A blind box being opened, and the egg found inside: the Pet tab plays it (UnboxView).
+     *  `tornAt` is when the bag inside was torn open: until then it waits, sealed. */
+    data class Unboxed(val id: String, val species: String, val at: Long, val tornAt: Long? = null)
 
     var unboxed: Unboxed? by mutableStateOf(null)
 
