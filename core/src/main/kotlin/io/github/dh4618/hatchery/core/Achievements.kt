@@ -86,8 +86,9 @@ object Achievements {
         }
     }.map { it.id }
 
-    /** An earned egg not yet arrived: the achievement, and the pet it brings. */
-    data class Gift(val id: String, val species: String)
+    /** An earned egg not yet arrived: the achievement, and the pet it brings; null for the
+     *  starter's, still in its blind box. */
+    data class Gift(val id: String, val species: String?)
 
     /** A pet not yet had, and the achievement it comes from, if any. */
     data class Unmet(val species: String, val from: String?)
@@ -99,26 +100,25 @@ object Achievements {
 fun Game.giftsWaiting(facts: Achievements.Facts, from: Map<String, String> = Sprites.from): List<Achievements.Gift> {
     val given = gifts.toSet()
     val starter = if (facts.tasks > 0 && Game.STARTER_GIFT !in given && eggs.isEmpty() && creatures.isEmpty()) {
-        listOf(Achievements.Gift(Game.STARTER_GIFT, Game.STARTER))
+        listOf(Achievements.Gift(Game.STARTER_GIFT, null))
     } else emptyList()
     return starter + Achievements.earned(facts).filter { it !in given }.mapNotNull { id ->
         Sprites.speciesIds.firstOrNull { from[it] == id }?.let { Achievements.Gift(id, it) }
     }
 }
 
-/** The starter egg, while it waits to hatch: given, still an egg. */
+/** The starter egg, until the hatchery's first pet hatches: still in its blind box (no species
+ *  yet), then an egg. */
 val Game.starterEgg: Entry?
-    get() = if (Game.STARTER_GIFT in gifts) eggs.firstOrNull { it.species == Game.STARTER } else null
+    get() = if (Game.STARTER_GIFT in gifts && creatures.isEmpty()) eggs.firstOrNull { it.species != null } ?: eggs.firstOrNull() else null
 
-/** Taking an earned egg in: an opened egg of its pet, from scratch, and the achievement written
- *  down so it never pays again. Null when it isn't waiting — and when the shelf is full, which
+/** Taking an earned egg in: an opened egg of its pet, from scratch — the starter's still in its
+ *  blind box — and the achievement written down so it never pays again. Null when it isn't waiting — and when the shelf is full, which
  *  is how it waits on the doorstep until a hatch makes room. */
 fun Game.acceptingGift(id: String, eggId: String, facts: Achievements.Facts, from: Map<String, String> = Sprites.from): Game? {
     val gift = giftsWaiting(facts, from).firstOrNull { it.id == id } ?: return null
     if (eggs.size >= Game.MAX_EGGS) return null
-    // The starter goes on show at once, so the Pet tab's hatch button is waiting for it.
-    return copy(eggs = eggs + Entry(eggId, gift.species, 0), gifts = gifts + id,
-        activeId = if (id == Game.STARTER_GIFT) eggId else activeId)
+    return copy(eggs = eggs + Entry(eggId, gift.species, 0), gifts = gifts + id)
 }
 
 /** The pets not yet had — no egg of one, no creature — for the collection to show greyed out,

@@ -78,7 +78,7 @@ class AchievementsTests {
     }
 
     @Test
-    fun theFirstTaskBringsTheStarterEggToANewHatcheryOnly() {
+    fun theFirstTaskBringsABlindBoxToANewHatcheryOnly() {
         val one = mapOf(t to Day(oneOff = listOf(OneOffTask("a", "Buy milk"))))
         val none = Achievements.facts(emptyMap(), emptyList(), emptyList(), t)
         val some = Achievements.facts(one, emptyList(), emptyList(), t)
@@ -87,14 +87,31 @@ class AchievementsTests {
         assertEquals(1, Achievements.facts(emptyMap(), emptyList(), emptyList(), t, undated = 1).tasks, "a task in Someday counts")
         val fresh = Game(baseline = 0)
         assertTrue(fresh.giftsWaiting(none, from).isEmpty(), "nothing before the first task")
-        assertEquals(listOf(Achievements.Gift(Game.STARTER_GIFT, Game.STARTER)), fresh.giftsWaiting(some, from))
+        assertEquals(listOf(Achievements.Gift(Game.STARTER_GIFT, null)), fresh.giftsWaiting(some, from))
         val given = assertNotNull(fresh.acceptingGift(Game.STARTER_GIFT, "e1", some, from))
-        assertEquals(listOf(Entry("e1", Game.STARTER, 0)), given.eggs)
-        assertEquals(Entry("e1", Game.STARTER, 0), given.starterEgg)
+        assertEquals(listOf(Entry("e1", null, 0)), given.eggs, "still in its box")
+        assertEquals(Entry("e1", null, 0), given.starterEgg)
+        assertNull(given.activeId)
         assertTrue(given.giftsWaiting(some, from).isEmpty(), "given once")
         // A hatchery that already has a pet, or had one, never gets it.
         assertTrue(Game(baseline = 0, creatures = listOf(Entry("c", "puddi", 3))).giftsWaiting(some, from).isEmpty())
         assertTrue(Game(baseline = 0, eggs = listOf(Entry("e", null, 0))).giftsWaiting(some, from).isEmpty())
+    }
+
+    @Test
+    fun theFirstBoxAlwaysHoldsACommonEggOneStarFromHatching() {
+        val shut = Game(baseline = 0, eggs = listOf(Entry("e1")), gifts = listOf(Game.STARTER_GIFT))
+        val found = (0 until 500).map { pick ->
+            val g = assertNotNull(assertNotNull(shut.openingEgg("e1", pick)).selecting("e1"))
+            val egg = assertNotNull(g.starterEgg)
+            assertEquals(Tier.COMMON, Tier.of(egg.species))
+            assertEquals(Stage.EGG, Game.stage(egg.progress, Tier.COMMON, egg.species))
+            assertTrue(g.hatchesWhenFed(), "${egg.species} hatches on its first star")
+            val fed = assertNotNull(g.feeding(total = 1))
+            assertNull(fed.starterEgg, "the signpost goes once it hatches")
+            egg.species
+        }
+        assertTrue(found.toSet().size > 3, "any of the Common pets")
     }
 
     @Test

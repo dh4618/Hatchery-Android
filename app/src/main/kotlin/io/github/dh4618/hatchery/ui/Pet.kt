@@ -119,6 +119,7 @@ fun PetPage() {
     LaunchedEffect(Unit) {
         model.settleRooms()
         if (!model.showUnseen()) model.world().game.let { g -> g.activeId?.let { model.viewingScene = g.homeOf(it) } }
+        model.showBox()
     }
     // Up to the Feeding card, at once rather than gliding: a hatching or an opened box covers the
     // page meanwhile, and is gone to show the pet on show there and in its room.
@@ -144,6 +145,7 @@ fun PetPage() {
             Column(Modifier.fillMaxSize().onGloballyPositioned { peek.top = it.positionInWindow().y }.verticalScroll(scroll).padding(bottom = 30.dp)) {
                 if (!pinned) RoomView()
                 RoomStatus()
+                BoxCard(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
                 MovedNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
                 PetNote(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
                 Column(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp)) {
@@ -187,6 +189,32 @@ private fun RoomStatus() {
         }
     } else if (game.scenes.size > 1) {
         Text(lang.t("game.spaces", counts), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = p.ui(13).copy(color = p.mutedColor))
+    }
+}
+
+/** The blind boxes still shut, first on the page and nowhere else until they are opened, one at
+ *  a time, the first bought first. */
+@Composable
+private fun BoxCard(modifier: Modifier) {
+    val model = LocalModel.current
+    val p = LocalPalette.current
+    val lang = LocalLang.current
+    val boxes = LocalWorld.current.game.eggs.filter { it.species == null }
+    val next = boxes.firstOrNull() ?: return
+    Row(
+        modifier.fillMaxWidth().pixelCard(p, on = true, padding = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        EggBox(72.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                if (boxes.size == 1) lang.t("box.one") else lang.t("box.many", mapOf("n" to "${boxes.size}")),
+                style = p.pixel(17, FontWeight.SemiBold),
+            )
+            Text(lang.t("box.inside"), style = p.ui(12).copy(color = p.mutedColor))
+        }
+        FilledButton({ model.open(next.id) }) { FilledText(lang.t("game.open"), 15, pixel = true) }
     }
 }
 
@@ -362,7 +390,8 @@ private fun CollectionGrid(peek: Peek) {
     val p = LocalPalette.current
     val lang = LocalLang.current
     val game = world.game
-    val rows = game.collection
+    // What is still in its blind box is not here yet: it has a card of its own (BoxCard).
+    val rows = game.collection.filter { it.species != null }
     if (rows.isNotEmpty()) Hint(lang.t("game.collectionHint"), Modifier.padding(bottom = 8.dp))
     // An earned egg with no space for it yet. It arrives, with its popup, when a hatch makes room.
     if (world.gift != null && !world.giftFits) {
@@ -401,41 +430,26 @@ private fun CollectionGrid(peek: Peek) {
                             continue
                         }
                         val row = cell as Owned
-                        val species = row.species
-                        if (species != null) {
-                            // The card is the button: tapping a pet puts it on show.
-                            val on = game.activeId == row.id
-                            Column(
-                                Modifier.weight(1f).tierCard(p, row.tier, on = on).aspectRatio(1f)
-                                    .clickable(role = Role.RadioButton) { model.select(row.id) }
-                                    .semantics {
-                                        selected = on
-                                        contentDescription = "${world.creatureName(species, lang)} · ${lang.t("tier.${(row.tier ?: Tier.COMMON).raw}")} · ${lang.t("stage.${row.stage.raw}")}"
-                                    }
-                                    .padding(6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                            ) {
-                                PixelImage(Sprites.sprite(species, row.stage), 56.dp, fit = PixelFit.CANVAS)
-                                // Rarity shows as soon as the egg is opened, before the name does.
-                                row.tier?.let { TierBadge(it) }
-                                // Fully grown, it has earned its name, and the card shows it.
-                                if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON, row.species)) {
-                                    Text(world.creatureName(species, lang), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val species = row.species ?: continue
+                        // The card is the button: tapping a pet puts it on show.
+                        val on = game.activeId == row.id
+                        Column(
+                            Modifier.weight(1f).tierCard(p, row.tier, on = on).aspectRatio(1f)
+                                .clickable(role = Role.RadioButton) { model.select(row.id) }
+                                .semantics {
+                                    selected = on
+                                    contentDescription = "${world.creatureName(species, lang)} · ${lang.t("tier.${(row.tier ?: Tier.COMMON).raw}")} · ${lang.t("stage.${row.stage.raw}")}"
                                 }
-                            }
-                        } else {
-                            // Holds the Open button, so it is a plain card: a button inside a button
-                            // is not a thing.
-                            Column(
-                                Modifier.weight(1f).pixelCard(p).aspectRatio(1f)
-                                    .semantics(mergeDescendants = false) { contentDescription = lang.t("game.unopened") }
-                                    .padding(6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                            ) {
-                                EggBox(60.dp)
-                                QuietButton(lang.t("game.open"), { model.open(row.id) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.AutoAwesome)
+                                .padding(6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                        ) {
+                            PixelImage(Sprites.sprite(species, row.stage), 56.dp, fit = PixelFit.CANVAS)
+                            // Rarity shows as soon as the egg is opened, before the name does.
+                            row.tier?.let { TierBadge(it) }
+                            // Fully grown, it has earned its name, and the card shows it.
+                            if (Game.isFullyGrown(row.progress, row.tier ?: Tier.COMMON, row.species)) {
+                                Text(world.creatureName(species, lang), style = p.pixel(12, FontWeight.SemiBold).copy(color = p.mutedColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
