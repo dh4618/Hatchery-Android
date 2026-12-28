@@ -432,7 +432,7 @@ class ArtTests {
     // Cheap to check, and easy to get wrong when the art is regenerated from the drawings.
     @Test
     fun everySpriteIsWhole() {
-        assertEquals(listOf("dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo", "ringo", "fox", "frog", "cat"), Sprites.speciesIds)
+        assertEquals(listOf("dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo", "ringo", "mocha", "rasher", "fox", "frog", "cat"), Sprites.speciesIds)
         assertEquals(Sprites.speciesIds.toSet(), Sprites.creatures.keys, "drawings for every species, and no more")
         val hex = Regex("^#[0-9A-F]{6}$")
         for (species in Sprites.speciesIds) {
@@ -459,6 +459,18 @@ class ArtTests {
         }
         assertEquals(Sprites.mysteryEgg, Sprites.sprite("nope", Stage.ADULT), "an unknown species is the mystery egg")
         assertFalse(Sprites.star.hasAltFrame)
+    }
+
+    // The heart, the zzz and the pointer go over a lopsided pet's head, not over the middle of
+    // its handle or its sparkles.
+    @Test
+    fun aLopsidedPetsArtSaysWhereItsHeadIs() {
+        val mug = Sprites.sprite("mocha", Stage.YOUNG)
+        assertEquals(9, Sprites.headAnchor(mug).x)
+        assertEquals(9.5, Sprites.headMiddle(mug))
+        assertEquals(13, Sprites.headAnchor(Sprites.sprite("mocha", Stage.ADULT)).x)
+        assertEquals(10, Sprites.headAnchor(Sprites.sprite("rasher", Stage.ADULT)).x)
+        assertEquals(12.0, Sprites.headMiddle(Sprites.sprite("dumpling", Stage.ADULT)), "the middle of what it draws")
     }
 
     // The sixteen pairs that were measured by hand before the anchor was derived.
