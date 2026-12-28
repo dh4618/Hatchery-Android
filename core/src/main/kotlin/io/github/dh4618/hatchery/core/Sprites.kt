@@ -24,6 +24,9 @@ data class Sprite(
     val palette: List<String>,
     /** Each animation's frames, by name; a frame is one string per row. */
     val animations: Map<String, List<List<String>>>,
+    /** The column the middle of its head is in, for a lopsided pet (Mocha's handle, say): one
+     *  whose head isn't in the middle of what it draws. Null when it is. */
+    val headX: Int? = null,
 ) {
     /** A single drawing: a glyph. */
     constructor(w: Int, h: Int, palette: List<String>, rows: List<String>) : this(w, h, palette, mapOf("idle" to listOf(rows)))
@@ -113,10 +116,19 @@ object Sprites {
 
     /** Where a heart appears when you pet a creature: the middle of the top of what it draws,
      *  in the sprite's own pixels. Measured on the still frame, on whole pixels — a centre
-     *  between two pixels is rounded right. */
+     *  between two pixels is rounded right. A lopsided pet's art says where its head is
+     *  (`headX`). */
     fun headAnchor(sprite: Sprite): PixelPoint {
         val box = contentBox(sprite.rows, sprite.w, sprite.h)
         val centre = box.x.toDouble() + (box.w - 1).toDouble() / 2
-        return PixelPoint(Math.round(centre).toInt(), box.y)
+        return PixelPoint(sprite.headX ?: Math.round(centre).toInt(), box.y)
+    }
+
+    /** The middle of its head from the left, not rounded to a pixel: where the pointer over the
+     *  pet on show goes. */
+    fun headMiddle(sprite: Sprite): Double {
+        sprite.headX?.let { return it + 0.5 }
+        val box = contentBox(sprite.rows, sprite.w, sprite.h)
+        return box.x + box.w / 2.0
     }
 }

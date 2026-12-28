@@ -200,7 +200,7 @@ private fun RoomScene(widthPx: Int, sPx: Int) {
                 val sprite = Sprites.sprite(who.species, who.stage)
                 val box = Sprites.contentBox(sprite.rows, sprite.w, sprite.h)
                 val arrow = Sprites.pointer
-                val ax = x + (box.x * 2 + box.w - arrow.w) * sPx / 2
+                val ax = x + ((Sprites.headMiddle(sprite) - arrow.w / 2.0) * sPx).toInt()
                 val bob = if (model.reduceMotion) 0 else PetMotion.hover(0u, now)
                 val ay = y + (box.y - arrow.h - 3 + bob) * sPx
                 PixelImage(arrow, s * arrow.w, Modifier.zIndex(140f).offset { IntOffset(ax, ay) }, fit = PixelFit.CANVAS)

@@ -44,7 +44,7 @@ class AchievementsTests {
 
     @Test
     fun achievementPetsNeverComeFromTheStore() {
-        val store = listOf("dumpling", "cloudlet", "sprig", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo", "ringo")
+        val store = listOf("dumpling", "cloudlet", "sprig", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo", "ringo", "mocha", "rasher")
         assertEquals(store, storePets(from))
         assertEquals(store, Game(baseline = 0).eggPool(emptyMap(), from))
     }
