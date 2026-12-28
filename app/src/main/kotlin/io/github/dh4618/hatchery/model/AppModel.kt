@@ -1002,7 +1002,13 @@ class AppModel(
     }
 
     /** Taking in a hidden achievement's egg. */
-    fun acceptGift(id: String) = play { game, _ -> game.acceptingGift(id, newId(), world().facts) }
+    fun acceptGift(id: String, from: Offset? = null) {
+        play { game, _ -> game.acceptingGift(id, newId(), world().facts) }
+        if (id != Game.STARTER_GIFT) return
+        // The first blind box goes where every bought one does.
+        val to = petTabCenter
+        if (from != null && to != null) launchFlight(from, to, egg = true)
+    }
 
     /** Buys an egg, and throws it from `from` (the store's egg) to the Pet tab, where it goes. */
     fun buyEgg(from: Offset? = null) {
@@ -1011,6 +1017,7 @@ class AppModel(
         if (world().game.eggsLeft >= before) return
         eggBoughtAt = clock()
         eggsBought += 1
+        newBox = true
         val to = petTabCenter
         if (from != null && to != null) launchFlight(from, to, egg = true)
     }
@@ -1043,6 +1050,17 @@ class AppModel(
             if (arrived == u) arrived = null
         }
         return true
+    }
+
+    /** A blind box bought and not yet seen on the Pet tab, which has a dot until it is. */
+    var newBox by mutableStateOf(false)
+        private set
+
+    /** Opening the Pet tab with one bought: up to the top of the page, where its card is. */
+    fun showBox() {
+        if (!newBox) return
+        newBox = false
+        roomCalls += 1
     }
 
     /** A room or decoration just bought: its row in the store celebrates for a moment. */

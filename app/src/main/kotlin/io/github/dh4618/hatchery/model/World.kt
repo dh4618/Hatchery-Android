@@ -72,8 +72,9 @@ class World(val snapshot: Snapshot, val today: DateKey) {
     val awaitingFirstTask: Boolean
         get() = facts.tasks == 0 && game.eggs.isEmpty() && game.creatures.isEmpty() && Game.STARTER_GIFT !in game.gifts
 
-    /** The starter egg waits and there is a star to hatch it: the Pet tab's dot. */
-    val starterReady: Boolean get() = game.starterEgg != null && balance >= Game.FEED_COST
+    /** The starter egg has something to do on the Pet tab, which has a dot: its box to open, or
+     *  a star to hatch it. */
+    val starterReady: Boolean get() = game.starterEgg?.let { it.species == null || balance >= Game.FEED_COST } == true
     val dex: List<Achievements.Unmet> = game.undiscovered()
 
     val goals: List<Goal> get() = snapshot.goals

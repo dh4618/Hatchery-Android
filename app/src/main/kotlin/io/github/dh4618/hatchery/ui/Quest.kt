@@ -322,6 +322,7 @@ fun GiftPopup(gift: Achievements.Gift) {
         while (elapsed < 1000) withFrameMillis { elapsed = it - start }
     }
     val e = elapsed / 1000.0
+    var at by remember { mutableStateOf<Offset?>(null) }
     Box(
         Modifier.fillMaxSize()
             .background(p.bgColor.copy(alpha = 0.94f))
@@ -335,9 +336,11 @@ fun GiftPopup(gift: Achievements.Gift) {
                     Box(Modifier.rotate(i * 45f).offset(y = (-minOf(110.0, 20 + e * 160)).dp).size(6.dp).background(p.accentColor))
                 }
                 val pop = if (e < 0.12) 0.4f else if (e < 0.25) 1.18f else if (e < 0.4) 0.94f else 1f
-                PixelImage(Sprites.sprite(gift.species, Stage.EGG), 96.dp, Modifier.scale(pop))
+                Box(Modifier.scale(pop).onGloballyPositioned { at = it.boundsInRoot().center }) {
+                    gift.species?.let { PixelImage(Sprites.sprite(it, Stage.EGG), 96.dp) } ?: EggBox(110.dp)
+                }
             }
-            // The starter says what comes next, and leaves you on Day, where the ticking is.
+            // The starter comes in its blind box, which flies to the Pet tab to be opened.
             val starter = gift.id == Game.STARTER_GIFT
             Text(lang.t(if (starter) "starter.giftTitle" else "gift.title"), Modifier.padding(top = 12.dp), style = p.pixel(32, FontWeight.Bold).copy(color = p.accentColor))
             if (starter) {
@@ -347,7 +350,7 @@ fun GiftPopup(gift: Achievements.Gift) {
             }
             Box(
                 Modifier.padding(top = 18.dp).background(p.accentColor, RoundedCornerShape(12.dp))
-                    .clickable { model.acceptGift(gift.id) }
+                    .clickable { model.acceptGift(gift.id, at) }
                     .padding(vertical = 13.dp, horizontal = 48.dp),
             ) {
                 Text(lang.t(if (starter) "starter.gotIt" else "gift.accept"), style = p.ui(15, FontWeight.SemiBold).copy(color = p.onAccentColor))

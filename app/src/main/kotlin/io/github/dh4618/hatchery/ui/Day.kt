@@ -300,13 +300,13 @@ private fun DayBody(view: DayView, date: DateKey) {
     val lang = LocalLang.current
     if (date == world.today && world.game.starterEgg != null) StarterCard(Modifier.padding(top = 14.dp))
     if (view.tasks.isEmpty() && world.awaitingFirstTask) {
-        // A new hatchery: the egg it is about to get, faded, and what brings it.
+        // A new hatchery: the blind box it is about to get, faded, and what brings it.
         Column(
             Modifier.fillMaxWidth().padding(top = 56.dp, bottom = 60.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            PixelImage(Sprites.sprite(Game.STARTER, Stage.EGG), 76.dp, Modifier.padding(bottom = 14.dp).alpha(0.4f))
+            Box(Modifier.padding(bottom = 14.dp).alpha(0.4f)) { EggBox(96.dp) }
             Text(lang.t("starter.empty"), style = p.ui(16, FontWeight.SemiBold).copy(textAlign = TextAlign.Center))
         }
     } else if (view.tasks.isEmpty()) {
@@ -580,8 +580,9 @@ fun shiftMonth(first: DateKey, n: Int): DateKey {
     return Dates.key(Math.floorDiv(index, 12), Math.floorMod(index, 12) + 1, 1)
 }
 
-/** The starter egg's signpost, on today while it waits: what earns the star to hatch it, then,
- *  once there is one, the way to the Pet tab, where the hatch button is. Gone once it hatches. */
+/** The starter egg's signpost, on today while it waits: the way to its blind box on the Pet tab;
+ *  once that is open, what earns the star to hatch it; and once there is one, the way back, to
+ *  the hatch button. Gone once it hatches. */
 @Composable
 private fun StarterCard(modifier: Modifier = Modifier) {
     val model = LocalModel.current
@@ -589,7 +590,9 @@ private fun StarterCard(modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val lang = LocalLang.current
     val egg = world.game.starterEgg ?: return
-    val ready = world.balance >= Game.FEED_COST
+    val species = egg.species
+    val ready = species == null || world.balance >= Game.FEED_COST
+    val step = if (species == null) "open" else if (ready) "ready" else "earn"
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier.fillMaxWidth().clip(shape).background(p.bgColor).border(1.dp, if (ready) p.accentColor else p.lineColor, shape)
@@ -598,10 +601,10 @@ private fun StarterCard(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PixelImage(Sprites.sprite(Game.STARTER, Stage.EGG), 36.dp)
+        if (species == null) EggBox(36.dp) else PixelImage(Sprites.sprite(species, Stage.EGG), 36.dp)
         Column(Modifier.weight(1f)) {
-            Text(lang.t(if (ready) "starter.ready" else "starter.earn"), style = p.ui(14, FontWeight.SemiBold))
-            Text(lang.t(if (ready) "starter.readySub" else "starter.earnSub"), style = p.ui(12).copy(color = p.mutedColor))
+            Text(lang.t("starter.$step"), style = p.ui(14, FontWeight.SemiBold))
+            Text(lang.t("starter.${step}Sub"), style = p.ui(12).copy(color = p.mutedColor))
         }
         if (ready) Icon(Icons.Outlined.ChevronRight, null, tint = p.accentColor, modifier = Modifier.size(20.dp))
     }

@@ -192,9 +192,10 @@ class Screenshots {
     }) {
         compose.mainClock.advanceTimeBy(100)
     }
+    @Test fun petBoxes() = shoot("pet-boxes", Demo.Options(tab = "pet", theme = "dark"), setup = { it.buyEgg() })
     @Test fun petCollection() = shoot("pet-collection", Demo.Options(tab = "pet"), setup = ::garden) {
-        // Further down, the room still above it: every pet, and a blind box still to open.
-        compose.onNodeWithText("Open").performScrollTo()
+        // Further down, the room still above it: every pet.
+        compose.onAllNodesWithContentDescription("A pet you haven’t met yet")[0].performScrollTo()
         compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.5f) }
     }
     @Test fun petHint() = hint("pet-hint", nth = 0)
@@ -202,7 +203,7 @@ class Screenshots {
     /** A pet not yet met, tapped: what it would take, in a bubble over its card. */
     private fun hint(name: String, nth: Int, theme: String = "light") =
         shoot(name, Demo.Options(tab = "pet", theme = theme), setup = ::garden) {
-            compose.onNodeWithText("Open").performScrollTo()
+            compose.onAllNodesWithContentDescription("A pet you haven’t met yet")[0].performScrollTo()
             compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.55f) }
             compose.waitForIdle()
             compose.mainClock.autoAdvance = false
@@ -249,20 +250,28 @@ class Screenshots {
         compose.onNodeWithText("Advanced settings").performScrollTo()
     }
 
-    // A first launch, step by step: the Day page asking for a task, the starter egg's gift,
-    // the signpost while it waits for a star, and an empty Plans tab.
+    // A first launch, step by step: the Day page asking for a task, the first blind box's gift,
+    // the signpost to it, the box on the Pet tab, the signpost while its egg waits for a star,
+    // and an empty Plans tab.
     private fun firstTask(model: AppModel) {
         model.save(io.github.dh4618.hatchery.core.TaskForm.adding(date = model.today, today = model.today).copy(name = "Buy milk"))
     }
     @Test fun firstDay() = shoot("first-day", Demo.Options(fresh = true))
     @Test fun firstGift() = shoot("first-gift", Demo.Options(fresh = true), setup = ::firstTask)
-    @Test fun firstEgg() = shoot("first-egg", Demo.Options(fresh = true), setup = { m ->
-        firstTask(m)
-        m.world().gift?.let { m.acceptGift(it.id) }
-    })
+    private fun firstBox(model: AppModel) {
+        firstTask(model)
+        model.world().gift?.let { model.acceptGift(it.id) }
+    }
+    private fun firstEgg(model: AppModel) {
+        firstBox(model)
+        model.open(model.world().game.eggs.first().id, pick = 7)
+        model.unboxed = null
+    }
+    @Test fun firstBox() = shoot("first-box", Demo.Options(fresh = true), setup = ::firstBox)
+    @Test fun firstBoxPet() = shoot("first-box-pet", Demo.Options(fresh = true), setup = { m -> firstBox(m); m.tab = io.github.dh4618.hatchery.model.AppTab.PET })
+    @Test fun firstEgg() = shoot("first-egg", Demo.Options(fresh = true), setup = ::firstEgg)
     @Test fun firstReady() = shoot("first-ready", Demo.Options(fresh = true), setup = { m ->
-        firstTask(m)
-        m.world().gift?.let { m.acceptGift(it.id) }
+        firstEgg(m)
         m.world().log.tasksOn(m.today).firstOrNull()?.let { m.toggle(it.id, m.today) }
         m.world().pending.forEach { m.collect(it, null) }
     })

@@ -183,7 +183,10 @@ data class Game(
         val i = eggs.indexOfFirst { it.id == id }
         if (i < 0 || eggs[i].species != null) return null
         val species = rolled(pick, tiers, from)
-        return copy(eggs = eggs.mapIndexed { j, e -> if (j == i) e.copy(species = species) else e })
+        // The starter's box, a new hatchery's first, holds an egg one star from hatching.
+        val first = STARTER_GIFT in gifts && creatures.isEmpty() && eggs.all { it.species == null }
+        val progress = if (first) stageAt(Tier.of(species, tiers), species)[1] - 1 else eggs[i].progress
+        return copy(eggs = eggs.mapIndexed { j, e -> if (j == i) e.copy(species = species, progress = progress) else e })
     }
 
     /** Put one on show. Anything you own that has a species can be; an unopened egg cannot,
@@ -429,11 +432,14 @@ data class Game(
         /** How many adults it takes before a Rare pet can come out of an egg (Rarity.kt). */
         const val RARE_AFTER_ADULTS = 2
 
-        /** The first pet of every new account: its egg is given for the first task added
-         *  (Achievements.kt), and hatches on a single star whatever its tier's pacing, so the
-         *  first thing a new account learns, a task's star hatching an egg, happens at once. */
+        /** The first pet of every new account, from before its egg came in a blind box: still
+         *  hatches on a single star whatever its tier's pacing. */
         const val STARTER = "dumpling"
-        /** What the starter egg is written down as in `gifts`, so it is given only once. */
+        /** The starter egg, as written down in `gifts` so it is given only once: every new
+         *  account's first blind box, for the first task added (Achievements.kt). Rare pets
+         *  being locked until others are adults, it always holds a Common one; and it hatches
+         *  on a single star (`openingEgg`), so the first thing a new account learns, a box, an
+         *  egg and a task's star hatching it, happens at once. */
         const val STARTER_GIFT = "starter"
 
         // By tier: a Rare pet takes more meals to reach each stage.

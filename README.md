@@ -27,9 +27,9 @@ Everything the iOS app has:
   one place, and a new category can be made right there. **Advanced settings** fold away the
   rest — time, start and end dates, deadline, carry over until done, save to Quick add — and
   their row says what is set. Quick add from a category's saved tasks.
-- **A first launch** asks for a task and nothing else: the first task brings the starter egg,
-  Dumpling, as a gift; a card on Day says to tick a task for a star, then points to the Pet
-  tab, where one star hatches it. Category chips on Day appear once there are two categories;
+- **A first launch** asks for a task and nothing else: the first task brings a blind box,
+  as a gift, always with a Common egg in it; a card on Day points to the Pet tab to open it,
+  then says to tick a task for a star, then points back, where one star hatches it. Category chips on Day appear once there are two categories;
   an empty Plans tab offers New mission and New category; Someday appears once it holds
   something; a new mission opens on its page, asking for its first task.
 - **Plans** — Someday first, then each category as a card holding its missions, with what

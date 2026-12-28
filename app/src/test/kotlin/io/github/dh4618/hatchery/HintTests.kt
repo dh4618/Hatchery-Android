@@ -5,7 +5,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -42,7 +41,7 @@ class HintTests {
         Demo.prepare(model, Demo.Options(tab = "pet"))
         compose.setContent { HatcheryRoot(model) }
         // Clear of the room and of the tabs, with a row above.
-        compose.onNodeWithText("Open").performScrollTo()
+        unmet[0].performScrollTo()
         compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.55f) }
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
