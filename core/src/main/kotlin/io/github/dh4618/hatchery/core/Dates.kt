@@ -79,11 +79,13 @@ object Dates {
         return addDays(key, if (w == 0) -6 else 1 - w)
     }
 
-    /** Where the week strip's arrows go from `key`: the Monday of the week `weeks` on (or back),
-     *  or today if that week holds today, so the way back to today is one tap. */
+    /** Where the week strip's arrows go from `key`, `weeks` on or back: on, to that week's
+     *  Monday; back, to its Sunday, the day nearest the one you left. Today if that week holds
+     *  today, so the way back to today is one tap. */
     fun weekJump(key: DateKey, weeks: Int, today: DateKey): DateKey {
         val monday = addDays(startOfWeek(key), weeks * 7)
-        return if (startOfWeek(today) == monday) today else monday
+        if (startOfWeek(today) == monday) return today
+        return if (weeks < 0) addDays(monday, 6) else monday
     }
 
     /** Every key from `start` to `end` inclusive, ascending; empty if the range runs
