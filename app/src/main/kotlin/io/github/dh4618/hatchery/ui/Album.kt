@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,6 +66,7 @@ private fun AlbumPet(row: AlbumRow) {
             Text(world.creatureName(row.species, lang), style = p.pixel(13, FontWeight.SemiBold).copy(color = p.mutedColor))
             TierBadge(row.tier, 14.dp)
         }
+        // Four squares, sharing the width.
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (stage in Stage.entries) {
                 if (stage in row.stages) {
@@ -72,24 +74,24 @@ private fun AlbumPet(row: AlbumRow) {
                     // Tapping the one that is the face clears it, or the plain egg would be
                     // unreachable once anything was chosen.
                     Box(
-                        Modifier.pixelCard(p, on = pinned)
+                        Modifier.weight(1f).pixelCard(p, on = pinned).aspectRatio(1f)
                             .clickable(role = Role.Button) { if (pinned) model.unpin() else model.pin(row.species, stage) }
                             .semantics {
                                 selected = pinned
                                 contentDescription = "${world.creatureName(row.species, lang)} · ${lang.t("stage.${stage.raw}")}"
-                            }
-                            .padding(8.dp),
+                            },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        PixelImage(Sprites.sprite(row.species, stage), 48.dp, fit = PixelFit.CANVAS)
+                        PixelImage(Sprites.sprite(row.species, stage), 56.dp, fit = PixelFit.CANVAS)
                     }
                 } else {
                     // Not reached yet: its shape, greyed out. Not for an egg, whose pet is a
                     // secret until it hatches.
-                    Box(Modifier.pixelCard(p).padding(8.dp).size(48.dp).alpha(0.45f).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).pixelCard(p).aspectRatio(1f).alpha(0.45f).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
                         if (row.stages.size > 1) {
-                            PixelImage(Sprites.sprite(row.species, stage).silhouette, 48.dp, fit = PixelFit.CANVAS, tint = p.muted)
+                            PixelImage(Sprites.sprite(row.species, stage).silhouette, 56.dp, fit = PixelFit.CANVAS, tint = p.muted)
                         } else {
-                            Text("?", style = p.pixel(20, FontWeight.SemiBold).copy(color = p.mutedColor))
+                            Text("?", style = p.pixel(22, FontWeight.SemiBold).copy(color = p.mutedColor))
                         }
                     }
                 }
