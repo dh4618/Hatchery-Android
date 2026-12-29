@@ -210,6 +210,8 @@ class Screenshots {
             compose.onAllNodesWithContentDescription("A pet you haven’t met yet")[nth].performClick()
             compose.mainClock.advanceTimeBy(500)
         }
+    @Test fun album() = shoot("album", Demo.Options(tab = "pet"), setup = { it.showAlbum = true })
+    @Test fun albumDark() = shoot("album-dark", Demo.Options(tab = "pet", theme = "dark"), setup = { it.showAlbum = true })
     @Test fun unboxShut() = unbox("unbox-shut", boxed = 0)
     @Test fun unboxBag() = unbox("unbox-bag")
     @Test fun unboxTear() = unbox("unbox-tear", torn = 130)
