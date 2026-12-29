@@ -984,6 +984,8 @@ class AppModel(
 
     /** The daily quest, opened from the star counter. */
     var showQuest by mutableStateOf(false)
+    /** The album (AlbumScreen), over whichever tab is open. */
+    var showAlbum by mutableStateOf(false)
 
     /** Collect a reward: its stars are thrown from the Collect button to the counter, one after
      *  another, and the claim is written at once — the counter holds the stars in the air back,

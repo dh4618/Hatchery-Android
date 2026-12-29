@@ -92,13 +92,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 private data class Tada(val species: String, val stage: Stage, val at: Double)
 
 /** Where completed tasks turn into something: the room, the one you are feeding, what you
- *  own, and every picture collected. It only ever reads the task log; nothing in here can
+ *  own. It only ever reads the task log; nothing in here can
  *  tick a task, which keeps the report and the streak honest while this sits on top. */
 @Composable
 fun PetPage() {
     val model = LocalModel.current
     val world = LocalWorld.current
     val lang = LocalLang.current
+    val p = LocalPalette.current
     var tada by remember { mutableStateOf<Tada?>(null) }
     // Watches every entry's stage, not only the one on show, so it does not quietly depend
     // on feeding growing only that one.
@@ -151,10 +152,16 @@ fun PetPage() {
                 Column(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp)) {
                     FieldLabel(lang.t("game.raising"), Modifier.padding(top = 2.dp, bottom = 6.dp))
                     FeedingCard()
-                    FieldLabel(lang.t("game.collection"), Modifier.padding(top = 20.dp, bottom = 6.dp))
+                    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FieldLabel(lang.t("game.collection"), Modifier.weight(1f))
+                        Text(
+                            lang.t("game.album") + " ›",
+                            Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { model.showAlbum = true }
+                                .semantics { contentDescription = lang.t("game.album") }.padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
+                            style = p.ui(13, FontWeight.SemiBold).copy(color = p.accentColor),
+                        )
+                    }
                     CollectionGrid(peek)
-                    FieldLabel(lang.t("game.album"), Modifier.padding(top = 20.dp, bottom = 6.dp))
-                    AlbumList()
                 }
             }
         }
@@ -460,49 +467,6 @@ private fun CollectionGrid(peek: Peek) {
         peek.unmet?.let { unmet ->
             val at = cells.indexOf(unmet)
             if (at >= 0) HintBubble(hint(unmet), at, peek)
-        }
-    }
-}
-
-@Composable
-private fun AlbumList() {
-    val model = LocalModel.current
-    val world = LocalWorld.current
-    val p = LocalPalette.current
-    val lang = LocalLang.current
-    val game = world.game
-    val album = game.album
-    if (album.isEmpty()) {
-        EmptyNote(lang.t("game.albumEmpty"))
-        return
-    }
-    // Says which of the two modes the icon is in, so "nothing is ringed" reads as "the plain
-    // egg" rather than as nothing having been set.
-    Hint(lang.t(if (game.icon != null) "game.pinHint" else "game.following"))
-    for (row in album) {
-        Column(Modifier.fillMaxWidth().hairline(p).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(world.creatureName(row.species, lang), style = p.pixel(13, FontWeight.SemiBold).copy(color = p.mutedColor))
-                TierBadge(row.tier, 14.dp)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (stage in row.stages) {
-                    val pinned = game.isPinned(row.species, stage)
-                    // Tapping the pinned picture again clears it, or the plain egg would be
-                    // unreachable once anything was pinned.
-                    Box(
-                        Modifier.pixelCard(p, on = pinned)
-                            .clickable { if (pinned) model.unpin() else model.pin(row.species, stage) }
-                            .semantics {
-                                selected = pinned
-                                contentDescription = "${world.creatureName(row.species, lang)} · ${lang.t("stage.${stage.raw}")}"
-                            }
-                            .padding(8.dp),
-                    ) {
-                        PixelImage(Sprites.sprite(row.species, stage), 48.dp, fit = PixelFit.CANVAS)
-                    }
-                }
-            }
         }
     }
 }

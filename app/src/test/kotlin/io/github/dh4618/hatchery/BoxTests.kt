@@ -67,6 +67,9 @@ class BoxTests {
         model.save(TaskForm.adding(date = model.today, today = model.today).copy(name = "Buy milk"))
         compose.onNodeWithText("Your first egg box").assertExists()
         compose.onNodeWithText("Got it").performClick()
+        // The box is on its way to the Pet tab. It lands by the phone's clock, which may stand
+        // still in a test, and nothing would be idle until it did.
+        model.flights.clear()
         compose.onNodeWithText("Open your egg box").performClick()
         assertEquals(AppTab.PET, model.tab)
         open[0].performClick()

@@ -1,5 +1,7 @@
 package io.github.dh4618.hatchery.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -104,6 +106,7 @@ fun AppShell() {
     // Each opens in a window of its own, on top of whatever opened before it — so the task
     // form opened from Settings is over Settings, and a confirmation is over both.
     if (model.showCalendar) CalendarSheet()
+    if (model.showAlbum) AlbumScreen()
     if (model.showSettings) SettingsScreen()
     model.backup?.let { BackupScreen(it) }
     if (model.showPlanDay) PlanDaySheet()
@@ -205,7 +208,12 @@ fun HeaderBar(cheer: Boolean = false) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(40.dp).semantics { contentDescription = lang.t("game.faceAria") }, contentAlignment = Alignment.Center) {
+        // The way to change it: the album, where it is chosen.
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { model.showAlbum = true }
+                .semantics { contentDescription = lang.t("game.faceAria") },
+            contentAlignment = Alignment.Center,
+        ) {
             Cheering(cheer) { PixelImage(world.faceSprite, 38.dp) }
         }
         Column(Modifier.weight(1f)) {
