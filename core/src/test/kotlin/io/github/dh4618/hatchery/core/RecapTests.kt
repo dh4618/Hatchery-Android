@@ -98,13 +98,20 @@ class RecapTests {
         assertNull(recap(mapOf(ticked(day(-2), 1), ticked(day(-1), 1), ticked(day(0), 1))).record)
     }
 
-    @Test fun aRepeatDoneEveryTime() {
+    @Test fun aDayFillsWithWhatWasDoneOnIt() {
         val run = RepeatingTask("run", "Run", freq = "weekly", days = listOf(1, 3), createdDate = day(-20))
         val water = RepeatingTask("water", "Water", freq = "weekly", days = Schedule.allDays, createdDate = day(-20))
         val read = RepeatingTask("read", "Read", freq = "weekly", days = listOf(4), createdDate = day(-20))
         val days = mapOf(day(-3) to did("run", "water"), day(-2) to did("water"), day(-1) to did("run", "water"), day(0) to did("read"))
         val r = recap(days, recurring = listOf(run, water, read))
-        assertEquals("run", r.everyTime?.id, "water has today to go; once is not every time")
+        assertEquals(
+            listOf(Recap.DayFill(day(-3), 2, 2), Recap.DayFill(day(-2), 1, 1), Recap.DayFill(day(-1), 2, 2), Recap.DayFill(day(0), 1, 2)), r.days,
+            "today has water to go; days to come have not come",
+        )
+        assertEquals(listOf(true, true, true, false), r.days.map { it.isFull })
+        val oneOffs = recap(mapOf(ticked(day(-2), 3)), recurring = listOf(water)).days
+        assertEquals(Recap.DayFill(day(-2), 3, 4), oneOffs[1], "a one-off adds, and a missed repeat is still missed")
+        assertFalse(recap(emptyMap()).days.any { it.isFull }, "nothing to do is not everything done")
         assertEquals(86, r.percent, "6 of 7")
         assertEquals(6, r.ticked)
         assertEquals(listOf(day(-3), day(-1)), r.report.others?.repeats?.first { it.id == "run" }?.dates)

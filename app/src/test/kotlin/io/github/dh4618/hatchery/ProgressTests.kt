@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
-/** The Progress tab: the pet's report, the week's grid and the month's bars. What they count is
+/** The Progress tab: the ring, the week's circles and the month's list. What they count is
  *  the core's (RecapTests). The demo's today is a Wednesday. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37], qualifiers = "w411dp-h914dp-420dpi")
@@ -42,23 +42,26 @@ class ProgressTests {
 
     @Test fun aFinishedMissionIsCelebratedInItsWeekOnly() {
         show(Demo.Options(tab = "progress", chestOpened = true))
-        shows("Dumpling's report")
-        shows("Mission done!")
-        shows("Plant the bulbs · 4 tasks")
+        shows("8 tasks done")
+        shows("Plant the bulbs is finished")
+        shows("4 tasks · 18 Nov")
         shows("10 day streak")
         compose.onNodeWithContentDescription("Earlier").performClick()
-        compose.onNodeWithText("Mission done!").assertDoesNotExist()
+        compose.onNodeWithText("Plant the bulbs is finished").assertDoesNotExist()
         compose.onNodeWithText("10 day streak").assertDoesNotExist()
     }
 
-    @Test fun theMonthHasBarsInsteadOfDays() {
+    @Test fun theMonthSaysHowMuchInsteadOfWhichDay() {
         show(Demo.Options(tab = "progress", chestOpened = true))
         compose.onNode(hasContentDescription("Stretch, 2 of 3 done")).assertExists()
         shows("Still open today")
+        // Round the pet, a day each: Monday all done, today with two still open.
+        compose.onNode(hasContentDescription("Mon: 4 of 4 done")).assertExists()
+        compose.onNode(hasContentDescription("Wed: 2 of 4 done")).assertExists()
         compose.onNodeWithText("Month").performClick()
         compose.onNode(hasContentDescription("Stretch, 2 of 3 done")).assertDoesNotExist()
         compose.onNodeWithText("Still open today").assertDoesNotExist()
-        shows("10 of 27 done")
+        shows("10 of 27 repeats")
         // Missions, as far as each got: the finished one, and those still open.
         compose.onNodeWithText("Repaint the hall", substring = true).performScrollTo()
         shows("Read Middlemarch")

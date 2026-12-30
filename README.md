@@ -45,10 +45,10 @@ Everything the iOS app has:
   your email, or have a reset link emailed if you've forgotten the password — sign out, or
   delete the account. Last, **Your data** — backup: export as text or a file, restore from
   either.
-- **Progress** — a pet's report on the week or the month: how much you finished, a mission done
-  or a longest streak in a band of its own, and the smaller wins. Under it the week is a grid, a
-  square per task per day: done, missed, still open today, or not due. The month is a bar per
-  category, with thin ones for its tasks and its missions.
+- **Progress** — a pet in the middle of the week's seven days, each filling as that day is done
+  (for a month, one ring), with how much you finished, your streak and stars, and a card for a
+  mission done or a longest streak. Under it the week has the Day tab's circles, one per task per
+  day: done, missed, still open today, or not due. The month says how much of each was done.
 - **Store** — your stars, the egg blind box, rooms and furniture.
 - **Pet** — the room with everyone you have opened in it, eggs in the nest and creatures
   wandering, blinking and bobbing; tap one to pet it. It stays put while the rest scrolls under it: feeding the one on show, and

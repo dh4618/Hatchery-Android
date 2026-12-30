@@ -58,6 +58,12 @@ class Recap(
      *  before it. */
     data class Record(val days: Int, val was: Int)
 
+    /** A day of the period: what was done on it, out of that and the repeats missed. A one-off
+     *  has no schedule to miss, so it only ever adds. */
+    data class DayFill(val date: DateKey, val done: Int, val total: Int) {
+        val isFull: Boolean get() = total > 0 && done == total
+    }
+
     data class Busiest(val date: DateKey, val count: Int)
 
     val report = Report(period.dates, log, goals, presets)
@@ -67,6 +73,8 @@ class Recap(
     val more: Int? = Report(period.before, log, goals, emptyList()).ticked.let { earlier ->
         if (earlier > 0 && ticked > earlier) ticked - earlier else null
     }
+    /** The period's days so far, in order. */
+    val days: List<DayFill>
     /** The one day with the most done; null when days tie for it. */
     val busiest: Busiest?
     /** Missions achieved in the period, in the order they were. */
@@ -74,9 +82,6 @@ class Recap(
     /** The missions worked on in the period; while it is under way, every open one. */
     val missions: List<Mission>
     val record: Record? = record(log.days, period)
-    /** The repeat done every time it was due, twice or more: the one due most. */
-    val everyTime: Report.Repeat? =
-        report.all.flatMap { it.repeats }.filter { it.done == it.due && it.due >= 2 }.maxByOrNull { it.due }
     /** Stars collected from the daily quest, its all-done bonus and mission chests. Days from
      *  before the quest began have none. */
     val stars: Int
@@ -90,10 +95,12 @@ class Recap(
 
     init {
         val perDay = HashMap<DateKey, Int>()
+        val missed = HashMap<DateKey, Int>()
         for (s in report.all) {
-            for (r in s.repeats) r.dates.forEachIndexed { i, date -> if (r.dots[i]) perDay.merge(date, 1, Int::plus) }
+            for (r in s.repeats) r.dates.forEachIndexed { i, date -> (if (r.dots[i]) perDay else missed).merge(date, 1, Int::plus) }
             for (o in s.oneOffs) for (date in o.dates) perDay.merge(date, 1, Int::plus)
         }
+        days = period.dates.map { date -> (perDay[date] ?: 0).let { DayFill(date, it, it + (missed[date] ?: 0)) } }
         val most = perDay.values.maxOrNull() ?: 0
         busiest = perDay.filter { it.value == most }.keys.singleOrNull()?.takeIf { most >= BUSIEST_FROM }?.let { Busiest(it, most) }
 
