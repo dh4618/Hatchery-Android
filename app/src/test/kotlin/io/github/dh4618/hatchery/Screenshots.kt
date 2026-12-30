@@ -13,6 +13,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import io.github.dh4618.hatchery.core.Dates
+import io.github.dh4618.hatchery.core.Ledger
 import io.github.dh4618.hatchery.model.AppModel
 import io.github.dh4618.hatchery.model.Demo
 import io.github.dh4618.hatchery.model.LocalStore
@@ -86,7 +88,21 @@ class Screenshots {
         at = LocalDate.of(2026, 11, 18).atTime(23, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
     )
     @Test fun store() = shoot("store", Demo.Options(tab = "store"))
-    @Test fun progress() = shoot("progress", Demo.Options(tab = "progress"))
+    @Test fun progress() = shoot("progress", Demo.Options(tab = "progress", chestOpened = true))
+    @Test fun progressRecord() = shoot("progress-record", Demo.Options(tab = "progress"), setup = { m ->
+        // Eight days running earlier on, which the week's ten have just passed.
+        for (n in -20..-13) Dates.addDays(m.today, n).let { date -> m.local.apply { Ledger.setDone(it, true, "r-water", date, 0.0, date) } }
+        m.refresh()
+    })
+    @Test fun progressDark() = shoot("progress-dark", Demo.Options(tab = "progress", chestOpened = true, theme = "dark"))
+    @Test fun progressMonth() = shoot("progress-month", Demo.Options(tab = "progress", chestOpened = true)) { month("Month") }
+    @Test fun progressMonthDark() = shoot("progress-month-dark", Demo.Options(tab = "progress", chestOpened = true, theme = "dark")) {
+        month("Month")
+        // Its foot: the missions, each as far as it got.
+        compose.onNodeWithText("Plant the bulbs").performScrollTo()
+    }
+    @Test fun progressMonthChinese() = shoot("progress-month-zh", Demo.Options(tab = "progress", chestOpened = true, language = "zh-CN")) { month("本月") }
+    private fun month(label: String) = compose.onNodeWithText(label).performClick()
     @Test fun settings() = shoot("settings", Demo.Options(settings = true))
     @Test fun category() = shoot("category", Demo.Options(goal = "g-home"))
     @Test fun categoryForm() = shoot("category-form", Demo.Options(tab = "missions")) {

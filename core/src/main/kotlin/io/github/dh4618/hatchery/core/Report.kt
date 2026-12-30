@@ -17,10 +17,18 @@ class Report(dates: List<DateKey>, log: TaskLog, goals: List<Goal>, presets: Lis
         val dots: List<Boolean>,
         val done: Int,
         val due: Int,
+        /** The day of each dot. */
+        val dates: List<DateKey> = emptyList(),
     )
 
     /** On-demand work is counted, not scored: completions only, folded by name. */
-    data class OneOff(val key: String, val name: String, val count: Int)
+    data class OneOff(
+        val key: String,
+        val name: String,
+        val count: Int,
+        /** The days it was done, in date order. */
+        val dates: List<DateKey> = emptyList(),
+    )
 
     data class Section(
         /** null for "Others". */
@@ -33,11 +41,14 @@ class Report(dates: List<DateKey>, log: TaskLog, goals: List<Goal>, presets: Lis
 
     private class MutableRepeat(val id: String, val name: String, val time: String?) {
         val dots = ArrayList<Boolean>()
+        val dates = ArrayList<DateKey>()
         var done = 0
-        fun freeze() = Repeat(id, name, time, dots.toList(), done, dots.size)
+        fun freeze() = Repeat(id, name, time, dots.toList(), done, dots.size, dates.toList())
     }
 
-    private class MutableOneOff(val key: String, var name: String, var count: Int)
+    private class MutableOneOff(val key: String, var name: String) {
+        val dates = ArrayList<DateKey>()
+    }
 
     private class Bucket {
         val repeats = LinkedHashMap<String, MutableRepeat>()
@@ -48,6 +59,14 @@ class Report(dates: List<DateKey>, log: TaskLog, goals: List<Goal>, presets: Lis
     val sections: List<Section>
     /** Tasks with no goal we can find, if there were any. */
     val others: Section?
+
+    /** Every section, "Others" last. */
+    val all: List<Section> get() = sections + listOfNotNull(others)
+    /** Everything ticked: each time a repeat was done, and every one-off. */
+    val ticked: Int get() = all.sumOf { s -> s.done + s.oneOffs.sumOf { it.count } }
+    /** Every repeat, scored together. */
+    val done: Int get() = all.sumOf { it.done }
+    val due: Int get() = all.sumOf { it.due }
 
     init {
         val known = goals.map { it.id }.toSet()
@@ -63,6 +82,7 @@ class Report(dates: List<DateKey>, log: TaskLog, goals: List<Goal>, presets: Lis
                 if (task.isRecurring) {
                     val r = b.repeats.getOrPut(task.id) { MutableRepeat(task.id, task.name, task.time) }
                     r.dots.add(done)
+                    r.dates.add(ds)
                     if (done) r.done += 1
                     continue
                 }
@@ -70,8 +90,9 @@ class Report(dates: List<DateKey>, log: TaskLog, goals: List<Goal>, presets: Lis
                 if (!done) continue
                 val name = Schedule.fold(task.name)
                 if (name.isEmpty()) continue
-                val o = b.oneOffs[name]
-                if (o != null) { o.name = task.name; o.count += 1 } else b.oneOffs[name] = MutableOneOff(name, task.name, 1)
+                val o = b.oneOffs.getOrPut(name) { MutableOneOff(name, task.name) }
+                o.name = task.name
+                o.dates.add(ds)
             }
         }
 
@@ -82,14 +103,14 @@ class Report(dates: List<DateKey>, log: TaskLog, goals: List<Goal>, presets: Lis
             if (name.isEmpty()) continue
             val b = buckets.getOrPut(keyFor(p.goalId)) { Bucket() }
             val o = b.oneOffs[name]
-            if (o != null) o.name = p.name else b.oneOffs[name] = MutableOneOff(name, p.name, 0)
+            if (o != null) o.name = p.name else b.oneOffs[name] = MutableOneOff(name, p.name)
         }
 
         fun section(key: String, goal: Goal?): Section? {
             val b = buckets[key] ?: return null
             val repeats = b.repeats.values.map { it.freeze() }.stableSorted { a, x -> precedes(a.name, x.name) }
             // Most done first: the point of the list is which ones you actually got to.
-            val oneOffs = b.oneOffs.values.map { OneOff(it.key, it.name, it.count) }.stableSorted { a, x ->
+            val oneOffs = b.oneOffs.values.map { OneOff(it.key, it.name, it.dates.size, it.dates.toList()) }.stableSorted { a, x ->
                 if (a.count != x.count) a.count > x.count else precedes(a.name, x.name)
             }
             if (repeats.isEmpty() && oneOffs.isEmpty()) return null
