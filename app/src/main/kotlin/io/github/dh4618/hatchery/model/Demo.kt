@@ -29,6 +29,7 @@ import io.github.dh4618.hatchery.ui.ThemeId
  *          --es plan u-paint         the plan sheet open on a waiting task
  *          --ez planDay true         Plan today open
  *          --ez chest true           a mission just achieved, its chest waiting
+ *          --ez chestOpened true     the same, its chest collected, for the Progress tab
  *          --es theme dark           light · dark
  *          --es language zh-CN       en · zh-CN
  *          --ez settings true        Settings open
@@ -59,6 +60,8 @@ object Demo {
         val planDay: Boolean = false,
         /** A mission just achieved, its chest waiting. */
         val chest: Boolean = false,
+        /** The same mission, its chest already collected: what the Progress tab celebrates. */
+        val chestOpened: Boolean = false,
         /** A brand-new account: nothing seeded, as a first launch sees it. */
         val fresh: Boolean = false,
     )
@@ -78,14 +81,20 @@ object Demo {
         plan = intent.getStringExtra("plan"),
         planDay = intent.getBooleanExtra("planDay", false),
         chest = intent.getBooleanExtra("chest", false),
+        chestOpened = intent.getBooleanExtra("chestOpened", false),
         fresh = intent.getBooleanExtra("fresh", false),
     )
 
     fun prepare(model: AppModel, options: Options) {
         model.isDemo = true
         if (!options.fresh) seed(model.local, model.today, model.deviceId, model.clock() / 1000.0)
-        if (options.chest) seedChest(model.local, model.today, model.clock() / 1000.0)
+        if (options.chest || options.chestOpened) seedChest(model.local, model.today, model.clock() / 1000.0)
         model.refresh()
+        if (options.chestOpened) {
+            val game = model.world().game
+            model.local.apply { Ledger.saveGame(it, game.copy(missionChests = game.missionChests + ("m-bulbs" to 1)), model.deviceId, model.clock() / 1000.0) }
+            model.refresh()
+        }
         model.showOnly(ThemeId.of(options.theme), Language.of(options.language))
         model.tab = when (options.tab) {
             "missions" -> AppTab.MISSIONS
